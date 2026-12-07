@@ -1,0 +1,21 @@
+# Compiler outputs; keep release HEX files.
+**/build/
+*.asm
+*.lst
+*.rst
+*.map
+*.mem
+*.rel
+*.sym
+*.lk
+*.ihx
+*.o
+*.obj
+*.exe
+test_control
+test_nv
+__pycache__/
+*.pyc
+.DS_Store
+*~
+*.tmp
