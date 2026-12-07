@@ -64,7 +64,7 @@ EXE在`office/upper_computer/dist/OfficePlanterMonitor.exe`本地交付，不将
 
 ## GitHub提交
 
-本任务按用户长期固定“唯一main”规范开发、提交并推送`origin/main`，不另建建议性的feature分支，不采用PR、不force push、不重置或清理用户工作。实际提交与远端回读记录见[GIT_DELIVERY.json](GIT_DELIVERY.json)；报告最后更新前会完成推送并核对。仅提交新增Office文件，elderly与旧固件/硬件无改动。
+本任务按用户长期固定“唯一main”规范开发、提交并推送`origin/main`，不另建建议性的feature分支，不采用PR、不force push、不重置或清理用户工作。实现提交cf74cb9397f5b0479659009a2755ec5e71f271cc已推送，并从GitHub回读核对全部94个文件的路径、模式和内容哈希。实际记录见[GIT_DELIVERY.json](GIT_DELIVERY.json)；此交付回执与报告在后续文档提交中归档。仅提交新增Office文件，elderly与旧固件/硬件无改动。
 
 ## 尚未解决与下一步验收
 

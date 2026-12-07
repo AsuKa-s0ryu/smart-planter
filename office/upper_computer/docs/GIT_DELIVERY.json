@@ -1,7 +1,21 @@
 {
-  "status": "prepared_before_source_commit",
+  "status": "pushed_and_verified",
+  "repository": "https://github.com/AsuKa-s0ryu/smart-planter",
   "branch": "main",
   "base_commit": "71d0fe1866f5739c25c713dd02fb9ccc789bd68e",
-  "repository": "https://github.com/AsuKa-s0ryu/smart-planter",
-  "note": "Updated with actual source commit and verified remote ref after push."
+  "source_commit": "cf74cb9397f5b0479659009a2755ec5e71f271cc",
+  "source_commit_url": "https://github.com/AsuKa-s0ryu/smart-planter/commit/cf74cb9397f5b0479659009a2755ec5e71f271cc",
+  "verified_remote_main_after_source_push": "cf74cb9397f5b0479659009a2755ec5e71f271cc",
+  "remote_files_verified": 94,
+  "new_files": 64,
+  "original_files_preserved": 30,
+  "scope": [
+    "office/README.md",
+    "office/upper_computer/",
+    "office/firmware/telemetry/"
+  ],
+  "exe_committed": false,
+  "force_push_used": false,
+  "pull_request_used": false,
+  "documentation_receipt": "This receipt and final report are committed after the verified source commit; see main Git history for the receipt commit hash."
 }
