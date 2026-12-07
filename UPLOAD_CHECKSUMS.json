@@ -1,0 +1,118 @@
+{
+  ".gitignore": {
+    "sha256": "abc2db40372b681ad8135fa0e703ca05f89a4f3a365d6e21a3255e6d8217dac8",
+    "size_bytes": 182
+  },
+  "README.md": {
+    "sha256": "1acbe9b06bb6fba6063015d4958a3200f3075c46596b135a90ceb5f481155f92",
+    "size_bytes": 3654
+  },
+  "SOURCES.md": {
+    "sha256": "8554ad2c67204604fa0a32d9f5ec0fd1c96ac8bc4a89da50b021cb8763076980",
+    "size_bytes": 716
+  },
+  "docs/hardware_status.md": {
+    "sha256": "baa3d9ab8ae86079317a10567c8a7de3c75e1ec150ec45960ce4e4a4c47e193d",
+    "size_bytes": 1647
+  },
+  "docs/source_manifest.json": {
+    "sha256": "51be69b8852fcb18e4dd349b7f0ed1ba9b2c9859f36acb231abd072a0f2cf431",
+    "size_bytes": 587
+  },
+  "docs/validation.md": {
+    "sha256": "864495ead045262dfa288360fad3ae5d61b7418bd2cfb398d95d5a1b06d8d748",
+    "size_bytes": 2016
+  },
+  "elderly/firmware/build.sh": {
+    "sha256": "0ef72b046dd28f9507649003b89092c0e630ce0a63095bcef56febf8571c4343",
+    "size_bytes": 418
+  },
+  "elderly/firmware/elderly_control_v10.h": {
+    "sha256": "74de623f86c69a615d6d41f246b95333ed6ef239b10f691cd8934bfb32e8f992",
+    "size_bytes": 4417
+  },
+  "elderly/firmware/elderly_v10_11M0592.hex": {
+    "sha256": "e41f05b4293ad1ad86779adee1986ee037f07adcfe64b971eedf3b33cbb35abc",
+    "size_bytes": 16072
+  },
+  "elderly/firmware/elderly_v10_12MHz.hex": {
+    "sha256": "7ed644aa94af40dcc2ccd5afae3f65257c33254bbe677e154819d1d451dd76a3",
+    "size_bytes": 16110
+  },
+  "elderly/firmware/elderly_v10_README.md": {
+    "sha256": "aab23865a48e31afdf21abf417acbfcd2150147ea61c181a0a5bda702a52f9ff",
+    "size_bytes": 11146
+  },
+  "elderly/firmware/planter_elderly_v10.c": {
+    "sha256": "ca1e7bf5350f6aae44f4e21063c3116be2c4f90b04cc39924023ecfc4ea3f881",
+    "size_bytes": 13381
+  },
+  "elderly/firmware/test.sh": {
+    "sha256": "c9d15660f19b348d9f84dbeba246fc6ebc595dbadec6a99498e5ac32eaac841a",
+    "size_bytes": 368
+  },
+  "elderly/firmware/tests/test_control.c": {
+    "sha256": "fe4ed4ce8599f6582ced827a7d21bd2fbb207cd8a55ea68c96d9a78b9e448a3a",
+    "size_bytes": 6159
+  },
+  "elderly/firmware/tests/test_firmware.py": {
+    "sha256": "c932cc2d642bebb70c7709e896bcdca04bc5e8c1fce07e9060ee0f41494c9af4",
+    "size_bytes": 5444
+  },
+  "elderly/firmware/tests/test_simulator.py": {
+    "sha256": "2196a6004aafaa1a874a767074e26da078308fd0997643e7ef3983139043803f",
+    "size_bytes": 1998
+  },
+  "elderly/hardware/elderly_final.epro2": {
+    "sha256": "002c274101e8669168bbbab0f93319bacd1ac316aa52a4dac407680c2bb7bb18",
+    "size_bytes": 679625
+  },
+  "office/firmware/build.sh": {
+    "sha256": "48968a6a9ae42102846210768414464c5753bffdf34e0e0299dd2bce710b861a",
+    "size_bytes": 414
+  },
+  "office/firmware/office_control_v21.h": {
+    "sha256": "73b458e33a3452a575804000f7e570ac44c6b0143a568576dd09dfe95189cc46",
+    "size_bytes": 2917
+  },
+  "office/firmware/office_editor_v21.h": {
+    "sha256": "3bce8936459d1651fedb6bd36e3d8b9d2c239664bbcc2a352243ade7ddfd7240",
+    "size_bytes": 799
+  },
+  "office/firmware/office_nv_v23.h": {
+    "sha256": "d72860e225b05e5a6eee39b8b905d86fd907779af68ef752d73fa813d32807a1",
+    "size_bytes": 2887
+  },
+  "office/firmware/office_v24_11M0592.hex": {
+    "sha256": "3b3ccc0ae702e4606a3229da6d9544bd79e65376f909f153ee2748b9a140c7a4",
+    "size_bytes": 18434
+  },
+  "office/firmware/office_v24_12MHz.hex": {
+    "sha256": "15b4a609c4513d17ef2914b216444de990ca47b0819022701e71371c3b2b9e2d",
+    "size_bytes": 18460
+  },
+  "office/firmware/office_v24_README.md": {
+    "sha256": "ce4049df1a5b1d1c30695a7b3fa2ec878eec4b34ef1cc98769d2d7389689275b",
+    "size_bytes": 3464
+  },
+  "office/firmware/planter_office_v24.c": {
+    "sha256": "b33ca19addd339a93312e67499612c3fda6d695f4381fdc19cb7ec415941e20f",
+    "size_bytes": 17251
+  },
+  "office/firmware/test.sh": {
+    "sha256": "fb95377149eb7a4068a8a4262d5bed6ec4b1279e14477fdea16fb21c3a95bc37",
+    "size_bytes": 365
+  },
+  "office/firmware/test_nv_v23.c": {
+    "sha256": "01e134301fccbdd9e8bddaccf44c876361126733fed38f99e7b3d0bff04f07c8",
+    "size_bytes": 3247
+  },
+  "office/firmware/test_office_v21.c": {
+    "sha256": "1473229737fb56d24e88b8fb22b51add6341a4a8354dcc57b86f64230c71aac8",
+    "size_bytes": 2793
+  },
+  "office/hardware/office_final.epro2": {
+    "sha256": "f8abbf7d45f0faec6fa5ca75aa593dd890e8590f7383bfbb9b01effa31727324",
+    "size_bytes": 687095
+  }
+}
