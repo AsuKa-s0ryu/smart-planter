@@ -1,0 +1,126 @@
+{
+  "compilation": {
+    "compiler": "SDCC : mcs51/z80/z180/r2k/r2ka/r3ka/r4k/r5k/r6k/sm83/tlcs90/ez80/z80n/r800/ds390/pic16/pic14/TININative/ds400/hc08/s08/stm8/pdk13/pdk14/pdk15/mos6502/mos65c02/huc6280/f8/f8l TD- 4.6.5 #17356 (MINGW64)",
+    "builds": [
+      {
+        "variant": "baseline",
+        "frequency": 11059200,
+        "tag": "11M0592",
+        "exit": 0,
+        "code_bytes": 7708,
+        "stack_start": "0xb5",
+        "stack_available": 75,
+        "code_size_limit": 8192,
+        "opt_code_size": false,
+        "baud": null,
+        "highest_address": 7707,
+        "data_bytes": 7699,
+        "matches_delivered_machine_code": false
+      },
+      {
+        "variant": "baseline",
+        "frequency": 12000000,
+        "tag": "12MHz",
+        "exit": 0,
+        "code_bytes": 7721,
+        "stack_start": "0xb5",
+        "stack_available": 75,
+        "code_size_limit": 8192,
+        "opt_code_size": false,
+        "baud": null,
+        "highest_address": 7720,
+        "data_bytes": 7712,
+        "matches_delivered_machine_code": false
+      },
+      {
+        "variant": "telemetry",
+        "frequency": 11059200,
+        "tag": "11M0592",
+        "exit": 0,
+        "code_bytes": 8177,
+        "stack_start": "0xde",
+        "stack_available": 34,
+        "code_size_limit": 8192,
+        "opt_code_size": false,
+        "baud": 9600,
+        "highest_address": 8176,
+        "data_bytes": 8168,
+        "hex_sha256": "ebd5a2fce25cda504a28da1239f187f1657116d03bc98b0000f41fbe9ac08856"
+      },
+      {
+        "variant": "telemetry",
+        "frequency": 12000000,
+        "tag": "12MHz",
+        "exit": 0,
+        "code_bytes": 8190,
+        "stack_start": "0xde",
+        "stack_available": 34,
+        "code_size_limit": 8192,
+        "opt_code_size": false,
+        "baud": 2403.846153846154,
+        "highest_address": 8189,
+        "data_bytes": 8181,
+        "hex_sha256": "886604c7aac18d4803b04cf5fce2e5a85f47ce882a19426514002b9603db2880"
+      }
+    ],
+    "within_8kb": true
+  },
+  "machine_code_smoke": [
+    {
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "uart_frames": 4,
+      "crc_errors": 0,
+      "tick_gaps": [
+        100,
+        100,
+        100
+      ],
+      "blocked_foreground_pump_cutoff": "PASS",
+      "observed_max_sp": "0xf3",
+      "stack_scope": "Only executed boot/UART/fault/cutoff paths, not a proof for all paths"
+    },
+    {
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "uart_frames": 3,
+      "crc_errors": 0,
+      "tick_gaps": [
+        100,
+        100
+      ],
+      "blocked_foreground_pump_cutoff": "PASS",
+      "observed_max_sp": "0xf3",
+      "stack_scope": "Only executed boot/UART/fault/cutoff paths, not a proof for all paths"
+    }
+  ],
+  "preserved_assembly": [
+    {
+      "tag": "11M0592",
+      "compared_functions": 56,
+      "changed": [],
+      "scope": "Original C functions except main; same compiler symbolic assembly, not resolved address equality."
+    },
+    {
+      "tag": "12MHz",
+      "compared_functions": 56,
+      "changed": [],
+      "scope": "Original C functions except main; same compiler symbolic assembly, not resolved address equality."
+    }
+  ],
+  "files": [
+    {
+      "file": "office_v25_telemetry_11M0592_9600.hex",
+      "sha256": "ebd5a2fce25cda504a28da1239f187f1657116d03bc98b0000f41fbe9ac08856",
+      "size_bytes": 23070,
+      "code_bytes": 8177
+    },
+    {
+      "file": "office_v25_telemetry_12MHz_2400.hex",
+      "sha256": "886604c7aac18d4803b04cf5fce2e5a85f47ce882a19426514002b9603db2880",
+      "size_bytes": 23096,
+      "code_bytes": 8190
+    }
+  ],
+  "hardware_acceptance": "NOT RUN: HC-05 RXD protection unknown; module currently9600, 12MHz profile needs2400"
+}

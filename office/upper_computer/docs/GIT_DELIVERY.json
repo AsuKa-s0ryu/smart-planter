@@ -1,0 +1,7 @@
+{
+  "status": "prepared_before_source_commit",
+  "branch": "main",
+  "base_commit": "71d0fe1866f5739c25c713dd02fb9ccc789bd68e",
+  "repository": "https://github.com/AsuKa-s0ryu/smart-planter",
+  "note": "Updated with actual source commit and verified remote ref after push."
+}

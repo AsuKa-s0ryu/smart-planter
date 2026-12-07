@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-07",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.4",
+  "dependencies": {
+    "PySide6-Essentials": "6.8.3",
+    "pyqtgraph": "0.13.7",
+    "numpy": "2.2.6",
+    "pyserial": "3.5",
+    "PyInstaller": "6.22.3"
+  },
+  "pytest": {
+    "tests": 82,
+    "failures_or_errors": 0,
+    "result": "PASS",
+    "command": "python -m pytest tests -q --junitxml=artifacts/test-results.xml"
+  },
+  "original_files_unchanged": 30,
+  "firmware_builds": [
+    {
+      "variant": "baseline",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 7708,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "baud": null,
+      "highest_address": 7707,
+      "data_bytes": 7699,
+      "matches_delivered_machine_code": false
+    },
+    {
+      "variant": "baseline",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 7721,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "baud": null,
+      "highest_address": 7720,
+      "data_bytes": 7712,
+      "matches_delivered_machine_code": false
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 8177,
+      "stack_start": "0xde",
+      "stack_available": 34,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "baud": 9600,
+      "highest_address": 8176,
+      "data_bytes": 8168,
+      "hex_sha256": "ebd5a2fce25cda504a28da1239f187f1657116d03bc98b0000f41fbe9ac08856"
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 8190,
+      "stack_start": "0xde",
+      "stack_available": 34,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "baud": 2403.846153846154,
+      "highest_address": 8189,
+      "data_bytes": 8181,
+      "hex_sha256": "886604c7aac18d4803b04cf5fce2e5a85f47ce882a19426514002b9603db2880"
+    }
+  ],
+  "symbolic_assembly_preservation": [
+    {
+      "tag": "11M0592",
+      "compared_functions": 56,
+      "changed": [],
+      "scope": "Original C functions except main; same compiler symbolic assembly, not resolved address equality."
+    },
+    {
+      "tag": "12MHz",
+      "compared_functions": 56,
+      "changed": [],
+      "scope": "Original C functions except main; same compiler symbolic assembly, not resolved address equality."
+    }
+  ],
+  "machine_code_smoke": [
+    {
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "uart_frames": 4,
+      "crc_errors": 0,
+      "tick_gaps": [
+        100,
+        100,
+        100
+      ],
+      "blocked_foreground_pump_cutoff": "PASS",
+      "observed_max_sp": "0xf3",
+      "stack_scope": "Only executed boot/UART/fault/cutoff paths, not a proof for all paths"
+    },
+    {
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "uart_frames": 3,
+      "crc_errors": 0,
+      "tick_gaps": [
+        100,
+        100
+      ],
+      "blocked_foreground_pump_cutoff": "PASS",
+      "observed_max_sp": "0xf3",
+      "stack_scope": "Only executed boot/UART/fault/cutoff paths, not a proof for all paths"
+    }
+  ],
+  "gui": {
+    "captures": 15,
+    "sizes": [
+      "1366x768",
+      "1920x1080"
+    ],
+    "dpr": 1,
+    "font_source": "existing Windows system fonts, not distributed",
+    "correction_review": {
+      "disposition": "ship",
+      "scope": "Two material fixes only: source switch clearing and persistent terminal failures",
+      "resolved": 2
+    }
+  },
+  "standalone_exe": {
+    "file": "OfficePlanterMonitor.exe",
+    "size_bytes": 58142912,
+    "sha256": "405705e3a79c210c22c586eb59563ffb17566b895835ae846841861fe555baa0",
+    "python": "3.12.4 (tags/v3.12.4:8e8a4ba, Jun  6 2024, 19:30:16) [MSC v.1940 64 bit (AMD64)]",
+    "platform": "Windows x64",
+    "database_bundled": false,
+    "demo_data_bundled": false
+  },
+  "startup_checks": {
+    "exe": {
+      "passed": true,
+      "pages": 5,
+      "source": "demo",
+      "statistics": {
+        "frames": 5,
+        "crc_errors": 0,
+        "header_errors": 0,
+        "field_errors": 0,
+        "noise_bytes": 0,
+        "lost_frames": 0,
+        "duplicates": 0,
+        "discontinuities": 0,
+        "rejected_source": 0
+      },
+      "frozen": true
+    },
+    "bat": {
+      "passed": true,
+      "pages": 5,
+      "source": "demo",
+      "statistics": {
+        "frames": 5,
+        "crc_errors": 0,
+        "header_errors": 0,
+        "field_errors": 0,
+        "noise_bytes": 0,
+        "lost_frames": 0,
+        "duplicates": 0,
+        "discontinuities": 0,
+        "rejected_source": 0
+      },
+      "frozen": true
+    }
+  },
+  "physical_hardware": {
+    "tested": false,
+    "user_confirmed": {
+      "crystal_hz": 12000000,
+      "module": "HC-05",
+      "current_module_baud": 9600,
+      "removable": true
+    },
+    "pending": [
+      "RXD logic level protection unknown",
+      "HC-05 offline2400 configuration/readback",
+      "SPP pairing and real sensor/pump data acceptance"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+.venv/
+data/
+runtime/
+build/
+dist/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.sqlite*
+*.log
+exports/
+artifacts/

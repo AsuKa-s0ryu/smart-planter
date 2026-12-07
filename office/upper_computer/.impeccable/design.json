@@ -1,0 +1,704 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T23:39:20.420671+08:00",
+  "title": "Design System: Office 智能花盆监测台",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "温润象牙白",
+        "tonalRamp": [
+          "oklch(15% 0.00145 99.98)",
+          "oklch(25% 0.00242 99.98)",
+          "oklch(35% 0.00339 99.98)",
+          "oklch(47% 0.00456 99.98)",
+          "oklch(59% 0.00572 99.98)",
+          "oklch(71% 0.00688 99.98)",
+          "oklch(83% 0.00804 99.98)",
+          "oklch(95% 0.00921 99.98)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "浅象牙白",
+        "tonalRamp": [
+          "oklch(15% 0.00100 97.35)",
+          "oklch(25% 0.00167 97.35)",
+          "oklch(35% 0.00234 97.35)",
+          "oklch(47% 0.00314 97.35)",
+          "oklch(59% 0.00394 97.35)",
+          "oklch(71% 0.00475 97.35)",
+          "oklch(83% 0.00555 97.35)",
+          "oklch(95% 0.00635 97.35)"
+        ]
+      },
+      "forest": {
+        "role": "primary",
+        "displayName": "森林绿",
+        "tonalRamp": [
+          "oklch(15% 0.02285 166.51)",
+          "oklch(25% 0.03808 166.51)",
+          "oklch(35% 0.05331 166.51)",
+          "oklch(47% 0.05079 166.51)",
+          "oklch(59% 0.03929 166.51)",
+          "oklch(71% 0.02779 166.51)",
+          "oklch(83% 0.01629 166.51)",
+          "oklch(95% 0.00479 166.51)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "深灰绿",
+        "tonalRamp": [
+          "oklch(15% 0.01446 164.55)",
+          "oklch(25% 0.02410 164.55)",
+          "oklch(35% 0.03257 164.55)",
+          "oklch(47% 0.02656 164.55)",
+          "oklch(59% 0.02054 164.55)",
+          "oklch(71% 0.01453 164.55)",
+          "oklch(83% 0.00852 164.55)",
+          "oklch(95% 0.00251 164.55)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "次级灰绿",
+        "tonalRamp": [
+          "oklch(15% 0.00831 157.53)",
+          "oklch(25% 0.01386 157.53)",
+          "oklch(35% 0.01940 157.53)",
+          "oklch(47% 0.02605 157.53)",
+          "oklch(59% 0.02555 157.53)",
+          "oklch(71% 0.01807 157.53)",
+          "oklch(83% 0.01060 157.53)",
+          "oklch(95% 0.00312 157.53)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "轻边框",
+        "tonalRamp": [
+          "oklch(15% 0.00273 133.83)",
+          "oklch(25% 0.00456 133.83)",
+          "oklch(35% 0.00638 133.83)",
+          "oklch(47% 0.00857 133.83)",
+          "oklch(59% 0.01076 133.83)",
+          "oklch(71% 0.01295 133.83)",
+          "oklch(83% 0.01513 133.83)",
+          "oklch(95% 0.00894 133.83)"
+        ]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "鼠尾草绿",
+        "tonalRamp": [
+          "oklch(15% 0.00339 140.90)",
+          "oklch(25% 0.00566 140.90)",
+          "oklch(35% 0.00792 140.90)",
+          "oklch(47% 0.01064 140.90)",
+          "oklch(59% 0.01335 140.90)",
+          "oklch(71% 0.01607 140.90)",
+          "oklch(83% 0.01878 140.90)",
+          "oklch(95% 0.01399 140.90)"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "诊断琥珀",
+        "tonalRamp": [
+          "oklch(15% 0.03176 68.86)",
+          "oklch(25% 0.05293 68.86)",
+          "oklch(35% 0.07410 68.86)",
+          "oklch(47% 0.09950 68.86)",
+          "oklch(59% 0.10305 68.86)",
+          "oklch(71% 0.07289 68.86)",
+          "oklch(83% 0.04273 68.86)",
+          "oklch(95% 0.01257 68.86)"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "故障红",
+        "tonalRamp": [
+          "oklch(15% 0.04415 26.30)",
+          "oklch(25% 0.07358 26.30)",
+          "oklch(35% 0.10301 26.30)",
+          "oklch(47% 0.13833 26.30)",
+          "oklch(59% 0.13312 26.30)",
+          "oklch(71% 0.09416 26.30)",
+          "oklch(83% 0.05519 26.30)",
+          "oklch(95% 0.01623 26.30)"
+        ]
+      },
+      "sidebar-text": {
+        "role": "neutral",
+        "displayName": "侧栏浅字",
+        "tonalRamp": [
+          "oklch(15% 0.00382 153.44)",
+          "oklch(25% 0.00637 153.44)",
+          "oklch(35% 0.00892 153.44)",
+          "oklch(47% 0.01197 153.44)",
+          "oklch(59% 0.01503 153.44)",
+          "oklch(71% 0.01809 153.44)",
+          "oklch(83% 0.02114 153.44)",
+          "oklch(95% 0.01440 153.44)"
+        ]
+      },
+      "sidebar-muted": {
+        "role": "neutral",
+        "displayName": "侧栏次级字",
+        "tonalRamp": [
+          "oklch(15% 0.00549 157.10)",
+          "oklch(25% 0.00915 157.10)",
+          "oklch(35% 0.01280 157.10)",
+          "oklch(47% 0.01719 157.10)",
+          "oklch(59% 0.02158 157.10)",
+          "oklch(71% 0.02597 157.10)",
+          "oklch(83% 0.03036 157.10)",
+          "oklch(95% 0.01259 157.10)"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "控件边框",
+        "tonalRamp": [
+          "oklch(15% 0.00337 145.40)",
+          "oklch(25% 0.00562 145.40)",
+          "oklch(35% 0.00787 145.40)",
+          "oklch(47% 0.01057 145.40)",
+          "oklch(59% 0.01327 145.40)",
+          "oklch(71% 0.01597 145.40)",
+          "oklch(83% 0.01867 145.40)",
+          "oklch(95% 0.00649 145.40)"
+        ]
+      },
+      "control-hover": {
+        "role": "secondary",
+        "displayName": "控件悬停面",
+        "tonalRamp": [
+          "oklch(15% 0.00253 130.42)",
+          "oklch(25% 0.00422 130.42)",
+          "oklch(35% 0.00590 130.42)",
+          "oklch(47% 0.00792 130.42)",
+          "oklch(59% 0.00995 130.42)",
+          "oklch(71% 0.01197 130.42)",
+          "oklch(83% 0.01399 130.42)",
+          "oklch(95% 0.01436 130.42)"
+        ]
+      },
+      "control-hover-border": {
+        "role": "neutral",
+        "displayName": "悬停边框",
+        "tonalRamp": [
+          "oklch(15% 0.00895 150.82)",
+          "oklch(25% 0.01491 150.82)",
+          "oklch(35% 0.02087 150.82)",
+          "oklch(47% 0.02803 150.82)",
+          "oklch(59% 0.03519 150.82)",
+          "oklch(71% 0.04082 150.82)",
+          "oklch(83% 0.02393 150.82)",
+          "oklch(95% 0.00704 150.82)"
+        ]
+      },
+      "control-pressed": {
+        "role": "secondary",
+        "displayName": "控件按下面",
+        "tonalRamp": [
+          "oklch(15% 0.00392 139.44)",
+          "oklch(25% 0.00653 139.44)",
+          "oklch(35% 0.00915 139.44)",
+          "oklch(47% 0.01229 139.44)",
+          "oklch(59% 0.01542 139.44)",
+          "oklch(71% 0.01856 139.44)",
+          "oklch(83% 0.02170 139.44)",
+          "oklch(95% 0.01350 139.44)"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "通用焦点边框",
+        "tonalRamp": [
+          "oklch(15% 0.02022 158.76)",
+          "oklch(25% 0.03370 158.76)",
+          "oklch(35% 0.04719 158.76)",
+          "oklch(47% 0.06336 158.76)",
+          "oklch(59% 0.06593 158.76)",
+          "oklch(71% 0.04663 158.76)",
+          "oklch(83% 0.02734 158.76)",
+          "oklch(95% 0.00804 158.76)"
+        ]
+      },
+      "disabled-text": {
+        "role": "neutral",
+        "displayName": "禁用文字",
+        "tonalRamp": [
+          "oklch(15% 0.00495 155.53)",
+          "oklch(25% 0.00825 155.53)",
+          "oklch(35% 0.01155 155.53)",
+          "oklch(47% 0.01552 155.53)",
+          "oklch(59% 0.01948 155.53)",
+          "oklch(71% 0.01519 155.53)",
+          "oklch(83% 0.00890 155.53)",
+          "oklch(95% 0.00262 155.53)"
+        ]
+      },
+      "disabled-background": {
+        "role": "neutral",
+        "displayName": "禁用面",
+        "tonalRamp": [
+          "oklch(15% 0.00149 113.17)",
+          "oklch(25% 0.00249 113.17)",
+          "oklch(35% 0.00349 113.17)",
+          "oklch(47% 0.00468 113.17)",
+          "oklch(59% 0.00588 113.17)",
+          "oklch(71% 0.00707 113.17)",
+          "oklch(83% 0.00827 113.17)",
+          "oklch(95% 0.00786 113.17)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "主按钮悬停",
+        "tonalRamp": [
+          "oklch(15% 0.02156 163.30)",
+          "oklch(25% 0.03593 163.30)",
+          "oklch(35% 0.05030 163.30)",
+          "oklch(47% 0.06432 163.30)",
+          "oklch(59% 0.04975 163.30)",
+          "oklch(71% 0.03519 163.30)",
+          "oklch(83% 0.02063 163.30)",
+          "oklch(95% 0.00607 163.30)"
+        ]
+      },
+      "nav-hover": {
+        "role": "primary",
+        "displayName": "导航悬停",
+        "tonalRamp": [
+          "oklch(15% 0.02202 162.71)",
+          "oklch(25% 0.03670 162.71)",
+          "oklch(35% 0.05138 162.71)",
+          "oklch(47% 0.06218 162.71)",
+          "oklch(59% 0.04810 162.71)",
+          "oklch(71% 0.03402 162.71)",
+          "oklch(83% 0.01994 162.71)",
+          "oklch(95% 0.00587 162.71)"
+        ]
+      },
+      "nav-hover-text": {
+        "role": "neutral",
+        "displayName": "导航悬停文字",
+        "tonalRamp": [
+          "oklch(15% 0.00000 0.00)",
+          "oklch(25% 0.00000 0.00)",
+          "oklch(35% 0.00000 0.00)",
+          "oklch(47% 0.00000 0.00)",
+          "oklch(59% 0.00000 0.00)",
+          "oklch(71% 0.00000 0.00)",
+          "oklch(83% 0.00000 0.00)",
+          "oklch(95% 0.00000 0.00)"
+        ]
+      },
+      "banner-background": {
+        "role": "secondary",
+        "displayName": "信息横幅面",
+        "tonalRamp": [
+          "oklch(15% 0.00336 134.09)",
+          "oklch(25% 0.00559 134.09)",
+          "oklch(35% 0.00783 134.09)",
+          "oklch(47% 0.01052 134.09)",
+          "oklch(59% 0.01320 134.09)",
+          "oklch(71% 0.01589 134.09)",
+          "oklch(83% 0.01857 134.09)",
+          "oklch(95% 0.01622 134.09)"
+        ]
+      },
+      "warning-background": {
+        "role": "tertiary",
+        "displayName": "警告横幅面",
+        "tonalRamp": [
+          "oklch(15% 0.00651 86.73)",
+          "oklch(25% 0.01085 86.73)",
+          "oklch(35% 0.01519 86.73)",
+          "oklch(47% 0.02039 86.73)",
+          "oklch(59% 0.02560 86.73)",
+          "oklch(71% 0.03081 86.73)",
+          "oklch(83% 0.03601 86.73)",
+          "oklch(95% 0.03218 86.73)"
+        ]
+      },
+      "warning-text": {
+        "role": "tertiary",
+        "displayName": "警告横幅字",
+        "tonalRamp": [
+          "oklch(15% 0.03137 68.46)",
+          "oklch(25% 0.05228 68.46)",
+          "oklch(35% 0.07319 68.46)",
+          "oklch(47% 0.09828 68.46)",
+          "oklch(59% 0.07757 68.46)",
+          "oklch(71% 0.05487 68.46)",
+          "oklch(83% 0.03216 68.46)",
+          "oklch(95% 0.00946 68.46)"
+        ]
+      },
+      "ok": {
+        "role": "primary",
+        "displayName": "有效状态绿",
+        "tonalRamp": [
+          "oklch(15% 0.02709 157.36)",
+          "oklch(25% 0.04515 157.36)",
+          "oklch(35% 0.06322 157.36)",
+          "oklch(47% 0.07966 157.36)",
+          "oklch(59% 0.06163 157.36)",
+          "oklch(71% 0.04359 157.36)",
+          "oklch(83% 0.02555 157.36)",
+          "oklch(95% 0.00752 157.36)"
+        ]
+      },
+      "table-alternate": {
+        "role": "neutral",
+        "displayName": "交替行",
+        "tonalRamp": [
+          "oklch(15% 0.00144 113.16)",
+          "oklch(25% 0.00240 113.16)",
+          "oklch(35% 0.00335 113.16)",
+          "oklch(47% 0.00450 113.16)",
+          "oklch(59% 0.00565 113.16)",
+          "oklch(71% 0.00680 113.16)",
+          "oklch(83% 0.00795 113.16)",
+          "oklch(95% 0.00910 113.16)"
+        ]
+      },
+      "table-header": {
+        "role": "neutral",
+        "displayName": "表头面",
+        "tonalRamp": [
+          "oklch(15% 0.00219 124.55)",
+          "oklch(25% 0.00365 124.55)",
+          "oklch(35% 0.00511 124.55)",
+          "oklch(47% 0.00686 124.55)",
+          "oklch(59% 0.00861 124.55)",
+          "oklch(71% 0.01037 124.55)",
+          "oklch(83% 0.01212 124.55)",
+          "oklch(95% 0.01387 124.55)"
+        ]
+      },
+      "table-header-text": {
+        "role": "neutral",
+        "displayName": "表头字",
+        "tonalRamp": [
+          "oklch(15% 0.01312 152.28)",
+          "oklch(25% 0.02186 152.28)",
+          "oklch(35% 0.03061 152.28)",
+          "oklch(47% 0.04069 152.28)",
+          "oklch(59% 0.03148 152.28)",
+          "oklch(71% 0.02226 152.28)",
+          "oklch(83% 0.01305 152.28)",
+          "oklch(95% 0.00384 152.28)"
+        ]
+      },
+      "scroll-handle": {
+        "role": "neutral",
+        "displayName": "滚动手柄",
+        "tonalRamp": [
+          "oklch(15% 0.00711 146.52)",
+          "oklch(25% 0.01185 146.52)",
+          "oklch(35% 0.01660 146.52)",
+          "oklch(47% 0.02229 146.52)",
+          "oklch(59% 0.02798 146.52)",
+          "oklch(71% 0.03366 146.52)",
+          "oklch(83% 0.02656 146.52)",
+          "oklch(95% 0.00781 146.52)"
+        ]
+      },
+      "chart-axis": {
+        "role": "neutral",
+        "displayName": "坐标轴",
+        "tonalRamp": [
+          "oklch(15% 0.00498 143.58)",
+          "oklch(25% 0.00829 143.58)",
+          "oklch(35% 0.01161 143.58)",
+          "oklch(47% 0.01559 143.58)",
+          "oklch(59% 0.01958 143.58)",
+          "oklch(71% 0.02356 143.58)",
+          "oklch(83% 0.02680 143.58)",
+          "oklch(95% 0.00788 143.58)"
+        ]
+      },
+      "chart-temperature": {
+        "role": "secondary",
+        "displayName": "温度曲线",
+        "tonalRamp": [
+          "oklch(15% 0.02465 161.68)",
+          "oklch(25% 0.04108 161.68)",
+          "oklch(35% 0.05752 161.68)",
+          "oklch(47% 0.07724 161.68)",
+          "oklch(59% 0.06270 161.68)",
+          "oklch(71% 0.04435 161.68)",
+          "oklch(83% 0.02600 161.68)",
+          "oklch(95% 0.00765 161.68)"
+        ]
+      },
+      "chart-adc": {
+        "role": "secondary",
+        "displayName": "ADC曲线",
+        "tonalRamp": [
+          "oklch(15% 0.01520 161.53)",
+          "oklch(25% 0.02534 161.53)",
+          "oklch(35% 0.03548 161.53)",
+          "oklch(47% 0.04764 161.53)",
+          "oklch(59% 0.05212 161.53)",
+          "oklch(71% 0.03686 161.53)",
+          "oklch(83% 0.02161 161.53)",
+          "oklch(95% 0.00636 161.53)"
+        ]
+      },
+      "chart-dry": {
+        "role": "tertiary",
+        "displayName": "干燥阈值",
+        "tonalRamp": [
+          "oklch(15% 0.02790 75.27)",
+          "oklch(25% 0.04650 75.27)",
+          "oklch(35% 0.06509 75.27)",
+          "oklch(47% 0.08741 75.27)",
+          "oklch(59% 0.10973 75.27)",
+          "oklch(71% 0.08408 75.27)",
+          "oklch(83% 0.04929 75.27)",
+          "oklch(95% 0.01450 75.27)"
+        ]
+      },
+      "chart-wet": {
+        "role": "tertiary",
+        "displayName": "湿润阈值",
+        "tonalRamp": [
+          "oklch(15% 0.00925 142.94)",
+          "oklch(25% 0.01541 142.94)",
+          "oklch(35% 0.02158 142.94)",
+          "oklch(47% 0.02897 142.94)",
+          "oklch(59% 0.03637 142.94)",
+          "oklch(71% 0.04377 142.94)",
+          "oklch(83% 0.02606 142.94)",
+          "oklch(95% 0.00767 142.94)"
+        ]
+      },
+      "chart-crosshair": {
+        "role": "neutral",
+        "displayName": "关联悬停线",
+        "tonalRamp": [
+          "oklch(15% 0.00901 154.97)",
+          "oklch(25% 0.01502 154.97)",
+          "oklch(35% 0.02102 154.97)",
+          "oklch(47% 0.02823 154.97)",
+          "oklch(59% 0.03544 154.97)",
+          "oklch(71% 0.03345 154.97)",
+          "oklch(83% 0.01961 154.97)",
+          "oklch(95% 0.00577 154.97)"
+        ]
+      },
+      "chart-empty": {
+        "role": "neutral",
+        "displayName": "图表空态",
+        "tonalRamp": [
+          "oklch(15% 0.00750 152.00)",
+          "oklch(25% 0.01250 152.00)",
+          "oklch(35% 0.01750 152.00)",
+          "oklch(47% 0.02350 152.00)",
+          "oklch(59% 0.02950 152.00)",
+          "oklch(71% 0.02126 152.00)",
+          "oklch(83% 0.01246 152.00)",
+          "oklch(95% 0.00367 152.00)"
+        ]
+      },
+      "event-fault": {
+        "role": "tertiary",
+        "displayName": "历史故障事件",
+        "tonalRamp": [
+          "oklch(15% 0.03627 27.75)",
+          "oklch(25% 0.06045 27.75)",
+          "oklch(35% 0.08464 27.75)",
+          "oklch(47% 0.11365 27.75)",
+          "oklch(59% 0.12929 27.75)",
+          "oklch(71% 0.09145 27.75)",
+          "oklch(83% 0.05361 27.75)",
+          "oklch(95% 0.01577 27.75)"
+        ]
+      },
+      "event-watering": {
+        "role": "tertiary",
+        "displayName": "浇水事件",
+        "tonalRamp": [
+          "oklch(15% 0.00972 164.12)",
+          "oklch(25% 0.01621 164.12)",
+          "oklch(35% 0.02269 164.12)",
+          "oklch(47% 0.03047 164.12)",
+          "oklch(59% 0.03825 164.12)",
+          "oklch(71% 0.03319 164.12)",
+          "oklch(83% 0.01946 164.12)",
+          "oklch(95% 0.00572 164.12)"
+        ]
+      },
+      "event-other": {
+        "role": "tertiary",
+        "displayName": "其他事件",
+        "tonalRamp": [
+          "oklch(15% 0.02045 81.38)",
+          "oklch(25% 0.03408 81.38)",
+          "oklch(35% 0.04771 81.38)",
+          "oklch(47% 0.06407 81.38)",
+          "oklch(59% 0.08043 81.38)",
+          "oklch(71% 0.09679 81.38)",
+          "oklch(83% 0.05736 81.38)",
+          "oklch(95% 0.01687 81.38)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "metric": {
+        "displayName": "指标读数",
+        "purpose": "Segoe UI优先的当前值；代码未显式开启等宽数字。"
+      },
+      "headline": {
+        "displayName": "页面标题",
+        "purpose": "当前页面中文名称。"
+      },
+      "brand": {
+        "displayName": "Office品牌字",
+        "purpose": "侧栏产品名称。"
+      },
+      "title": {
+        "displayName": "面板标题",
+        "purpose": "信息分组与诊断器件名称。"
+      },
+      "body": {
+        "displayName": "正文与控件",
+        "purpose": "一般界面文本和状态值；默认字重由Qt字体提供。首次offscreen未解析到字体，已通过测试加载现有Windows系统字体修复；最终Qt渲染两尺寸15张；不复制、打包或分发系统字体。"
+      },
+      "label": {
+        "displayName": "次级标签",
+        "purpose": "补充说明、表头与来源。"
+      },
+      "detail": {
+        "displayName": "指标说明",
+        "purpose": "传感器、单位与有效性；允许换行。"
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "连接主按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "连接设备 / 开始演示 / 停止监测。Qt #primary 特异性可覆盖通用禁用配色；预览不宣称停泵能力。",
+      "html": "<button class=\"ds-primary\">连接设备</button>",
+      "css": ".ds-primary { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; font-weight:600; min-height:20px; padding:7px 13px; border:1px solid #204e3d; border-radius:7px; background:#204e3d; color:#fffef9; } .ds-primary:hover { background:#31634d; } .ds-primary:active { background:#204e3d; } .ds-primary:focus-visible { border-width:2px; outline:none; } .ds-primary:disabled { border-color:#204e3d; }"
+    },
+    {
+      "name": "普通操作按钮",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "扫描、查询、导出等操作；包含通用悬停、按下、焦点与禁用状态。",
+      "html": "<div class=\"ds-buttons\"><button class=\"ds-secondary\">扫描</button><button class=\"ds-secondary\" disabled>导出采样 CSV</button></div>",
+      "css": ".ds-buttons { display:flex; gap:9px; } .ds-secondary { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; min-height:20px; padding:7px 13px; border:1px solid #c7d2c7; border-radius:7px; background:#fffef9; color:#283e34; } .ds-secondary:hover { background:#e9efe4; border-color:#8da792; } .ds-secondary:active { background:#dae6d7; } .ds-secondary:focus-visible { border:2px solid #487d60; outline:none; } .ds-secondary:disabled { color:#7b887f; background:#ebece5; border-color:#dce3d8; }"
+    },
+    {
+      "name": "来源与时间输入",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "原生 QComboBox / QDateTimeEdit 的视觉翻译。切换来源立即清空两图、悬停、事件/浇水表并重查当前来源；不同来源的异步结果不进入当前页面。",
+      "html": "<label class=\"ds-field-label\">数据来源 <select class=\"ds-field\" aria-label=\"数据来源\"><option>真实设备</option><option>内置演示</option><option>串口演示</option></select></label>",
+      "css": ".ds-field-label { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:12px; color:#5e7165; } .ds-field { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; color:#283e34; background:#fffef9; border:1px solid #c7d2c7; border-radius:6px; padding:6px 9px; min-height:20px; } .ds-field:focus-visible { border:2px solid #487d60; outline:none; } .ds-field option { background:#fffef9; color:#283e34; }"
+    },
+    {
+      "name": "固定左导航",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "固定184px深绿侧栏；选中项是鼠尾草面。现有 Qt #nav 没有独立焦点环；下方HTML不能充当Qt键盘验收。",
+      "html": "<nav class=\"ds-sidebar\"><button class=\"ds-nav ds-selected\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><path d=\"M14 20v-6h7\"/></svg>监测总览</button><button class=\"ds-nav\">数据趋势</button><button class=\"ds-nav\">设备参数</button></nav>",
+      "css": ".ds-sidebar { box-sizing:border-box; width:184px; padding:16px; background:#204e3d; } .ds-nav { box-sizing:border-box; display:flex; align-items:center; gap:7px; width:100%; text-align:left; font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; padding:11px 16px; color:#c5dccd; background:transparent; border:0; border-radius:8px; } .ds-nav:hover { background:#2e5f49; color:#fff; } .ds-nav.ds-selected { background:#dfeadd; color:#204e3d; font-weight:600; } .ds-nav:focus-visible { outline:none; border:0; }"
+    },
+    {
+      "name": "来源与警告横幅",
+      "kind": "custom",
+      "refersTo": "banner-warning",
+      "description": "演示、无有效帧、过期和连接警告使用文字加琥珀面。故障终止原因在横幅、故障停止状态和诊断中持续显示，stopped不覆盖；重连尝试或来源切换时清除旧原因。",
+      "html": "<div class=\"ds-banner\" role=\"status\">演示模式运行中 · 模拟数据与真实设备历史隔离。</div><div class=\"ds-severities\"><span class=\"ds-ok\">传感器正常</span><span class=\"ds-warn\">正在确认走时</span><span class=\"ds-error\">通信校验失败</span></div>",
+      "css": ".ds-banner { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; background:#f6e9cc; color:#80500b; padding:7px 12px; border-radius:7px; } .ds-severities { display:flex; gap:16px; margin-top:10px; font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; } .ds-ok { color:#286444; } .ds-warn { color:#9a610b; } .ds-error { color:#b23c37; }"
+    },
+    {
+      "name": "面板与只读参数",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "12px圆角、1px轻边框；参数是可选中文字，保留“只读”与板上修改说明。",
+      "html": "<section class=\"ds-panel\"><h3 class=\"ds-panel-title\">设备当前参数 · 只读</h3><dl class=\"ds-parameters\"><dt>浇水时长</dt><dd>— · 当前无有效快照</dd></dl><p class=\"ds-note\">参数修改请使用板上 LCD 与四个按键。上位机不发送设置、浇水或停止指令。</p></section>",
+      "css": ".ds-panel { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; color:#283e34; background:#fffef9; border:1px solid #dce3d8; border-radius:12px; padding:14px 16px; } .ds-panel-title { margin:0 0 10px; font-size:15px; font-weight:600; } .ds-parameters { display:grid; grid-template-columns:auto 1fr; gap:19px 16px; font-size:13px; } .ds-parameters dt { color:#5e7165; font-size:12px; } .ds-parameters dd { margin:0; user-select:text; } .ds-note { color:#5e7165; font-size:12px; margin:10px 0 0; }"
+    },
+    {
+      "name": "实时指标卡",
+      "kind": "card",
+      "refersTo": "metric",
+      "description": "四个等宽指标；此示例为空/过期态，防止预览值被误认为设备读数。",
+      "html": "<section class=\"ds-metric\"><div class=\"ds-metric-title\">实时温度</div><div class=\"ds-metric-value\">—</div><div class=\"ds-metric-detail\">数据已过期</div></section>",
+      "css": ".ds-metric { box-sizing:border-box; display:flex; flex-direction:column; gap:2px; min-height:104px; padding:12px 17px; background:#fffef9; border:1px solid #dce3d8; border-radius:12px; font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; color:#283e34; } .ds-metric-title { font-size:12px; color:#5e7165; } .ds-metric-value { font-family:\"Segoe UI\",\"Microsoft YaHei UI\",sans-serif; font-size:31px; font-weight:600; } .ds-metric-detail { font-size:11px; color:#5e7165; }"
+    },
+    {
+      "name": "事件与浇水表格",
+      "kind": "custom",
+      "description": "只读、整行选择、交替行、29px行高；open=浇水进行中，incomplete=不完整，observed=观测区间完整。来源切换立即清空。",
+      "html": "<table class=\"ds-table\"><thead><tr><th>类型</th><th>记录状态</th></tr></thead><tbody><tr><td>自动</td><td>浇水进行中</td></tr><tr><td>自动</td><td>不完整</td></tr><tr class=\"ds-row-selected\"><td>手动</td><td>观测区间完整</td></tr></tbody></table>",
+      "css": ".ds-table { width:100%; border-collapse:collapse; border:0; background:#fffef9; color:#283e34; font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; } .ds-table th { background:#edf1e7; color:#49614f; border:0; border-bottom:1px solid #dce3d8; padding:7px; font-size:12px; text-align:left; font-weight:400; } .ds-table td { height:29px; border:0; padding:0 7px; } .ds-table tbody tr:nth-child(even) { background:#f5f6ef; } .ds-table tbody tr.ds-row-selected { background:#dfeadd; color:#204e3d; }"
+    },
+    {
+      "name": "事件标签页",
+      "kind": "nav",
+      "description": "原生QTabBar以文字与2px底线表示当前页，桌面无移动端改排规则。",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab ds-tab-selected\" role=\"tab\" aria-selected=\"true\">最新事件</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">最近浇水</button></div>",
+      "css": ".ds-tabs { display:flex; } .ds-tab { font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; font-size:13px; color:#5e7165; background:transparent; border:0; border-bottom:2px solid transparent; padding:7px 13px; } .ds-tab.ds-tab-selected { color:#204e3d; border-bottom-color:#204e3d; font-weight:600; } .ds-tab:focus-visible { outline:none; }"
+    },
+    {
+      "name": "独立量纲关联曲线",
+      "kind": "custom",
+      "description": "上下双图、共用时间轴与悬停位置。切换来源立即清空曲线、阈值、事件标线与悬停再查当前来源。预览只是线型展示，不是设备数据，也不实现pyqtgraph交互。",
+      "html": "<section class=\"ds-chart\"><div class=\"ds-chart-label\">静态预览（非设备数据） · 温度 °C</div><svg class=\"ds-plot\" viewBox=\"0 0 400 72\" role=\"img\" aria-label=\"温度曲线线型展示\"><path d=\"M15 8V60H390\" fill=\"none\" stroke=\"#bccbbb\"/><path d=\"M16 46L70 35L125 38L180 25 M220 28L275 34L330 19L390 24\" fill=\"none\" stroke=\"#2e6c50\" stroke-width=\"2\"/><path d=\"M275 8V60\" stroke=\"#7f9987\"/></svg><div class=\"ds-chart-label\">土壤原始值 ADC · 0–255</div><svg class=\"ds-plot\" viewBox=\"0 0 400 72\" role=\"img\" aria-label=\"ADC曲线及干湿阈值线型展示\"><path d=\"M15 8V60H390\" fill=\"none\" stroke=\"#bccbbb\"/><path d=\"M16 24H390\" stroke=\"#aa7826\" stroke-dasharray=\"5 4\"/><path d=\"M16 45H390\" stroke=\"#93aa91\" stroke-dasharray=\"5 4\"/><path d=\"M16 31L70 38L125 28L180 35 M220 30L275 40L330 30L390 38\" fill=\"none\" stroke=\"#557e69\" stroke-width=\"2\"/><path d=\"M275 8V60\" stroke=\"#7f9987\"/><path d=\"M330 8V60\" stroke=\"#b95147\" stroke-dasharray=\"1 3\"/></svg><div class=\"ds-chart-hint\">温度 / ADC 独立坐标 · 虚线：干 / 湿阈值 · 缺测处保留断口</div></section>",
+      "css": ".ds-chart { background:#fffef9; border:1px solid #dce3d8; border-radius:12px; padding:14px 16px; font-family:\"Microsoft YaHei UI\",\"Segoe UI\",sans-serif; color:#5e7165; } .ds-chart-label { font-size:12px; } .ds-plot { display:block; width:100%; min-height:100px; margin:5px 0; } .ds-chart-hint { font-size:12px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "温润的设备观察台",
+    "overview": "这是对现有 Windows PySide6 界面的 code-led 记录。象牙白工作区、森林绿侧栏与主操作、鼠尾草选中面来自用户已确认方向；灰绿文字与琥珀警告维持明亮办公室中的持续观察密度。中文标签、器件名称和单位是视觉系统的一部分。名称描述已建成界面，不引入新的品牌或视觉世界。\n\n层级依靠浅底、轻边框、固定导航和少量大数值建立。状态必须同时给出文字与颜色；当前数据、历史记录和演示来源始终可区分。Office 是本次范围，界面只读遥测；不把板上控制变成上位机操作。\n\nUI 独立复核 verdict 为 **ship**；本轮仅将原有“来源切换残留旧数据”和“故障原因被普通停止提示覆盖”两项标记为 resolved。该结论针对当前 PySide6 界面及演示/来源隔离行为，不构成实物硬件验收；真实设备与真实桌面交互的验证范围仍需以相应证据为准。",
+    "keyCharacteristics": [
+      "温润象牙白与克制森林绿，鼠尾草辅助分层。",
+      "中文桌面监测密度，数值、单位、时间与数据来源清楚。",
+      "轻边框、圆角卡片、平面层级，无装饰性入场动画。",
+      "故障、警告、过期与演示状态保留明确文字。"
+    ],
+    "rules": [
+      {
+        "name": "The State Evidence Rule",
+        "body": "绿色健康、琥珀警告和红色故障必须附有文字证据；森林绿导航与主操作不表示设备已连接或当前数据有效。",
+        "section": "colors"
+      },
+      {
+        "name": "The Freshness Rule",
+        "body": "超过 3 秒无有效帧或链路停止后，当前指标显示 `—` 与过期说明，当前参数/状态失效，最近有效时间保留；历史图仍可阅读，不能用旧值继续表达实时状态。",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** 使用现有象牙白、森林绿、鼠尾草与灰绿层级，延续中文标签、器件名称和真实单位。",
+      "**Do** 保持卡片 12px 圆角与轻边框，保留数据源、最近有效时间和状态原因。",
+      "**Do** 以文字同时标记警告、故障终止原因、数据过期、演示来源和浇水三态。",
+      "**Do** 在 1366×768 与 1920×1080 检查连接栏、四指标、双图、状态区与键盘焦点；中文与数字必须实际可读。",
+      "**Do** 让只读参数可辨认，将连接/停止监测与板上泵控制的含义区分清楚。"
+    ],
+    "donts": [
+      "**Don't** 引入额外品牌规范、展示字体、阴影或装饰动效来覆盖现有桌面设计。",
+      "**Don't** 将无效或过期快照保留为实时值，将默认配置、初始化或未知状态一概标红为故障。",
+      "**Don't** 在切换来源后保留上一来源的曲线、悬停或事件/浇水表，或把故障终止原因覆盖为普通停止提示。",
+      "**Don't** 把温度和 ADC 合并为同一纵轴、把未标定 ADC 写成含水率百分比，或隐藏曲线断口。",
+      "**Don't** 添加参数写入、远程浇水/停泵操作，或把 AUTO 会话计数与观测浇水时间改写为全程精确事实。",
+      "**Don't** 将 HTML sidecar 预览当作 Windows Qt 运行证据，或将系统字体复制进交付包。"
+    ]
+  }
+}

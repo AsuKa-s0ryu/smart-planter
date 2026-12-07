@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+import struct
+
+SYNC = b'\xa5\x5a'
+VERSION = 0x11  # Product Office=1, protocol=1.
+PAYLOAD = struct.Struct('<BhBBBB7B3BHH10BHBH')
+FRAME_SIZE = PAYLOAD.size + 6
+DEMO_FLAG = 0x80
+
+
+def crc8(data: bytes) -> int:
+    crc = 0
+    for value in data:
+        crc ^= value
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x07 if crc & 0x80 else 0)) & 0xff
+    return crc
+
+
+def bcd(value: int) -> int:
+    return (value // 10 << 4) | value % 10
+
+
+def unbcd(value: int) -> int:
+    if value & 15 > 9 or value >> 4 > 9:
+        raise ValueError('invalid BCD')
+    return (value >> 4) * 10 + (value & 15)
+
+
+@dataclass(frozen=True)
+class Sample:
+    seq: int = 0
+    temp_status: int = 1
+    temp_raw: int = 400
+    adc_valid: int = 1
+    adc_raw: int = 100
+    soil: int = 2
+    rtc_status: int = 3
+    rtc: tuple[int, ...] = (0, 0, 0x12, 1, 1, 1, 0x26)
+    mode: int = 0
+    flags: int = 0
+    auto_count: int = 0
+    pump_left: int = 0
+    cooldown: int = 0
+    seconds: int = 1
+    gap: int = 30
+    dry_limit: int = 120
+    wet_limit: int = 80
+    high_dry: int = 1
+    alarm_on: int = 0
+    alarm_hour: int = 17
+    alarm_minute: int = 30
+    alarm_phase: int = 0
+    alarm_round: int = 0
+    phase_left: int = 0
+    nv_status: int = 0
+    ticks: int = 0
+
+    @property
+    def temp_valid(self) -> bool:
+        return self.temp_status == 1 and -880 <= self.temp_raw <= 2000
+
+    @property
+    def temperature(self) -> float | None:
+        return self.temp_raw / 16 if self.temp_valid else None
+
+    @property
+    def pump(self) -> bool:
+        return bool(self.flags & 1)
+
+    @property
+    def automatic(self) -> bool:
+        return bool(self.flags & 2)
+
+    @property
+    def demo(self) -> bool:
+        return bool(self.flags & DEMO_FLAG)
+
+    @property
+    def device_time(self) -> str | None:
+        if self.rtc_status != 3:
+            return None
+        try:
+            sec, minute, hour, day, month, weekday, year = map(unbcd, self.rtc)
+            if not 1 <= weekday <= 7:
+                return None
+            return datetime(2000 + year, month, day, hour, minute, sec).isoformat()
+        except ValueError:
+            return None
+
+    def values(self) -> tuple:
+        return (self.temp_status, self.temp_raw, self.adc_valid, self.adc_raw, self.soil,
+                self.rtc_status, *self.rtc, self.mode, self.flags, self.auto_count,
+                self.pump_left, self.cooldown, self.seconds, self.gap, self.dry_limit,
+                self.wet_limit, self.high_dry, self.alarm_on, self.alarm_hour,
+                self.alarm_minute, self.alarm_phase, self.alarm_round,
+                self.phase_left, self.nv_status, self.ticks)
+
+    def validate(self) -> None:
+        if not (0 <= self.temp_status <= 4 and 0 <= self.soil <= 3 and
+                0 <= self.rtc_status <= 4 and 0 <= self.nv_status <= 3 and
+                0 <= self.alarm_phase <= 2 and 0 <= self.alarm_round <= 4 and
+                self.alarm_hour < 24 and self.alarm_minute < 60 and
+                1 <= self.seconds <= 5 and 1 <= self.gap <= 120 and
+                self.dry_limit > self.wet_limit and self.pump_left <= 500 and
+                self.cooldown <= 7200 and self.phase_left <= 300 and
+                not self.flags & ~0x8f and len(self.rtc) == 7 and
+                all(v in (0, 1) for v in (self.adc_valid, self.mode, self.high_dry, self.alarm_on))):
+            raise ValueError('Office frame field outside valid range')
+
+
+def encode(sample: Sample) -> bytes:
+    sample.validate()
+    body = bytes((VERSION, PAYLOAD.size, sample.seq)) + PAYLOAD.pack(*sample.values())
+    return SYNC + body + bytes((crc8(body),))
+
+
+def decode(frame: bytes) -> Sample:
+    if (len(frame) != FRAME_SIZE or frame[:2] != SYNC or
+            frame[2:4] != bytes((VERSION, PAYLOAD.size)) or crc8(frame[2:-1]) != frame[-1]):
+        raise ValueError('invalid Office frame header, length or CRC')
+    v = PAYLOAD.unpack(frame[5:-1])
+    sample = Sample(frame[4], *v[:6], tuple(v[6:13]), *v[13:])
+    sample.validate()
+    return sample
+
+
+@dataclass
+class Statistics:
+    frames: int = 0
+    crc_errors: int = 0
+    header_errors: int = 0
+    field_errors: int = 0
+    noise_bytes: int = 0
+    lost_frames: int = 0
+    duplicates: int = 0
+    discontinuities: int = 0
+    rejected_source: int = 0
+
+
+@dataclass(frozen=True)
+class Packet:
+    sample: Sample
+    missing: int = 0
+    discontinuity: bool = False
+
+
+class StreamParser:
+    def __init__(self, demo: bool = False):
+        self.buffer = bytearray()
+        self.stats = Statistics()
+        self.last_seq: int | None = None
+        self.demo = demo
+
+    def reconnect(self) -> None:
+        self.buffer.clear()
+        self.last_seq = None
+
+    def feed(self, data: bytes) -> list[Packet]:
+        self.buffer.extend(data)
+        packets = []
+        while len(self.buffer) >= 2:
+            index = self.buffer.find(SYNC)
+            if index < 0:
+                keep = int(self.buffer[-1] == SYNC[0])
+                self.stats.noise_bytes += len(self.buffer) - keep
+                self.buffer[:] = self.buffer[-1:] if keep else b''
+                break
+            if index:
+                self.stats.noise_bytes += index
+                del self.buffer[:index]
+            if len(self.buffer) < 4:
+                break
+            if self.buffer[2:4] != bytes((VERSION, PAYLOAD.size)):
+                self.stats.header_errors += 1
+                del self.buffer[0]
+                continue
+            if len(self.buffer) < FRAME_SIZE:
+                break
+            raw = bytes(self.buffer[:FRAME_SIZE])
+            if crc8(raw[2:-1]) != raw[-1]:
+                self.stats.crc_errors += 1
+                del self.buffer[0]
+                continue
+            del self.buffer[:FRAME_SIZE]
+            try:
+                sample = decode(raw)
+            except ValueError:
+                self.stats.field_errors += 1
+                continue
+            if sample.demo != self.demo:
+                self.stats.rejected_source += 1
+                continue
+            self.stats.frames += 1
+            delta = 1 if self.last_seq is None else (sample.seq - self.last_seq) & 0xff
+            if delta == 0:
+                self.stats.duplicates += 1
+                continue
+            missing = delta - 1 if 1 < delta < 128 else 0
+            discontinuity = delta != 1
+            self.stats.lost_frames += missing
+            self.stats.discontinuities += int(discontinuity)
+            self.last_seq = sample.seq
+            packets.append(Packet(sample, missing, discontinuity))
+        return packets
