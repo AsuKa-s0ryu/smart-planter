@@ -1,0 +1,16 @@
+[
+  {
+    "repository_path": "office/hardware/office_final.epro2",
+    "original_filename": "智能花盆_确定版本终稿.epro2",
+    "sha256": "f8abbf7d45f0faec6fa5ca75aa593dd890e8590f7383bfbb9b01effa31727324",
+    "size_bytes": 687095,
+    "assignment": "user-confirmed office"
+  },
+  {
+    "repository_path": "elderly/hardware/elderly_final.epro2",
+    "original_filename": "ProPrj_智能花盆（老年版本)FINAL.epro2",
+    "sha256": "002c274101e8669168bbbab0f93319bacd1ac316aa52a4dac407680c2bb7bb18",
+    "size_bytes": 679625,
+    "assignment": "user-confirmed elderly"
+  }
+]
