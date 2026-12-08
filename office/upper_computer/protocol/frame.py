@@ -1,3 +1,4 @@
+"""Office protocol 0x11 codec, stream parser, duplicate/reboot checks, and Elderly 0x21 recognition (O-03, O-04, O-14)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,6 +7,8 @@ import struct
 
 SYNC = b'\xa5\x5a'
 VERSION = 0x11  # Product Office=1, protocol=1.
+ELDERLY_VERSION = 0x21  # Product Elderly=2, protocol=1.
+ELDERLY_PAYLOAD_SIZES = {1: 25, 2: 20, 3: 4, 4: 12}  # Status(32B), Params(27B), Event(11B), Progress(19B)
 PAYLOAD = struct.Struct('<BhBBBB7B3BHH10BHBH')
 FRAME_SIZE = PAYLOAD.size + 6
 DEMO_FLAG = 0x80
@@ -76,6 +79,14 @@ class Sample:
         return bool(self.flags & 2)
 
     @property
+    def mute(self) -> bool:
+        return bool(self.flags & 4)
+
+    @property
+    def menu_active(self) -> bool:
+        return bool(self.flags & 8)
+
+    @property
     def demo(self) -> bool:
         return bool(self.flags & DEMO_FLAG)
 
@@ -110,6 +121,8 @@ class Sample:
                 not self.flags & ~0x8f and len(self.rtc) == 7 and
                 all(v in (0, 1) for v in (self.adc_valid, self.mode, self.high_dry, self.alarm_on))):
             raise ValueError('Office frame field outside valid range')
+        if not self.pump and self.pump_left != 0:
+            raise ValueError('Office frame pump_left nonzero while pump is stopped')
 
 
 def encode(sample: Sample) -> bytes:
@@ -128,6 +141,18 @@ def decode(frame: bytes) -> Sample:
     return sample
 
 
+def _is_valid_elderly_frame(raw: bytes) -> bool:
+    """Validate Elderly 0x21 wire frame structure, length, and CRC-8/SMBUS (O-04)."""
+    if len(raw) < 11 or raw[:2] != SYNC or raw[2] != ELDERLY_VERSION:
+        return False
+    ftype, plen = raw[3], raw[4]
+    if ELDERLY_PAYLOAD_SIZES.get(ftype) != plen:
+        return False
+    if len(raw) != plen + 7:
+        return False
+    return crc8(raw[2:-1]) == raw[-1]
+
+
 @dataclass
 class Statistics:
     frames: int = 0
@@ -139,6 +164,7 @@ class Statistics:
     duplicates: int = 0
     discontinuities: int = 0
     rejected_source: int = 0
+    wrong_product: int = 0
 
 
 @dataclass(frozen=True)
@@ -146,6 +172,8 @@ class Packet:
     sample: Sample
     missing: int = 0
     discontinuity: bool = False
+    same_seq_changed: bool = False
+    raw_frame: bytes = b''
 
 
 class StreamParser:
@@ -153,11 +181,19 @@ class StreamParser:
         self.buffer = bytearray()
         self.stats = Statistics()
         self.last_seq: int | None = None
+        self.last_payload: bytes | None = None
         self.demo = demo
+        self.wrong_product_events: int = 0
 
     def reconnect(self) -> None:
         self.buffer.clear()
         self.last_seq = None
+        self.last_payload = None
+
+    def pop_wrong_product_count(self) -> int:
+        count = self.wrong_product_events
+        self.wrong_product_events = 0
+        return count
 
     def feed(self, data: bytes) -> list[Packet]:
         self.buffer.extend(data)
@@ -174,6 +210,23 @@ class StreamParser:
                 del self.buffer[:index]
             if len(self.buffer) < 4:
                 break
+            # O-04: Detect valid Elderly 0x21 frames without mislabeling them as CRC/header errors.
+            if self.buffer[2] == ELDERLY_VERSION:
+                ftype = self.buffer[3]
+                expected_plen = ELDERLY_PAYLOAD_SIZES.get(ftype)
+                if expected_plen is not None:
+                    if len(self.buffer) < 5:
+                        break
+                    if self.buffer[4] == expected_plen:
+                        total_len = expected_plen + 7
+                        if len(self.buffer) < total_len:
+                            break
+                        candidate = bytes(self.buffer[:total_len])
+                        if _is_valid_elderly_frame(candidate):
+                            del self.buffer[:total_len]
+                            self.stats.wrong_product += 1
+                            self.wrong_product_events += 1
+                            continue
             if self.buffer[2:4] != bytes((VERSION, PAYLOAD.size)):
                 self.stats.header_errors += 1
                 del self.buffer[0]
@@ -194,15 +247,26 @@ class StreamParser:
             if sample.demo != self.demo:
                 self.stats.rejected_source += 1
                 continue
-            self.stats.frames += 1
+            payload_bytes = raw[5:-1]
             delta = 1 if self.last_seq is None else (sample.seq - self.last_seq) & 0xff
             if delta == 0:
-                self.stats.duplicates += 1
+                if self.last_payload == payload_bytes:
+                    # True duplicate frame: never inflate stats.frames or refresh freshness (O-03, O-NEW-03).
+                    self.stats.duplicates += 1
+                    continue
+                # Same seq with DIFFERENT content/ticks -> probable reboot/out-of-order anomaly (O-03)!
+                self.stats.frames += 1
+                self.stats.discontinuities += 1
+                self.last_seq = sample.seq
+                self.last_payload = payload_bytes
+                packets.append(Packet(sample, 0, True, True, raw))
                 continue
+            self.stats.frames += 1
             missing = delta - 1 if 1 < delta < 128 else 0
             discontinuity = delta != 1
             self.stats.lost_frames += missing
             self.stats.discontinuities += int(discontinuity)
             self.last_seq = sample.seq
-            packets.append(Packet(sample, missing, discontinuity))
+            self.last_payload = payload_bytes
+            packets.append(Packet(sample, missing, discontinuity, False, raw))
         return packets

@@ -1,7 +1,10 @@
+"""Office application entry point with safe writable data-dir error handling and rotating logging (O-11, C-06)."""
 from __future__ import annotations
 
 import argparse
+import json
 import os
+from pathlib import Path
 import sys
 
 
@@ -14,34 +17,65 @@ def main() -> int:
     if args.data_dir:
         os.environ['OFFICE_DATA_DIR'] = args.data_dir
     if args.self_check:
-        from pathlib import Path
         check_path = Path(args.self_check).resolve()
         check_path.parent.mkdir(parents=True, exist_ok=True)
         os.environ['OFFICE_DATA_DIR'] = str(check_path.parent / 'self_check_data')
         args.demo = True
-    from PySide6.QtWidgets import QApplication
+
+    from PySide6.QtWidgets import QApplication, QMessageBox
     from PySide6.QtGui import QFont
     import pyqtgraph as pg
-    from ui.main_window import MainWindow
+    from app.paths import resolve_data_dir, log_dir
+    from app.logging_setup import setup_logging, install_excepthook
+
     app = QApplication(sys.argv[:1])
     app.setApplicationName('Office Planter Monitor')
     app.setOrganizationName('Smart Planter Office')
     app.setFont(QFont('Microsoft YaHei UI', 9))
     pg.setConfigOptions(antialias=True, background='#fffef9', foreground='#5e7165')
-    window = MainWindow(args.demo)
+
+    try:
+        root, _ = resolve_data_dir()
+        logger = setup_logging(log_dir(root))
+        install_excepthook(logger)
+    except Exception as exc:
+        if not args.self_check:
+            QMessageBox.critical(None, '数据目录不可用', str(exc))
+        else:
+            print(f'STARTUP ERROR: {exc}', file=sys.stderr)
+        return 2
+
+    from ui.main_window import MainWindow
+    try:
+        window = MainWindow(args.demo)
+    except Exception as exc:
+        logger.exception('Failed to initialize MainWindow: %s', exc)
+        if not args.self_check:
+            QMessageBox.critical(None, '启动失败', f'初始化主窗口失败：{exc}')
+        return 2
+
     window.show()
     if args.self_check:
         from PySide6.QtCore import QTimer
-        import json
+
         def check():
             state = window.latest or {}
-            passed = bool(state.get('sample') and state.get('demo') and not state.get('stale') and window.pages.count() == 5)
-            report = {'passed': passed, 'pages': window.pages.count(), 'source': 'demo',
-                      'statistics': state.get('statistics', {}), 'frozen': bool(getattr(sys, 'frozen', False))}
+            passed = bool(
+                state.get('sample') and state.get('demo') and not state.get('stale') and window.pages.count() == 5
+            )
+            report = {
+                'passed': passed,
+                'pages': window.pages.count(),
+                'source': 'demo',
+                'statistics': state.get('statistics', {}),
+                'frozen': bool(getattr(sys, 'frozen', False)),
+            }
             window.grab().save(str(check_path.with_suffix('.png')))
             check_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
             window.close()
+
         QTimer.singleShot(4500, check)
+
     code = app.exec()
     if args.self_check:
         return 0 if check_path.exists() and json.loads(check_path.read_text(encoding='utf-8'))['passed'] else 1
