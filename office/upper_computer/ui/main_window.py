@@ -337,25 +337,50 @@ class MainWindow(QMainWindow):
         state_layout.addLayout(sch_hdr)
 
         self.device_schematic = DeviceSchematicWidget()
-        state_layout.addWidget(self.device_schematic, 3)
+        state_layout.addWidget(self.device_schematic)
 
+        # Compact 2-column state grid so 1366x768 fits schematic + all 9 fields with ZERO overlap!
         grid = QGridLayout()
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(5)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(4)
         self.state_values = {}
-        state_fields = [
-            '本次浇水剩余', '冷却倒计时', '本轮 AUTO 次数', 'RTC 时钟',
-            '24C02 配置', '闹钟阶段', '本地与静音', '数据质量', '最近有效数据',
+        compact_pairs = [
+            ('本次浇水剩余', '冷却倒计时'),
+            ('本轮 AUTO 次数', 'RTC 时钟'),
+            ('24C02 配置', '本地与静音'),
+            ('最近有效数据', '数据质量'),
+            ('闹钟阶段', None),
         ]
-        for index, name in enumerate(state_fields):
-            grid.addWidget(label(name, 'muted'), index, 0)
-            value = label('—')
-            value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            value.setWordWrap(True)
-            grid.addWidget(value, index, 1)
-            self.state_values[name] = value
+        for row_i, (left_k, right_k) in enumerate(compact_pairs):
+            if right_k is not None:
+                l_lbl = label(left_k, 'metricDetail')
+                l_val = label('—')
+                l_val.setStyleSheet('font-size:12px; font-weight:600;')
+                l_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                grid.addWidget(l_lbl, row_i, 0)
+                grid.addWidget(l_val, row_i, 1)
+                self.state_values[left_k] = l_val
+
+                r_lbl = label(right_k, 'metricDetail')
+                r_val = label('—')
+                r_val.setStyleSheet('font-size:12px; font-weight:600;')
+                r_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                grid.addWidget(r_lbl, row_i, 2)
+                grid.addWidget(r_val, row_i, 3)
+                self.state_values[right_k] = r_val
+            else:
+                l_lbl = label(left_k, 'metricDetail')
+                l_val = label('—')
+                l_val.setStyleSheet('font-size:12px; font-weight:600;')
+                l_val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                grid.addWidget(l_lbl, row_i, 0)
+                grid.addWidget(l_val, row_i, 1, 1, 3)
+                self.state_values[left_k] = l_val
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
         self.state_values['链路状态'] = self.state_values['数据质量']
-        state_layout.addLayout(grid, 2)
+        state_layout.addLayout(grid)
+        state_layout.addStretch()
         middle.addWidget(right_col, 9)
         layout.addLayout(middle, 1)
 
@@ -391,6 +416,7 @@ class MainWindow(QMainWindow):
             button.setChecked(i == index)
             button.setIcon(icon(['overview', 'trend', 'water', 'params', 'diagnostics'][i],
                                 '#173d32' if i == index else '#bdd4c6'))
+        self.nav[index].setFocus(Qt.FocusReason.OtherFocusReason)
         if not self.reduce_motion and self.isVisible():
             current = self.pages.currentWidget()
             if current is not None:

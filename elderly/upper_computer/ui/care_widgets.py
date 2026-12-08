@@ -196,6 +196,7 @@ class PhysicalKeyGuideWidget(QFrame):
         title.setStyleSheet("font-size:24px; font-weight:600;")
         hdr.addWidget(title, 1)
         note_pill = label("操作指导 · 电脑不发送远程控制", "secondary")
+        note_pill.setWordWrap(False)
         note_pill.setProperty("pill", True)
         hdr.addWidget(note_pill)
         layout.addLayout(hdr)

@@ -286,7 +286,9 @@ class BotanicalCareScene(QWidget):
             'normal': ('自动养护中', '#2D6147', '#D9EBDD'),
         }
         b_text, b_fg, b_bg = badge_map.get(self._state_key, badge_map['offline'])
-        if self._pump and self._state_key != 'watering':
+        if self._pump and self._temp_mode == 2:
+            b_text, b_fg, b_bg = ('高温 · 正在补水', '#8C4E0F', '#F7E2BC')
+        elif self._pump and self._state_key != 'watering':
             b_text = '高温 · 补水中'
         p.setPen(QPen(QColor(b_fg).lighter(145), 1.0))
         p.setBrush(QColor(b_bg))

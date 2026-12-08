@@ -157,7 +157,12 @@ class HomePage(QWidget):
         self.title.setText(state.title)
         self.explanation.setText(state.explanation)
         self.action.setText("下一步：" + state.action)
-        additional = [text for text in state.details if text != state.title]
+        additional = [
+            text for text in state.details
+            if text != state.title
+            and not text.startswith(state.title + "（")
+            and not (state.key == "retry" and text.startswith("补水限制操作："))
+        ]
         self.details.setText("\n".join(additional))
         self.details.setVisible(bool(additional))
 

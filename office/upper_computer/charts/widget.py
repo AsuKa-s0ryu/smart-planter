@@ -63,7 +63,7 @@ class TrendCharts(QWidget):
         self.temperature = pg.PlotWidget(axisItems={'bottom': pg.DateAxisItem()})
         self.adc = pg.PlotWidget(axisItems={'bottom': pg.DateAxisItem()})
         self.temperature.setLabel('left', '温度', units='°C')
-        self.adc.setLabel('left', '土壤原始值', units='ADC')
+        self.adc.setLabel('left', '土壤 ADC')
         self.adc.setYRange(0, 255, padding=0.04)
         self.adc.setXLink(self.temperature)
         for graph in (self.temperature, self.adc):

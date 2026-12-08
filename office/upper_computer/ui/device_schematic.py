@@ -20,8 +20,9 @@ class DeviceSchematicWidget(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(270, 210)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setMinimumSize(270, 166)
+        self.setMaximumHeight(228)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._online = False
         self._pump = False
         self._pump_left_s = 0.0
@@ -144,14 +145,14 @@ class DeviceSchematicWidget(QWidget):
         for y in range(step, int(h - 20), step):
             p.drawLine(6, y, int(w - 6), y)
 
-        # Layout anchors relative to widget size
+        # Layout anchors relative to widget size (leaves clean breathing room above footer even at h=166)
         cx = w * 0.50
-        pot_top = h * 0.34
-        pot_bot = h * 0.63
-        pot_w = min(104.0, w * 0.34)
+        pot_top = h * 0.27
+        pot_bot = h * 0.54
+        pot_w = min(98.0, w * 0.33)
 
         # ---- 1. Water Tubing (Pump on left -> Nozzle above pot) ----
-        pump_rect = QRectF(w * 0.06, h * 0.44, 62.0, 34.0)
+        pump_rect = QRectF(w * 0.05, h * 0.34, 62.0, 30.0)
         nozzle = QPointF(cx - pot_w * 0.28, pot_top - 8.0)
         tube = QPainterPath()
         tube.moveTo(pump_rect.center().x(), pump_rect.top())
@@ -261,24 +262,24 @@ class DeviceSchematicWidget(QWidget):
         draw_node(pump_rect, '水泵输出', pump_sub, pump_lvl)
 
         # DS18B20 Node (Top-Right)
-        ds_rect = QRectF(w * 0.72, h * 0.12, w * 0.24, 34.0)
+        ds_rect = QRectF(w * 0.72, h * 0.07, w * 0.24, 30.0)
         ds_lvl = 'ok' if self._temp_ok else ('error' if self._online else 'muted')
         draw_node(ds_rect, 'DS18B20', self._temp_text, ds_lvl)
         p.setPen(QPen(QColor('#AEBCB1'), 1.0, Qt.PenStyle.DashLine))
-        p.drawLine(QPointF(ds_rect.left(), ds_rect.center().y()), QPointF(cx + pot_w * 0.36, pot_top - 10))
+        p.drawLine(QPointF(ds_rect.left(), ds_rect.center().y()), QPointF(cx + pot_w * 0.36, pot_top - 8))
 
         # ADC0832 Node (Mid-Right)
-        adc_rect = QRectF(w * 0.72, h * 0.42, w * 0.24, 34.0)
+        adc_rect = QRectF(w * 0.72, h * 0.34, w * 0.24, 30.0)
         draw_node(adc_rect, 'ADC0832', self._soil_text, probe_lvl)
         p.setPen(QPen(QColor('#AEBCB1'), 1.0, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(adc_rect.left(), adc_rect.center().y()), QPointF(probe_x + 4, pot_top + 4))
 
         # Bottom MCU Bus: MCU + DS1302 + 24C02 + HC-05
-        bus_y = h * 0.73
-        mcu_rect = QRectF(w * 0.06, bus_y, w * 0.26, 32.0)
-        rtc_rect = QRectF(w * 0.34, bus_y, w * 0.19, 32.0)
-        nv_rect = QRectF(w * 0.55, bus_y, w * 0.19, 32.0)
-        bt_rect = QRectF(w * 0.76, bus_y, w * 0.20, 32.0)
+        bus_y = h * 0.65
+        mcu_rect = QRectF(w * 0.05, bus_y, w * 0.26, 30.0)
+        rtc_rect = QRectF(w * 0.33, bus_y, w * 0.19, 30.0)
+        nv_rect = QRectF(w * 0.54, bus_y, w * 0.19, 30.0)
+        bt_rect = QRectF(w * 0.75, bus_y, w * 0.21, 30.0)
 
         draw_node(mcu_rect, '8052 MCU', self._mode_label, 'ok' if self._online else 'muted')
         draw_node(rtc_rect, 'DS1302', '时钟', self._rtc_level)

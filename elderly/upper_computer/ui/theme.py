@@ -30,7 +30,8 @@ QLabel[role='demo'] { color:#24392E; background:#FBEED7; padding:8px 14px; borde
 
 QLabel[role='actionStrip'] {
     background:#FFFDF7; color:#1D3629; border:1px solid #BFCFB9; border-left:5px solid #356349;
-    border-radius:8px; padding:10px 14px; font-weight:600;
+    border-radius:8px; border-top-left-radius:3px; border-bottom-left-radius:3px;
+    padding:10px 14px; font-weight:600;
 }
 QLabel[role='actionStrip'][tone='cold'] { border-color:#AFC7E0; border-left:5px solid #215380; }
 QLabel[role='actionStrip'][tone='hot'] { border-color:#E0C08B; border-left:5px solid #8C4E0F; }
@@ -55,14 +56,16 @@ QFrame[role='status'][tone='hot'] { background:#FBEED7; border:1px solid #DFB980
 QFrame[role='status'][tone='fault'] { background:#F9E6E1; border:2px solid #A43E29; }
 
 QFrame[role='pausedBanner'] {
-    background:#F5EFE4; border:1px solid #D8BA8E; border-left:5px solid #965715; border-radius:8px;
+    background:#F5EFE4; border:1px solid #D8BA8E; border-left:5px solid #965715;
+    border-radius:8px; border-top-left-radius:3px; border-bottom-left-radius:3px;
 }
 QFrame[role='step'] { border:1px solid #D2D9CA; border-radius:10px; background:#FFFDF7; }
 QFrame[role='step'][current='true'] { background:#E3F0DD; border:2px solid #356349; }
 QFrame[role='step'][paused='true'] { background:#F0EFEA; border:1px dashed #8B9387; color:#526458; }
 
 QFrame[role='timelineCard'] {
-    background:#FFFDF7; border:1px solid #D8DFD1; border-left:5px solid #356349; border-radius:10px;
+    background:#FFFDF7; border:1px solid #D8DFD1; border-left:5px solid #356349;
+    border-radius:10px; border-top-left-radius:3px; border-bottom-left-radius:3px;
 }
 QFrame[role='timelineCard'][tone='cold'] { border-left:5px solid #215380; }
 QFrame[role='timelineCard'][tone='hot'] { border-left:5px solid #9A5B14; }

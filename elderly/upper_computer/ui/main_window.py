@@ -113,14 +113,19 @@ class MainWindow(QMainWindow):
 
         shell = QWidget()
         shell.setObjectName("shell")
-        layout = QVBoxLayout(shell)
+        self._shell_layout = QVBoxLayout(shell)
+        layout = self._shell_layout
         layout.setContentsMargins(24, 18, 24, 16)
         layout.setSpacing(14)
         self.setCentralWidget(shell)
 
-        header = QHBoxLayout()
-        header.setSpacing(14)
-        brand_row = QHBoxLayout()
+        self.header_layout = QGridLayout()
+        self.header_layout.setHorizontalSpacing(14)
+        self.header_layout.setVerticalSpacing(8)
+
+        self.brand_widget = QWidget()
+        brand_row = QHBoxLayout(self.brand_widget)
+        brand_row.setContentsMargins(0, 0, 0, 0)
         brand_row.setSpacing(12)
         brand_icon = QLabel()
         brand_icon.setFixedSize(46, 46)
@@ -128,14 +133,19 @@ class MainWindow(QMainWindow):
         brand_row.addWidget(brand_icon, 0, Qt.AlignVCenter)
         brand = QVBoxLayout()
         brand.setSpacing(1)
-        brand.addWidget(label("安心养护", "brand"))
-        brand.addWidget(label("CareBloom · 智能花盆老年人版", "secondary"))
+        b_title = label("安心养护", "brand")
+        b_title.setWordWrap(False)
+        b_sub = label("CareBloom · 智能花盆老年人版", "secondary")
+        b_sub.setWordWrap(False)
+        brand.addWidget(b_title)
+        brand.addWidget(b_sub)
         brand_row.addLayout(brand, 1)
-        header.addLayout(brand_row, 1)
 
         self.connection_text = label("尚未连接设备", "secondary")
-        self.connection_text.setMaximumWidth(340)
-        header.addWidget(self.connection_text, 1)
+        self.header_actions = QWidget()
+        act_row = QHBoxLayout(self.header_actions)
+        act_row.setContentsMargins(0, 0, 0, 0)
+        act_row.setSpacing(10)
         self.reduce_motion = False
         self.motion_button = button("柔和动效")
         self.motion_button.setCheckable(True)
@@ -145,10 +155,10 @@ class MainWindow(QMainWindow):
         self.demo_button.clicked.connect(self._toggle_source)
         self.connect_button = button("开始演示" if demo else "连接设备", primary=True)
         self.connect_button.clicked.connect(self._connect_clicked)
-        header.addWidget(self.motion_button)
-        header.addWidget(self.demo_button)
-        header.addWidget(self.connect_button)
-        layout.addLayout(header)
+        act_row.addWidget(self.motion_button)
+        act_row.addWidget(self.demo_button)
+        act_row.addWidget(self.connect_button)
+        layout.addLayout(self.header_layout)
 
         self.demo_bar = QWidget()
         demo_layout = QHBoxLayout(self.demo_bar)
@@ -251,9 +261,11 @@ class MainWindow(QMainWindow):
         self.setTabOrder(self.nav_buttons[-1], self.range_combo)
         self.setTabOrder(self.range_combo, self.query_button)
 
+        self._place_header()
         self._place_navigation()
         self.navigate(0)
         self.show_snapshot(None)
+        self.connect_button.setFocus(Qt.OtherFocusReason)
 
         self.watchdog = QTimer(self)
         self.watchdog.setInterval(250)
@@ -301,6 +313,35 @@ class MainWindow(QMainWindow):
     def db_path(self):
         return database_path(self.root, self.profile_id, demo=self.demo)
 
+    def _place_header(self):
+        narrow = self.width() < 960
+        compact_h = self.height() < 480
+        if hasattr(self, "_shell_layout"):
+            self._shell_layout.setContentsMargins(14 if compact_h else 24, 8 if compact_h else 18, 14 if compact_h else 24, 8 if compact_h else 16)
+            self._shell_layout.setSpacing(6 if compact_h else 14)
+        self.brand_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.header_actions.setSizePolicy(QSizePolicy.Expanding if narrow else QSizePolicy.Fixed, QSizePolicy.Fixed)
+        for btn in (self.motion_button, self.demo_button, self.connect_button):
+            btn.setMinimumHeight(40 if compact_h else 52)
+        for nav in getattr(self, "nav_buttons", ()):
+            nav.setMinimumHeight(40 if compact_h else 52)
+        for w in (self.brand_widget, self.connection_text, self.header_actions):
+            self.header_layout.removeWidget(w)
+        if narrow:
+            self.header_layout.addWidget(self.brand_widget, 0, 0)
+            self.header_layout.addWidget(self.connection_text, 0, 1, Qt.AlignRight | Qt.AlignVCenter)
+            self.header_layout.addWidget(self.header_actions, 1, 0, 1, 2)
+            self.header_layout.setColumnStretch(0, 1)
+            self.header_layout.setColumnStretch(1, 1)
+            self.header_layout.setColumnStretch(2, 0)
+        else:
+            self.header_layout.addWidget(self.brand_widget, 0, 0)
+            self.header_layout.addWidget(self.connection_text, 0, 1, Qt.AlignCenter)
+            self.header_layout.addWidget(self.header_actions, 0, 2, Qt.AlignRight | Qt.AlignVCenter)
+            self.header_layout.setColumnStretch(0, 1)
+            self.header_layout.setColumnStretch(1, 1)
+            self.header_layout.setColumnStretch(2, 0)
+
     def _place_navigation(self):
         columns = 2 if self.width() < 1000 else 4
         for column in range(4):
@@ -310,6 +351,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        if hasattr(self, "header_layout"):
+            self._place_header()
         if hasattr(self, "nav_layout"):
             self._place_navigation()
 
