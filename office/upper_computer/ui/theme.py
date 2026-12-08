@@ -20,9 +20,11 @@ QPushButton:focus, QComboBox:focus, QDateTimeEdit:focus, QCheckBox:focus { borde
 QPushButton:disabled { color:#7b887f; background:#ebece5; border-color:#dce3d8; }
 QPushButton#primary { background:#204e3d; color:#fffef9; border-color:#204e3d; font-weight:600; }
 QPushButton#primary:hover { background:#31634d; }
-QPushButton#nav { background:transparent; color:#c5dccd; border:0; text-align:left; padding:11px 16px; border-radius:8px; }
+QPushButton#primary:disabled { color:#7b887f; background:#ebece5; border-color:#dce3d8; }
+QPushButton#nav { background:transparent; color:#c5dccd; border:2px solid transparent; text-align:left; padding:10px 14px; border-radius:8px; }
 QPushButton#nav:hover { background:#2e5f49; color:white; }
 QPushButton#nav:checked { background:#dfeadd; color:#204e3d; font-weight:600; }
+QPushButton#nav:focus { border:2px solid #dfeadd; }
 QFrame#connection { background:#fffef9; border-bottom:1px solid #dce3d8; }
 QFrame#panel, QFrame#metric { background:#fffef9; border:1px solid #dce3d8; border-radius:12px; }
 QLabel#title { font-size:25px; font-weight:700; }

@@ -8,7 +8,9 @@ import struct
 SYNC = b'\xa5\x5a'
 VERSION = 0x11  # Product Office=1, protocol=1.
 ELDERLY_VERSION = 0x21  # Product Elderly=2, protocol=1.
-ELDERLY_PAYLOAD_SIZES = {1: 25, 2: 20, 3: 4, 4: 12}  # Status(32B), Params(27B), Event(11B), Progress(19B)
+# Real Elderly 0x21 wire format (elderly/firmware/telemetry/telemetry.h & elderly/upper_computer/protocol/frame.py):
+# [0..1]=A5 5A, [2]=0x21, [3]=length (32/27/11/19), [4]=seq, [5]=kind|(demo<<7) (1/2/3/4), ..., [-1]=CRC8(raw[2:-1])
+ELDERLY_LEN_TO_KIND = {32: 1, 27: 2, 11: 3, 19: 4}  # Status(32), Params(27), Event(11), Progress(19)
 PAYLOAD = struct.Struct('<BhBBBB7B3BHH10BHBH')
 FRAME_SIZE = PAYLOAD.size + 6
 DEMO_FLAG = 0x80
@@ -142,13 +144,14 @@ def decode(frame: bytes) -> Sample:
 
 
 def _is_valid_elderly_frame(raw: bytes) -> bool:
-    """Validate Elderly 0x21 wire frame structure, length, and CRC-8/SMBUS (O-04)."""
-    if len(raw) < 11 or raw[:2] != SYNC or raw[2] != ELDERLY_VERSION:
+    """Validate actual Elderly 0x21 wire frame structure, length, kind, and CRC-8/SMBUS (O-04)."""
+    if len(raw) < 17 or raw[:2] != SYNC or raw[2] != ELDERLY_VERSION:
         return False
-    ftype, plen = raw[3], raw[4]
-    if ELDERLY_PAYLOAD_SIZES.get(ftype) != plen:
+    length = raw[3]
+    expected_kind = ELDERLY_LEN_TO_KIND.get(length)
+    if expected_kind is None or len(raw) != length + 6:
         return False
-    if len(raw) != plen + 7:
+    if (raw[5] & 0x7F) != expected_kind:
         return False
     return crc8(raw[2:-1]) == raw[-1]
 
@@ -210,23 +213,20 @@ class StreamParser:
                 del self.buffer[:index]
             if len(self.buffer) < 4:
                 break
-            # O-04: Detect valid Elderly 0x21 frames without mislabeling them as CRC/header errors.
+            # O-04: Detect actual Elderly 0x21 frames without mislabeling them as CRC/header errors.
             if self.buffer[2] == ELDERLY_VERSION:
-                ftype = self.buffer[3]
-                expected_plen = ELDERLY_PAYLOAD_SIZES.get(ftype)
-                if expected_plen is not None:
-                    if len(self.buffer) < 5:
+                el_len = self.buffer[3]
+                expected_kind = ELDERLY_LEN_TO_KIND.get(el_len)
+                if expected_kind is not None:
+                    total_len = el_len + 6
+                    if len(self.buffer) < total_len:
                         break
-                    if self.buffer[4] == expected_plen:
-                        total_len = expected_plen + 7
-                        if len(self.buffer) < total_len:
-                            break
-                        candidate = bytes(self.buffer[:total_len])
-                        if _is_valid_elderly_frame(candidate):
-                            del self.buffer[:total_len]
-                            self.stats.wrong_product += 1
-                            self.wrong_product_events += 1
-                            continue
+                    candidate = bytes(self.buffer[:total_len])
+                    if _is_valid_elderly_frame(candidate):
+                        del self.buffer[:total_len]
+                        self.stats.wrong_product += 1
+                        self.wrong_product_events += 1
+                        continue
             if self.buffer[2:4] != bytes((VERSION, PAYLOAD.size)):
                 self.stats.header_errors += 1
                 del self.buffer[0]

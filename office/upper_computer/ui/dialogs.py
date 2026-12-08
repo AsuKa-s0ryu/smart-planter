@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
+from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -211,10 +212,18 @@ class ProfileManagerDialog(QDialog):
         pid = self._current_id()
         if not pid:
             return
+        endpoint = self.endpoint_edit.text().strip()
+        if endpoint and not self.confirm_check.isChecked():
+            QMessageBox.warning(
+                self,
+                '请确认设备归属',
+                f'已为档案填写端口 {endpoint}，请先勾选「我已确认当前选中的设备档案与连接的办公版实体花盆一致」后再保存。',
+            )
+            return
         try:
             self.profiles.bind(
                 pid,
-                self.endpoint_edit.text().strip(),
+                endpoint,
                 int(self.baud_combo.currentText()),
                 self.bt_hint_edit.text().strip(),
                 confirmed=self.confirm_check.isChecked(),
@@ -366,6 +375,15 @@ class DataManagementDialog(QDialog):
         if s_days == 0 and f_days == 0:
             QMessageBox.information(self, '永久保留', '当前已选择永久保留，无需清理。')
             return
+        lock = QLockFile(str(self.db_path) + '.lock')
+        lock.setStaleLockTime(0)
+        if not lock.tryLock(0):
+            QMessageBox.warning(
+                self,
+                '数据库正在被占用',
+                '另一个监测窗口正持有此数据库的写入锁，已禁止并发归档清理。请先关闭或停止该窗口的监测。',
+            )
+            return
         store = None
         try:
             store = Store(self.db_path, self.source, read_only=False)
@@ -396,6 +414,8 @@ class DataManagementDialog(QDialog):
         finally:
             if store is not None:
                 store.close()
+            if lock.isLocked():
+                lock.unlock()
 
     def _export_diag(self):
         default_dir = exports_dir(self.data_root)

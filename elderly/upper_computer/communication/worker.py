@@ -69,6 +69,7 @@ class Receiver(QThread):
         locked = False
         store = None
         monitor = None
+        had_failure = False
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             lock = QLockFile(str(self.path) + ".writer.lock")
@@ -88,12 +89,13 @@ class Receiver(QThread):
             else:
                 self._serial_loop(monitor, parser)
         except Exception as error:
+            had_failure = True
             LOGGER.exception("Receiver run failed")
             self.failure.emit(f"接收或本地保存失败：{error}")
         finally:
             if monitor is not None:
                 try:
-                    monitor.close_session("监测已停止", clean=True)
+                    monitor.close_session("监测已停止", clean=not had_failure)
                 except Exception as error:
                     LOGGER.exception("Closing monitor session failed")
                     self.failure.emit(f"关闭历史文件失败：{error}")

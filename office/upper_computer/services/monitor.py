@@ -107,7 +107,7 @@ class Monitor:
                     self.watering_id is not None
                     and (
                         (self.watering_automatic is not None and self.watering_automatic != sample.automatic)
-                        or (self.watering_last_pump_left is not None and sample.pump_left > self.watering_last_pump_left + 50)
+                        or (self.watering_last_pump_left is not None and sample.pump_left > self.watering_last_pump_left)
                         or (self.watering_last_auto_count is not None and sample.auto_count != self.watering_last_auto_count and sample.automatic)
                     )
                 )
@@ -202,7 +202,11 @@ class Monitor:
         self.stale_reported = True
 
     def finish_session(self, clean: bool = True, reason: str = '监测会话正常结束') -> None:
-        self.gap(reason)
+        if self.watering_id is not None:
+            self.gap(reason)
+        else:
+            self.continuous = False
+            self.stale_reported = True
         self.store.end_session(self.session, clean=clean)
 
     def expired(self, monotonic: float | None = None) -> bool:

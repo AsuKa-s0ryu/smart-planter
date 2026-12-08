@@ -144,16 +144,15 @@ class CarePage(QWidget):
         layout.addWidget(label("今日养护", "heading"))
         layout.addWidget(label("以下为本软件已监测期间收到的记录，未连接时段可能缺失。"))
         self.steps = []
-        steps_layout = QGridLayout()
-        steps_layout.setSpacing(10)
+        self.steps_layout = QGridLayout()
+        self.steps_layout.setSpacing(10)
         for i, text in enumerate(("检测植物", "确认干燥", "补水", "等待吸收", "重新检查")):
             step, inner = panel("step")
             inner.setContentsMargins(12, 14, 12, 14)
             inner.addWidget(label(f"{i + 1}  {text}"))
-            steps_layout.addWidget(step, 0, i)
-            steps_layout.setColumnStretch(i, 1)
             self.steps.append(step)
-        layout.addLayout(steps_layout)
+        self._place_steps()
+        layout.addLayout(self.steps_layout)
         self.phase = label("尚未获得设备当前阶段。")
         self.count = label("本软件今日尚无已确认的完整浇水记录。")
         self.round = label("本轮补水次数：未知；等待时间：未知")
@@ -175,6 +174,18 @@ class CarePage(QWidget):
         self.toggle.toggled.connect(self._toggle_chart)
         layout.addWidget(self.toggle)
         layout.addWidget(self.chart)
+
+    def _place_steps(self):
+        cols = 3 if self.width() and self.width() < 760 else 5
+        for c in range(5):
+            self.steps_layout.setColumnStretch(c, 1 if c < cols else 0)
+        for i, step in enumerate(self.steps):
+            self.steps_layout.addWidget(step, i // cols, i % cols)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "steps_layout"):
+            self._place_steps()
 
     def _toggle_chart(self, checked):
         self.chart.setVisible(checked)

@@ -51,8 +51,10 @@ def close_window(app, window):
     app.processEvents()
 
 
-def make_elderly_frame(ftype: int = 1, plen: int = 25, seq: int = 0) -> bytes:
-    body = bytes([ELDERLY_VERSION, ftype, plen, seq]) + bytes(plen)
+def make_elderly_frame(kind: int = 1, length: int = 32, seq: int = 0, demo: bool = False) -> bytes:
+    """Build an authentic Elderly 0x21 wire frame: [A5 5A 21 len seq kind|demo payload... crc8]."""
+    payload_rest = bytes(length - 1)
+    body = bytes([ELDERLY_VERSION, length, seq, kind | (0x80 if demo else 0)]) + payload_rest
     return b'\xa5\x5a' + body + bytes([crc8(body)])
 
 
@@ -143,15 +145,29 @@ def test_o02_o03_backlog_tick_wrap_reboot_and_duplicate_semantics(tmp_path):
 # ---- O-04: Wrong product (Elderly 0x21) identification & recovery ----
 def test_o04_wrong_product_elderly_detection_and_recovery(app, tmp_path, monkeypatch):
     parser = StreamParser(demo=False)
-    e1 = make_elderly_frame(1, 25, seq=0)
-    e2 = make_elderly_frame(2, 20, seq=1)
-    e3 = make_elderly_frame(3, 4, seq=2)
-    e4 = make_elderly_frame(4, 12, seq=3)
+    e1 = make_elderly_frame(1, 32, seq=0)
+    e2 = make_elderly_frame(2, 27, seq=1)
+    e3 = make_elderly_frame(3, 11, seq=2)
+    e4 = make_elderly_frame(4, 19, seq=3)
     pkts = parser.feed(e1 + e2 + e3 + e4)
     assert pkts == []
     assert parser.stats.wrong_product == 4
     assert parser.stats.crc_errors == 0
     assert parser.stats.header_errors == 0
+
+    # Also test against ACTUAL linked 8052 Elderly V1.0.4 machine-code UART capture bytes!
+    repo_root = Path(__file__).resolve().parents[3]
+    wire_fixture = repo_root / 'elderly' / 'upper_computer' / 'tests' / 'fixtures' / 'MCU_WIRE_V104.json'
+    if wire_fixture.exists():
+        wire_data = json.loads(wire_fixture.read_text(encoding='utf-8'))
+        for tag in ('11M0592', '12MHz'):
+            real_wire = bytes.fromhex(wire_data['builds'][tag]['wire_hex'])
+            p_real = StreamParser(demo=False)
+            out = p_real.feed(real_wire)
+            assert out == []
+            assert p_real.stats.wrong_product >= 8
+            assert p_real.stats.crc_errors == 0
+            assert p_real.stats.header_errors == 0
 
     # UI displays dedicated Chinese prompt and clears on valid Office recovery.
     monkeypatch.setenv('OFFICE_DATA_DIR', str(tmp_path))
@@ -489,3 +505,58 @@ def test_o12_large_scale_sql_aggregation_and_c05_50x_open_close(app, tmp_path, m
         close_window(app, w)
         w.deleteLater()
     app.processEvents()
+
+
+def test_phase4_audit_regressions_chart_truncation_legacy_ro_and_cross_product_db(tmp_path):
+    """Verify Phase 4 independent audit fixes: O-12 right-edge, O-09 legacy v1 RO DB, C-04 product check."""
+    import sqlite3 as _sq
+
+    # 1. O-12: 50k noisy/gapped mixed rows must stay <= maximum AND keep rightmost (newest) timestamps!
+    payload = json.dumps({'dry_limit': 120, 'wet_limit': 80, 'high_dry': 1})
+    mixed_rows = [
+        {
+            'received_at': 10_000.0 + i,
+            'temperature': None if (i % 7 == 0) else (20.0 + (i % 15)),
+            'adc_raw': None if (i % 11 == 0) else (100 + (i % 80)),
+            'continuity': 'new_segment' if (i % 50 == 0) else 'continuous',
+            'payload_json': payload,
+        }
+        for i in range(50_000)
+    ]
+    s_mix = chart_series(mixed_rows, maximum=3000)
+    assert len(s_mix['time']) <= 3000
+    assert max(s_mix['time']) >= 59_000.0
+
+    # 2. O-09: Unmigrated legacy v1 read-only DB without w.status works without OperationalError.
+    legacy_path = tmp_path / 'legacy_v1.sqlite3'
+    lc = _sq.connect(legacy_path)
+    lc.executescript("""
+        CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO meta VALUES('source', 'device');
+        CREATE TABLE sessions(id TEXT PRIMARY KEY, source TEXT NOT NULL, started_at REAL NOT NULL);
+        INSERT INTO sessions VALUES('s1', 'device', 1000.0);
+        CREATE TABLE watering(id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, kind TEXT NOT NULL,
+            start_observed_at REAL, end_observed_at REAL, observed_seconds REAL, temperature REAL,
+            adc_raw INTEGER, complete INTEGER NOT NULL DEFAULT 0, end_reason TEXT, actual_seconds REAL, notes TEXT NOT NULL);
+        INSERT INTO watering VALUES(1, 's1', '手动', 1010.0, NULL, NULL, 24.0, 140, 0, NULL, NULL, '未完');
+    """)
+    lc.commit()
+    lc.close()
+    ro_legacy = Store(legacy_path, 'device', read_only=True)
+    w_rows, w_tot, _ = ro_legacy.watering_page(1000.0, 2000.0)
+    assert w_tot == 1 and len(w_rows) == 1
+    ro_legacy.close()
+
+    # 3. C-04: Elderly product='2' DB is rejected on BOTH read-only and read-write open!
+    elderly_db = tmp_path / 'elderly_product.sqlite3'
+    ec = _sq.connect(elderly_db)
+    ec.executescript(
+        "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+        "INSERT INTO meta VALUES('product','2'),('source','device');"
+    )
+    ec.commit()
+    ec.close()
+    with pytest.raises(ValueError, match='非办公版'):
+        Store(elderly_db, 'device', read_only=True)
+    with pytest.raises(ValueError, match='非办公版'):
+        Store(elderly_db, 'device', read_only=False)

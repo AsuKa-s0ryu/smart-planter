@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QLockFile, Qt
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
     QMessageBox, QVBoxLayout,
@@ -198,18 +198,31 @@ class DataManagementDialog(QDialog):
         if s_days == 0 and f_days == 0:
             QMessageBox.information(self, "无需清理", "当前策略为保留全部数据，未执行删除。")
             return
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_path = self.root / "backups" / f"pre_prune_{self.profile_id}_{stamp}.sqlite3"
-        reply = QMessageBox.question(
-            self,
-            "确认备份后清理",
-            f"系统将先备份完整数据库到：\n{backup_path}\n并通过完整性校验后，再把旧采样转为分钟聚合并清理过期原始明细。\n\n浇水与提醒记录不会被删除。是否继续？",
-        )
-        if reply != QMessageBox.Yes:
+        lock = QLockFile(str(self.db_path) + ".writer.lock")
+        lock.setStaleLockTime(0)
+        if not lock.tryLock(0):
+            QMessageBox.warning(
+                self,
+                "数据库正在被占用",
+                "另一个 CareBloom 窗口正持有此历史库的写入锁，已禁止并发归档清理。请先停止或关闭那个窗口。",
+            )
             return
         store = None
         try:
             store = self._open_store(read_only=False)
+            preview = store.preview_retention(s_days, f_days)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_path = self.root / "backups" / f"pre_prune_{self.profile_id}_{stamp}.sqlite3"
+            reply = QMessageBox.question(
+                self,
+                "确认备份后清理",
+                f"预计将归档并清理：{preview['samples_to_prune']:,} 条旧采样（转为分钟聚合保留趋势）、"
+                f"{preview['wire_frames_to_prune']:,} 条旧原始帧。\n"
+                f"永久保留：{preview['watering_preserved']:,} 条浇水记录、{preview['reminders_preserved']:,} 条提醒记录。\n\n"
+                f"执行前将先验证完整备份至：\n{backup_path}\n是否继续？",
+            )
+            if reply != QMessageBox.Yes:
+                return
             res = store.prune_with_backup(backup_path, s_days, f_days)
             QMessageBox.information(
                 self,
@@ -225,6 +238,8 @@ class DataManagementDialog(QDialog):
         finally:
             if store is not None:
                 store.close()
+            if lock.isLocked():
+                lock.unlock()
 
     def _export_diag(self):
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

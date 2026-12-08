@@ -20,8 +20,9 @@ def chart_series(rows: list[dict], maximum: int = 3000) -> dict[str, list]:
         return data
 
     hard_cap = max(64, int(maximum))
-    # Reserve budget for extrema + gap markers: up to 6 points per bucket, so ~hard_cap // 6 buckets.
-    max_buckets = max(1, hard_cap // 6)
+    # Reserve worst-case budget per bucket (up to 9 distinct picks + 1 gap marker = 10 points)
+    # so large gapped/noisy datasets never hit hard_cap early and silently truncate the right edge (O-12).
+    max_buckets = max(1, hard_cap // 10)
     width = max(1, math.ceil(n / max_buckets))
 
     # Track selected indexes in ascending order without exploding on contiguous invalid runs.

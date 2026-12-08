@@ -36,7 +36,7 @@ QFrame[role='step'][current='true'] { background:#E5EFDF; border:2px solid #3563
 QFrame[role='step'][paused='true'] { background:#F0EFEA; border:1px dashed #8B9387; color:#56675A; }
 QPushButton, QToolButton { min-height:48px; border:1px solid #356349; border-radius:6px;
  padding:0 18px; background:#FFFDF6; color:#356349; font-weight:600; }
-QPushButton[role='primary'], QPushButton:checked { background:#356349; color:#FFFDF6; }
+QPushButton[role='primary'], QPushButton:checked { background:#356349; color:#FFFDF6; border:3px solid #1C3A29; }
 QPushButton:hover, QToolButton:hover { background:#E5EFDF; }
 QPushButton[role='primary']:hover, QPushButton:checked:hover { background:#294F3A; color:#FFFDF6; }
 QPushButton:pressed, QToolButton:pressed { background:#D5E5CE; color:#24392E; }

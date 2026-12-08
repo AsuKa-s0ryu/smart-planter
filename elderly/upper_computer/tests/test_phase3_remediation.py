@@ -68,6 +68,32 @@ def test_e01_abrupt_exit_recovery_marks_stranded_reminders_and_watering(tmp_path
     s2.close()
 
 
+def test_e01_preconnect_startup_recovery_clears_stranded_active_before_connect(qapp, tmp_path):
+    """Audit E-01 regression: reopening MainWindow without connecting recovers crash-stranded active=1 reminders!"""
+    p = Profiles(tmp_path)
+    prof = p.create("客厅花盆")
+    from app.paths import database_path
+    db_path = database_path(tmp_path, prof["id"], demo=False)
+    s1 = Store(db_path, prof["id"])
+    m1 = Monitor(s1)
+    for i in range(3):
+        _feed(m1, Status(uptime=i * 100, temp_mode=1), i, i, utc=time.time() - 10 + i)
+    s1.flush()
+    s1.db.close()
+    s1.db = None
+
+    # Reopen MainWindow WITHOUT connecting serial -> startup recovery immediately transitions active=1 -> -1!
+    w = MainWindow(tmp_path, demo=False, auto_start=False)
+    qapp.processEvents()
+    check_store = Store(db_path, prof["id"], read_only=True)
+    rems = check_store.reminders().rows
+    assert rems and rems[0]["active"] == -1
+    check_store.close()
+    w.close()
+    for _ in range(10):
+        qapp.processEvents()
+
+
 def test_e02_reminder_lifecycle_dedup_overlap_and_discrete_notices(tmp_path):
     store = Store(tmp_path / "care.sqlite3", "p1")
     m = Monitor(store)

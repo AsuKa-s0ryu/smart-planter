@@ -2,10 +2,15 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
+if exist "%~dp0dist\CareBloom.exe" (
+  start "" "%~dp0dist\CareBloom.exe" %*
+  exit /b 0
+)
+if not defined CAREBLOOM_PYTHON if exist "%~dp0.venv\Scripts\python.exe" set "CAREBLOOM_PYTHON=%~dp0.venv\Scripts\python.exe"
 if not defined CAREBLOOM_PYTHON if exist "D:\Codex\venvs\smart-planter-office\Scripts\python.exe" set "CAREBLOOM_PYTHON=D:\Codex\venvs\smart-planter-office\Scripts\python.exe"
 if not defined CAREBLOOM_PYTHON if exist "D:\Codex\venvs\carebloom\Scripts\python.exe" set "CAREBLOOM_PYTHON=D:\Codex\venvs\carebloom\Scripts\python.exe"
 if not defined CAREBLOOM_PYTHON (
-  echo 未找到运行环境，请先双击 setup.bat。也可使用已打包的 CareBloom.exe。
+  echo 未找到运行环境，请先双击 setup.bat，或直接使用已打包的 CareBloom.exe。
   pause
   exit /b 1
 )

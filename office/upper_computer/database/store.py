@@ -103,6 +103,7 @@ class Store:
                 stored = self._read_meta_source()
                 if stored and stored != source:
                     raise ValueError('demo and real device data must use separate databases')
+                self._validate_product_identity()
             except Exception:
                 self.db.close()
                 self.db = None
@@ -116,6 +117,8 @@ class Store:
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=NORMAL')
             self.db.execute('PRAGMA busy_timeout=3000')
+            # C-04: Verify product identity BEFORE running any Office DDL/migrations!
+            self._validate_product_identity()
             self._init_and_migrate()
             stored = self._read_meta_source()
             if stored and stored != source:
@@ -139,6 +142,17 @@ class Store:
             return row[0] if row else None
         except sqlite3.OperationalError:
             return None
+
+    def _validate_product_identity(self) -> None:
+        """Reject non-Office (e.g. Elderly product='2') databases before any read or DDL migration (C-04)."""
+        assert self.db is not None
+        tables = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'meta' in tables:
+            row = self.db.execute("SELECT value FROM meta WHERE key='product'").fetchone()
+            if row and row[0] != 'office':
+                raise ValueError(f'检测到非办公版数据库（product={row[0]}），已拒绝混用')
+        if 'reminders' in tables or 'wire_frames' in tables:
+            raise ValueError('检测到老年人版 CareBloom 数据库结构，已拒绝由办公版打开')
 
     def _init_and_migrate(self) -> None:
         assert self.db is not None
@@ -373,20 +387,23 @@ class Store:
             return empty
         span = max(1.0, end - start)
         bucket_sec = max(1.0, span / max(1, target_buckets))
-        sql = '''
+        has_quality = self._has_column('samples', 'quality')
+        q_ok = "quality='live'" if has_quality else '1=1'
+        q_brk = "continuity != 'continuous' OR quality != 'live'" if has_quality else "continuity != 'continuous'"
+        sql = f'''
             SELECT
                 CAST((received_at - ?) / ? AS INTEGER) AS b,
                 MIN(received_at) AS t_min,
                 MAX(received_at) AS t_max,
                 AVG(received_at) AS t_avg,
-                MIN(CASE WHEN temp_valid=1 THEN temperature END) AS temp_min,
-                MAX(CASE WHEN temp_valid=1 THEN temperature END) AS temp_max,
-                AVG(CASE WHEN temp_valid=1 THEN temperature END) AS temp_avg,
-                MIN(CASE WHEN adc_valid=1 THEN adc_raw END) AS adc_min,
-                MAX(CASE WHEN adc_valid=1 THEN adc_raw END) AS adc_max,
-                AVG(CASE WHEN adc_valid=1 THEN adc_raw END) AS adc_avg,
+                MIN(CASE WHEN temp_valid=1 AND {q_ok} THEN temperature END) AS temp_min,
+                MAX(CASE WHEN temp_valid=1 AND {q_ok} THEN temperature END) AS temp_max,
+                AVG(CASE WHEN temp_valid=1 AND {q_ok} THEN temperature END) AS temp_avg,
+                MIN(CASE WHEN adc_valid=1 AND {q_ok} THEN adc_raw END) AS adc_min,
+                MAX(CASE WHEN adc_valid=1 AND {q_ok} THEN adc_raw END) AS adc_max,
+                AVG(CASE WHEN adc_valid=1 AND {q_ok} THEN adc_raw END) AS adc_avg,
                 COUNT(*) AS cnt,
-                SUM(CASE WHEN continuity != 'continuous' THEN 1 ELSE 0 END) AS breaks,
+                SUM(CASE WHEN {q_brk} THEN 1 ELSE 0 END) AS breaks,
                 MAX(id) AS last_id
             FROM samples
             WHERE received_at BETWEEN ? AND ?
@@ -480,17 +497,19 @@ class Store:
         if self.db is None:
             return [], 0, False
         has_seen = self._has_column('watering', 'first_seen_at')
+        has_status = self._has_column('watering', 'status')
         anchor_expr = (
             'COALESCE(w.start_observed_at, w.first_seen_at, w.end_observed_at, s.started_at)'
             if has_seen else
             'COALESCE(w.start_observed_at, w.end_observed_at, s.started_at)'
         )
+        open_expr = "w.status='open'" if has_status else '(w.complete=0 AND w.end_observed_at IS NULL)'
         now = time.time()
         where = (
             f'({anchor_expr} BETWEEN ? AND ? '
             f'OR w.end_observed_at BETWEEN ? AND ? '
-            f"OR (COALESCE(w.start_observed_at, {anchor_expr}) < ? "
-            f"AND (w.end_observed_at >= ? OR (w.status='open' AND ? <= ?))))"
+            f'OR (COALESCE(w.start_observed_at, {anchor_expr}) < ? '
+            f'AND (w.end_observed_at >= ? OR ({open_expr} AND ? <= ?))))'
         )
         params = [start, end, start, end, start, start, start, now]
         total = int(self.db.execute(
@@ -637,6 +656,7 @@ class Store:
                 MIN(CASE WHEN adc_valid=1 THEN adc_raw END) AS a_min,
                 MAX(CASE WHEN adc_valid=1 THEN adc_raw END) AS a_max,
                 SUM(CASE WHEN temp_valid=0 OR adc_valid=0 THEN 1 ELSE 0 END) AS inv,
+                MAX(0, COUNT(DISTINCT json_extract(payload_json, '$.dry_limit') || ':' || json_extract(payload_json, '$.wet_limit') || ':' || json_extract(payload_json, '$.high_dry')) - 1) AS pchanges,
                 MAX(id) AS last_id
             FROM samples
             WHERE received_at < ?
@@ -654,13 +674,13 @@ class Store:
                     minute_epoch, source, sample_count, valid_temp_count,
                     temp_avg, temp_min, temp_max, valid_adc_count, adc_avg, adc_min, adc_max,
                     invalid_count, param_changes, dry_limit, wet_limit, high_dry
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ''',
                 (
                     r['m_epoch'], r['source'], r['cnt'], r['vt'],
                     r['t_avg'], r['t_min'], r['t_max'],
                     r['va'], r['a_avg'], r['a_min'], r['a_max'],
-                    r['inv'], cfg['dry_limit'], cfg['wet_limit'], cfg['high_dry'],
+                    r['inv'], int(r['pchanges'] or 0), cfg['dry_limit'], cfg['wet_limit'], cfg['high_dry'],
                 ),
             )
             inserted += 1

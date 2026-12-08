@@ -410,6 +410,17 @@ class MainWindow(QMainWindow):
         self._worker_gen += 1
         worker_id = self._worker_gen
         profile = self.current_profile()
+        if not builtin:
+            if not profile.get('confirmed'):
+                self.set_banner(
+                    f"提示：端口 {port} 尚未在「设备档案」中勾选确认归属，历史将写入档案「{profile['name']}」。",
+                    True,
+                )
+            elif profile.get('endpoint') and profile['endpoint'] != port:
+                self.set_banner(
+                    f"注意：所选端口 {port} 与档案「{profile['name']}」已确认端口（{profile['endpoint']}）不同，请核对是否为同一实体花盆。",
+                    True,
+                )
         db_file = self.current_db_path()
         # Preserve exact 6-positional-arg call for monkeypatch test compatibility.
         self.receiver = Receiver(
@@ -763,7 +774,8 @@ class MainWindow(QMainWindow):
             fill_table(self.events_table, [[clock_text(e['at']), names.get(e['kind'], e['kind']), e['message']] for e in events[:25]])
             fill_table(self.recent_water_table, [[
                 w['kind'], clock_text(w['start_observed_at']), clock_text(w['end_observed_at']),
-                status_map.get(w['status'], w['status']),
+                status_map.get(w.get('status') or ('observed' if w.get('complete') else 'incomplete'),
+                               w.get('status') or '不完整'),
             ] for w in water[:20]])
         else:
             self.history_chart.update_data(rows, events, start, end, True, precomputed_series=series)
@@ -786,7 +798,8 @@ class MainWindow(QMainWindow):
                 '未知' if w['observed_seconds'] is None else f"{w['observed_seconds']:.2f}",
                 '—' if w['temperature'] is None else f"{w['temperature']:.2f}",
                 '—' if w['adc_raw'] is None else str(w['adc_raw']),
-                status_map.get(w['status'], w['status']),
+                status_map.get(w.get('status') or ('observed' if w.get('complete') else 'incomplete'),
+                               w.get('status') or '不完整'),
                 w['notes'],
             ] for w in water])
             for row_idx, w in enumerate(water):
@@ -890,8 +903,8 @@ class MainWindow(QMainWindow):
         dlg = ProfileManagerDialog(self.profiles, port, int(self.baud.currentText()), self)
         if dlg.exec():
             p = self.profiles.get(dlg.selected_profile_id)
-            if p.get('endpoint'):
-                self.port.setCurrentText(p['endpoint'])
+            # O-08: Always reset COM field when switching to a profile with an empty endpoint!
+            self.port.setCurrentText(p.get('endpoint') or '')
             idx = self.baud.findText(str(p.get('baud', 2400)))
             if idx >= 0:
                 self.baud.setCurrentIndex(idx)

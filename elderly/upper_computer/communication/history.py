@@ -35,7 +35,7 @@ def _compute_today_stats(db, today: float, now: float) -> dict:
     )
     seg_rows = db.execute(
         "SELECT segment, MIN(utc) AS a, MAX(utc) AS b, COUNT(*) AS n "
-        "FROM samples WHERE utc>=? AND utc<=? GROUP BY segment",
+        "FROM samples WHERE utc>=? AND utc<=? AND quality='live' GROUP BY segment",
         (today, now),
     ).fetchall()
     monitored_seconds = 0.0
@@ -109,7 +109,11 @@ class HistoryJob(QThread):
                 kwargs = dict(start=self.start_at, end=self.end_at)
                 if self.kind in ("watering", "reminders"):
                     page = getattr(store, self.kind)(**kwargs, before=self.before, anchor=self.anchor)
-                    result = {self.kind: page, "page_only": True}
+                    try:
+                        unclosed = [r[0] for r in store.db.execute("SELECT id FROM sessions WHERE status='active'").fetchall()]
+                    except Exception:
+                        unclosed = []
+                    result = {self.kind: page, "page_only": True, "unclosed_sessions": unclosed}
                 else:
                     codes_sql = ",".join(str(c) for c in SIGNIFICANT_EVENT_CODES)
                     chart_events = [
@@ -145,6 +149,12 @@ class HistoryJob(QThread):
                     result["coverage"] = tuple(
                         store.db.execute("SELECT MIN(utc),MAX(utc),COUNT(*) FROM samples").fetchone()
                     )
+                    try:
+                        result["unclosed_sessions"] = [
+                            r[0] for r in store.db.execute("SELECT id FROM sessions WHERE status='active'").fetchall()
+                        ]
+                    except Exception:
+                        result["unclosed_sessions"] = []
             if not self.stop_event.is_set():
                 self.ready.emit(self.scope, result)
         except Exception as error:

@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 import uuid
 
-from PySide6.QtCore import QDateTime, QSize, QTimer, Qt, Slot
+from PySide6.QtCore import QDateTime, QLockFile, QSize, QTimer, Qt, Slot
 from PySide6.QtWidgets import (
     QComboBox, QDateTimeEdit, QFileDialog, QGridLayout, QHBoxLayout,
     QMainWindow, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from app.paths import Profiles, database_path
 from communication.history import HistoryJob
 from communication.worker import Receiver
+from database.store import Page, Store
 from services.continuity import Quality
 from services.monitor import View
 from tools.simulator import SCENARIOS
@@ -247,7 +248,33 @@ class MainWindow(QMainWindow):
         if demo and auto_start:
             QTimer.singleShot(0, self._start_demo)
         else:
+            if not demo:
+                self._try_startup_crash_recovery()
             QTimer.singleShot(0, self._request_history)
+
+    def _try_startup_crash_recovery(self):
+        """E-01: Non-blocking startup recovery when reopening after an abrupt exit (only if writer lock is free)."""
+        path = self.db_path
+        if self.demo or not path.exists() or (self.receiver and self.receiver.isRunning()):
+            return
+        lock = QLockFile(str(path) + ".writer.lock")
+        lock.setStaleLockTime(0)
+        if not lock.tryLock(0):
+            return
+        store = None
+        try:
+            store = Store(path, self.profile_id, demo=False, read_only=False)
+            summary = store.recover_abrupt_exit()
+            store.flush()
+            if summary.get("recovered_sessions"):
+                LOGGER.warning("Pre-connect startup recovery closed abrupt session: %s", summary)
+        except Exception:
+            LOGGER.warning("Pre-connect startup recovery skipped", exc_info=True)
+        finally:
+            if store is not None:
+                store.close()
+            if lock.isLocked():
+                lock.unlock()
 
     def _ensure_real_profile(self):
         active = self.profiles.active_items()
@@ -558,10 +585,24 @@ class MainWindow(QMainWindow):
             return
         if result.get("empty"):
             return
+        unclosed = set(result.get("unclosed_sessions") or ()) if not (self.receiver and self.receiver.isRunning()) else set()
         for kind, page_widget in (("watering", self.care_page), ("reminders", self.reminders_page)):
             if kind not in result:
                 continue
             page = result[kind]
+            if unclosed:
+                # Read-only safeguard (E-01): when offline, never show crash-stranded active=1 as confirmed!
+                sanitized = []
+                for r in page.rows:
+                    item = dict(r)
+                    if kind == "reminders" and item.get("active") == 1 and item.get("session") in unclosed:
+                        item["active"] = -1
+                        if "异常中断" not in (item.get("explanation") or ""):
+                            item["explanation"] = (item.get("explanation") or "") + "（上次监测未正常结束，当前状态待重新确认）"
+                    elif kind == "watering" and not item.get("complete") and item.get("end_event") is None and item.get("session") in unclosed:
+                        item["reason"] = "上次监测异常退出，缺少结束事件（记录不完整）"
+                    sanitized.append(item)
+                page = Page(sanitized, page.has_more, page.cursor, page.anchor)
             if not result.get("page_only"):
                 self._anchors[kind] = page.anchor
                 self._cursors[kind] = [None]
