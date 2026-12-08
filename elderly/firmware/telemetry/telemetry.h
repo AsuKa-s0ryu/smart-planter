@@ -1,4 +1,4 @@
-/* Elderly 0x21. Foreground only, one byte/poll. No receive or UART ISR. */
+/* Elderly 0x21 (V1.0.4 telemetry). Foreground only, one byte/poll. No receive or UART ISR. */
 #ifndef ELDERLY_TELEMETRY_H
 #define ELDERLY_TELEMETRY_H
 #ifdef __SDCC
@@ -20,10 +20,16 @@
 #else
 #error Unsupported UART clock
 #endif
-static TMEM u8 tm_tx[32],tm_slot[8]; /* slot: time4, seq2, code_source, value */
+/* E-06: 2-slot circular FIFO (each 8B: time4, seq2, code_source, value) + 1B packed head/count.
+ * tm_q low bit = read head (0..1); upper nibble (tm_q >> 4) = count (0..2). */
+static TMEM u8 tm_tx[32],tm_slot[2][8],tm_q;
+#define TM_Q_HAS() (tm_q&0xf0u)
+#define TM_Q_FULL() (tm_q>=0x20u)
+#define TM_Q_RD() (tm_q&1u)
+#define TM_Q_WR() ((u8)((tm_q+(tm_q>>4))&1u))
 /* SDCC does not split DSEG around bit RAM. The verified 21-byte gap after
- * bank0/OSEG and before bit RAM is reserved explicitly. build.py audits both
- * maps against this allocation, including every overlay and register bank. */
+ * bank0/OSEG and before bit RAM is reserved explicitly. build.py + verify_assembly.py
+ * audit linker .map s_OSEG+l_OSEG <= 0x0B and every overlay/register bank. */
 typedef struct {
     volatile u16 hi,cut_lo,cut_hi;
     volatile u8 guard,cutcode,cause;
@@ -57,19 +63,20 @@ static u8 tm_allowance(void);
 static void tm_event(u8 code,u8 value);
 static void tm_drain_cutoff(void);
 static void tm_edge(u8 on);
-/* Only these four bytes are copied beside the physical PUMP assignment. */
-#define TM_EDGE_STAMP() do { tm_slot[0]=(u8)ticks;tm_slot[1]=(u8)(ticks>>8);tm_slot[2]=(u8)tm_hi;tm_slot[3]=(u8)(tm_hi>>8); } while(0)
+/* Only four timestamp bytes are copied beside the physical PUMP assignment. */
+#define TM_EDGE_STAMP() do { u8 tm_w=TM_Q_WR();tm_slot[tm_w][0]=(u8)ticks;tm_slot[tm_w][1]=(u8)(ticks>>8);tm_slot[tm_w][2]=(u8)tm_hi;tm_slot[tm_w][3]=(u8)(tm_hi>>8); } while(0)
 #endif
 
 #ifdef TELEMETRY_IMPLEMENTATION
 #undef TELEMETRY_IMPLEMENTATION
-static const TCODE u8 tm_reasons[]={23,3,4,5,6,7,8,9,10,11,12,13,23,2};
+/* FW-NEW-04: index 0 = 0 (no stop yet since boot); index 12 = 23 (unattributed physical stop). */
+static const TCODE u8 tm_reasons[]={0,3,4,5,6,7,8,9,10,11,12,13,23,2};
 /* Boolean fields in wire bit order: health8, progress5. */
 static const TCODE u8 tm_bitindex[]={7,8,9,12,16,15,18,19,12,16,15,7,8};
 static const TCODE u8 tm_eventindex[]={6,7,4,5,0,1,2,3};
 static const TCODE u8 tm_constants[]={
     (u8)E_FRESH,(u8)(E_FRESH>>8),(u8)E_CONFIRM,(u8)(E_CONFIRM>>8),
-    (u8)E_DRY_CONFIRM,(u8)(E_DRY_CONFIRM>>8),E_RETRY_MAX,5,32,1,0,3,TM_PROFILE,0};
+    (u8)E_DRY_CONFIRM,(u8)(E_DRY_CONFIRM>>8),E_RETRY_MAX,5,32,1,0,4,TM_PROFILE,0};
 static u8 tm_bits(u8 end,u8 count)
 {
     u8 v=0;while(count--) { v<<=1;if(((TMEM u8 *)&c)[tm_bitindex[--end]]) v|=1; }return v;
@@ -82,29 +89,34 @@ static void tm_start(u8 source) { tm_cause=(u8)((tm_cause&243)|(source<<2)); }
 static u8 tm_allowance(void)
 {
     u8 health=tm_bits(8,8);
-    return (u8)(((~health)&7)|((health&128)>>3)|((health&64)>>1)|
-        (c.temp_mode==E_LOW ? 8:0)|(c.cooldown ? 64:0)|(control_allowed() ? 128:0));
+    return (u8)(((~health)&7u)|((health&128u)?16u:0u)|((health&64u)?32u:0u)|
+        (c.temp_mode==E_LOW ? 8u:0u)|(c.cooldown ? 64u:0u)|(control_allowed() ? 128u:0u));
 }
 static void tm_loss(void) { if(tm_lost!=65535u) ++tm_lost; }
 static void tm_record(u8 code,u8 value)
 {
-    if(tm_slot[6]) tm_loss();
+    if(TM_Q_FULL()) tm_loss();
     else {
-        tm_slot[4]=(u8)tm_event_seq;tm_slot[5]=(u8)(tm_event_seq>>8);
-        tm_slot[7]=value;tm_slot[6]=code;
+        u8 w=TM_Q_WR();
+        tm_slot[w][4]=(u8)tm_event_seq;tm_slot[w][5]=(u8)(tm_event_seq>>8);
+        tm_slot[w][7]=value;tm_slot[w][6]=code;
+        tm_q=(u8)(tm_q+0x10u);
     }
     ++tm_event_seq;
 }
+/* FW-NEW-01: volatile local g prevents SDCC 4.6.5 from rematerializing tm_guard after _ticks reads. */
 static void tm_event(u8 code,u8 value)
 {
-    u8 g,n;
-    if(!tm_slot[6]) {
+    volatile u8 g;
+    u8 n,w;
+    if(!TM_Q_FULL()) {
+        w=TM_Q_WR();
         for(n=0;n<2;++n) {
             g=tm_guard;TM_CAPTURE_POINT(0);
-            tm_slot[0]=(u8)ticks;TM_CAPTURE_POINT(1);
-            tm_slot[1]=(u8)(ticks>>8);TM_CAPTURE_POINT(2);
-            tm_slot[2]=(u8)tm_hi;TM_CAPTURE_POINT(3);
-            tm_slot[3]=(u8)(tm_hi>>8);TM_CAPTURE_POINT(4);
+            tm_slot[w][0]=(u8)ticks;TM_CAPTURE_POINT(1);
+            tm_slot[w][1]=(u8)(ticks>>8);TM_CAPTURE_POINT(2);
+            tm_slot[w][2]=(u8)tm_hi;TM_CAPTURE_POINT(3);
+            tm_slot[w][3]=(u8)(tm_hi>>8);TM_CAPTURE_POINT(4);
             if(g==tm_guard) { tm_record(code,value);return; }
         }
         ++tm_event_seq;tm_loss();return;
@@ -114,34 +126,37 @@ static void tm_event(u8 code,u8 value)
 static void tm_drain_cutoff(void)
 {
     if(tm_cutcode) {
-        if(!tm_slot[6]) {
-            tm_slot[0]=(u8)tm_cut_lo;tm_slot[1]=(u8)(tm_cut_lo>>8);
-            tm_slot[2]=(u8)tm_cut_hi;tm_slot[3]=(u8)(tm_cut_hi>>8);
+        if(!TM_Q_FULL()) {
+            u8 w=TM_Q_WR();
+            tm_slot[w][0]=(u8)tm_cut_lo;tm_slot[w][1]=(u8)(tm_cut_lo>>8);
+            tm_slot[w][2]=(u8)tm_cut_hi;tm_slot[w][3]=(u8)(tm_cut_hi>>8);
         }
         tm_record(tm_cutcode,0);
-        tm_cause=(u8)((tm_cause&12)|208);tm_cutcode=0;
+        tm_cause=(u8)((tm_cause&12u)|208u);tm_cutcode=0;
     }
 }
 static void tm_edge(u8 on)
 {
     u8 code,value=0,source;
     if(on) {
-        source=(u8)((tm_cause>>2)&3);if(!source) source=3;
-        tm_cause=source;code=1;value=c.pulse_seconds;
+        source=(u8)((tm_cause>>2)&3u);if(!source) source=3u;
+        tm_cause=source;code=1u;value=c.pulse_seconds;
     } else {
-        source=(u8)(tm_cause&3);if(!source) source=3;
+        source=(u8)(tm_cause&3u);if(!source) source=3u;
         code=tm_reasons[tm_cause>>4];
-        if(code==3 || code==4) value=c.attempts;
-        if(code==5 || code==7) value=c.raw;
-        if(code==6) value=temp_status;
-        tm_cause&=240;
+        if(!code) { code=23u;tm_cause=(u8)((tm_cause&15u)|192u); }
+        if(code==3u || code==4u) value=c.attempts;
+        if(code==5u || code==7u) value=c.raw;
+        if(code==6u) value=temp_status;
+        tm_cause&=240u;
     }
     tm_record((u8)(code|(source<<6)),value);
 }
 /* Snapshot uses TX only while idle. ISR updates guard last; two attempts max. */
 static u8 tm_capture(void)
 {
-    u8 g,n;
+    volatile u8 g;
+    u8 n;
     for(n=0;n<2;++n) {
         g=tm_guard;TM_CAPTURE_POINT(0);
         tm_tx[18]=(u8)ticks;TM_CAPTURE_POINT(1);
@@ -165,12 +180,15 @@ static void tm_time(u8 at)
 }
 static u8 tm_build(u8 type)
 {
-    u8 i;
+    u8 i,rd;
     u16 t,age,elapsed;
     tm_tx[0]=type;
     if(type==3) {
-        for(i=0;i<8;++i) tm_tx[1+i]=tm_slot[tm_eventindex[i]];
-        tm_u16(9,tm_lost);tm_slot[6]=0;tm_len=11;
+        rd=TM_Q_RD();
+        for(i=0;i<8;++i) tm_tx[1+i]=tm_slot[rd][tm_eventindex[i]];
+        tm_u16(9,tm_lost);
+        tm_q=(u8)(((tm_q-0x10u)&0xf0u)|((tm_q^1u)&1u));
+        tm_len=11;
     } else {
         if(!tm_capture()) return 0;
         if(type==1) {
@@ -187,7 +205,7 @@ static u8 tm_build(u8 type)
             tm_tx[25]=hour;tm_tx[26]=minute;tm_tx[27]=second;tm_u16(28,mute_left);
             tm_tx[30]=c.pulse_seconds;
             t=(u16)((u16)tm_tx[19]<<8)|tm_tx[18];
-            tm_tx[31]=(u8)((tm_slot[6]!=0)|((tm_lost==65535u)<<1)|(temp_pending<<2)|
+            tm_tx[31]=(u8)((TM_Q_HAS()!=0)|((tm_lost==65535u)<<1)|(temp_pending<<2)|
                 (((u16)(t-c.temp_at)>E_FRESH)<<3)|(((u16)(t-c.soil_at)>E_FRESH)<<4));
         } else if(type==2) {
             tm_len=27;tm_time(23);tm_tx[1]=tm_revision;
@@ -211,39 +229,44 @@ static void telemetry_init(void)
 {
     TMOD=(u8)((TMOD&15)|32);PCON&=127;SCON=64;
     TH1=TM_RELOAD;TL1=TM_RELOAD;TF1=0;ET1=0;ES=0;TR1=1;TI=1;
-    tm_pos=255;tm_seq=255;tm_flags=1;
-    tm_when=(u16)(ticks-100u);
+    tm_pos=255;tm_seq=255;tm_flags=1;tm_q=0;
+    /* FW-NEW-03: read 16-bit ticks atomically via now() because EA is already enabled. */
+    tm_when=(u16)(now()-100u);
 }
 static void telemetry_poll(u16 t)
 {
-    u8 type,value,i;
+    u8 type,value,i,end,crc;
     /* Even after CRC was written, wait for TI before replacing a frozen frame. */
     if(!TI) return;
-    if(tm_pos==255 || tm_pos==tm_len+6) {
-        if(tm_flags&2) type=4;
-        else if((tm_flags&8) && !(tm_flags&4) && tm_slot[6]) type=3;
-        else if((tm_flags&8) && (tm_flags&1)) type=2;
-        else if((u16)(t-tm_when)>=100u) type=1;
-        else if((tm_flags&4) && (tm_flags&1)) type=2;
-        else if(tm_slot[6]) type=3;
-        else if(tm_flags&1) type=2;
+    end=(u8)(tm_len+5u);
+    if(tm_pos==255u || tm_pos==(u8)(end+1u)) {
+        if(tm_flags&2u) type=4u;
+        else if((tm_flags&8u) && !(tm_flags&4u) && TM_Q_HAS()) type=3u;
+        else if((tm_flags&8u) && (tm_flags&1u)) type=2u;
+        else if((u16)(t-tm_when)>=100u) type=1u;
+        else if((tm_flags&4u) && (tm_flags&1u)) type=2u;
+        else if(TM_Q_HAS()) type=3u;
+        else if(tm_flags&1u) type=2u;
         else return;
         if(!tm_build(type)) return;
-        if(type==1) {
-            tm_when=t;tm_flags=(u8)((tm_flags&243)|2);
-            tm_flags+=16;if(tm_flags>=160) tm_flags=(u8)((tm_flags&15)|1);
-        } else if(type==4) tm_flags=(u8)((tm_flags&249)|8);
-        else if(type==3) tm_flags|=4;
-        else tm_flags&=(u8)~13;
+        end=(u8)(tm_len+5u);
+        if(type==1u) {
+            tm_when=t;tm_flags=(u8)((tm_flags&243u)|2u);
+            tm_flags+=16u;if(tm_flags>=160u) tm_flags=(u8)((tm_flags&15u)|1u);
+        } else if(type==4u) tm_flags=(u8)((tm_flags&249u)|8u);
+        else if(type==3u) tm_flags|=4u;
+        else tm_flags&=(u8)~13u;
         tm_pos=0;tm_crc=0;++tm_seq;
     }
     switch(tm_pos) {
-    case 0:value=0xa5;break;case 1:value=0x5a;break;case 2:value=0x21;break;
+    case 0:value=0xa5u;break;case 1:value=0x5au;break;case 2:value=0x21u;break;
     case 3:value=tm_len;break;case 4:value=tm_seq;break;
-    default:value=(tm_pos==tm_len+5) ? tm_crc:tm_tx[tm_pos-5];break;
+    default:value=(tm_pos==end) ? tm_crc:tm_tx[(u8)(tm_pos-5u)];break;
     }
-    if(tm_pos>=2 && tm_pos<tm_len+5) {
-        tm_crc^=value;for(i=0;i<8;++i) tm_crc=(u8)((tm_crc<<1)^((tm_crc&128) ? 7:0));
+    if(tm_pos>=2u && tm_pos<end) {
+        crc=(u8)(tm_crc^value);
+        for(i=0;i<8;++i) crc=(u8)((crc<<1)^((crc&128u) ? 7u:0u));
+        tm_crc=crc;
     }
     TI=0;SBUF=value;++tm_pos;
 }
