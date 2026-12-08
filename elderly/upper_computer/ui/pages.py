@@ -1,13 +1,19 @@
-from pathlib import Path
-
+"""CareBloom four core pages with complete state/fault/reminder/today-stat honesty (E-02, E-05, E-08, E-NEW-04)."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from charts.widget import TrendCharts
 from protocol.frame import SOURCE_NAMES
 from services.care_state import SOIL_NAMES, TEMP_STATUS, interpret
-from ui.components import HistoryList, Pager, button, duration, icon_pixmap, label, local_time, panel
+from ui.components import HistoryList, Pager, TONE_ICON_COLORS, button, duration, icon_pixmap, label, local_time, panel
 from ui.theme import repolish
+
+REMINDER_SOURCE_LABELS = {
+    "device_status": "设备实时状态",
+    "device_event": "设备事件帧",
+    "communication": "蓝牙通信监测",
+    "pc_clock": "电脑时间监测",
+}
 
 
 class HomePage(QWidget):
@@ -34,6 +40,7 @@ class HomePage(QWidget):
         status_layout.addWidget(self.action)
         status_layout.addWidget(self.details)
         layout.addWidget(self.status_panel)
+
         self.readings, readings_layout = panel()
         grid = QGridLayout()
         grid.setHorizontalSpacing(36)
@@ -46,13 +53,15 @@ class HomePage(QWidget):
         self.soil = label("暂不可用", "soil")
         grid.addWidget(self.temperature, 1, 0)
         grid.addWidget(self.soil, 1, 1)
-        self.temp_note, self.soil_note = label("等待有效设备数据", "secondary"), label("以设备真实干湿状态为准", "secondary")
+        self.temp_note = label("等待有效设备数据", "secondary")
+        self.soil_note = label("以设备真实干湿状态为准", "secondary")
         grid.addWidget(self.temp_note, 2, 0)
         grid.addWidget(self.soil_note, 2, 1)
         self.auto = label("自动养护状态：当前未知")
         readings_layout.addLayout(grid)
         readings_layout.addWidget(self.auto)
         layout.addWidget(self.readings)
+
         recent, recent_layout = panel()
         recent_layout.addWidget(label("最近收到的养护事件", "heading"))
         self.latest = label("本软件尚未收到可确认的设备事件。")
@@ -64,12 +73,21 @@ class HomePage(QWidget):
 
     def set_snapshot(self, view, online):
         s = view.status if view else None
-        state = interpret(s, online=online, parameters=view.parameters if view else None,
-                          progress=view.progress if view else None)
+        state = interpret(
+            s,
+            online=online,
+            parameters=view.parameters if view else None,
+            progress=view.progress if view else None,
+        )
         self.status_panel.setProperty("tone", state.tone)
         repolish(self.status_panel)
-        self.status_icon.setPixmap(icon_pixmap("watering" if state.key == "watering" else "clock" if state.key == "cooldown" else
-                                              state.tone if state.tone in ("cold", "hot", "fault", "offline") else "normal", size=56))
+        icon_name = (
+            "watering" if state.key == "watering" else
+            "clock" if state.key == "cooldown" else
+            state.tone if state.tone in ("cold", "hot", "fault", "offline") else "normal"
+        )
+        icon_color = TONE_ICON_COLORS.get(state.tone, "#356349")
+        self.status_icon.setPixmap(icon_pixmap(icon_name, color=icon_color, size=56))
         self.title.setText(state.title)
         self.explanation.setText(state.explanation)
         self.action.setText("下一步：" + state.action)
@@ -79,15 +97,40 @@ class HomePage(QWidget):
         if online and s:
             self.temperature.setText(f"{s.temp_c:.1f} ℃" if s.temp_c is not None else "—")
             self.soil.setText(SOIL_NAMES[s.soil] if s.soil_ok else "暂不可用")
-            self.temp_note.setText(TEMP_STATUS[s.temp_status] if s.temp_ok else "设备控制器判定温度无效")
-            self.soil_note.setText("原始值与阈值可在设备详情查看；不是含水率百分比。")
-            self.auto.setText("自动养护状态：" + ("正在补水" if s.pump else "等待土壤吸收" if s.cooldown else
-                             "本地设置中" if s.setup else "保护暂停" if not s.temp_ok or not s.soil_ok or not s.warm_ready or s.temp_mode == 1 or s.retry_lock else
-                             "确认持续干燥" if s.dry_pending and not s.demand else "自动检查植物状态"))
+            # E-NEW-04: Show concrete temperature/soil failure reason on HomePage!
+            if s.temp_ok:
+                self.temp_note.setText(TEMP_STATUS.get(s.temp_status, "温度采样正常"))
+            elif s.meta & 8:
+                self.temp_note.setText("温度采样超过2.5秒未更新（已过期）")
+            else:
+                self.temp_note.setText(TEMP_STATUS.get(s.temp_status, "设备控制器判定温度无效"))
+            if s.soil_ok:
+                self.soil_note.setText("原始值与阈值可在设备详情查看；不是含水率百分比。")
+            elif s.meta & 16:
+                self.soil_note.setText("土壤采样超过2.5秒未更新（已过期）")
+            else:
+                self.soil_note.setText("土壤ADC读取无效，请检查探头连接。")
+            self.auto.setText(
+                "自动养护状态：" + (
+                    "正在补水" if s.pump else
+                    "保护暂停（等待吸收倒计时继续中）" if state.paused and s.cooldown else
+                    "等待土壤吸收" if s.cooldown else
+                    "本地设置中" if s.setup else
+                    "保护暂停" if state.paused else
+                    "确认持续干燥" if s.dry_pending and not s.demand else
+                    "自动检查植物状态"
+                )
+            )
         else:
             self.temperature.setText("—")
             self.soil.setText("暂不可用")
-            self.temp_note.setText(f"上次收到：{s.temp_c:.1f}℃（历史值）" if s and s.temp_c is not None else "等待有效设备数据")
+            last_ts = f"（{local_time(view.received_utc)}）" if view and view.received_utc else ""
+            if s and s.temp_c is not None:
+                self.temp_note.setText(f"上次收到：{s.temp_c:.1f}℃{last_ts}（历史值，当前未知）")
+            elif view and view.received_utc:
+                self.temp_note.setText(f"上次收到有效数据：{local_time(view.received_utc)}（当前状态未知）")
+            else:
+                self.temp_note.setText("等待有效设备数据")
             self.soil_note.setText("当前状态未知，请检查设备连接。")
             self.auto.setText("自动养护状态：当前未知")
 
@@ -139,12 +182,43 @@ class CarePage(QWidget):
 
     def set_snapshot(self, view, online):
         s = view.status if view else None
-        state = interpret(s, online=online)
+        # E-08: Pass parameters & progress consistently with HomePage, and handle paused state!
+        state = interpret(
+            s,
+            online=online,
+            parameters=view.parameters if view else None,
+            progress=view.progress if view else None,
+        )
         for i, step in enumerate(self.steps):
-            step.setProperty("current", online and i == state.phase)
+            step.setProperty("current", online and (not state.paused) and i == state.phase)
+            step.setProperty("paused", online and state.paused)
             repolish(step)
-        self.phase.setText("当前：" + state.title if online else "当前设备状态未知，以上流程尚未确认。")
-        self.round.setText(f"本轮补水次数：{s.attempts}（含手动）　等待剩余：{duration(s.cooldown)}" if online and s else "本轮补水次数：未知；等待时间：未知")
+        if not online:
+            self.phase.setText("当前设备状态未知，以上流程尚未确认。")
+        elif state.paused:
+            self.phase.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
+        else:
+            self.phase.setText("当前：" + state.title)
+        if online and s:
+            retry_max = view.parameters.retry_max if view and view.parameters else 3
+            note = "（已达次数限制，需设备长按S2确认）" if s.retry_lock else (
+                "（已达本轮上限，等待本次吸收结果）" if s.attempts >= retry_max and s.cooldown else ""
+            )
+            self.round.setText(f"本轮补水次数：{s.attempts}/{retry_max}（含手动）{note}　等待剩余：{duration(s.cooldown)}")
+        else:
+            self.round.setText("本轮补水次数：未知；等待时间：未知")
+
+    def set_today_stats(self, stats: dict):
+        """Render complete E-05 today stats distinguishing complete, starts, incomplete, monitored time & gaps."""
+        comp = stats.get("complete_watering", 0)
+        starts = stats.get("starts_received", 0)
+        incomp = stats.get("incomplete_watering", 0)
+        secs = stats.get("today_monitored_seconds", 0)
+        gaps = stats.get("today_gaps", 0)
+        self.count.setText(
+            f"今日已确认完整浇水：{comp} 次｜收到开泵事件：{starts} 次｜不完整／待确认记录：{incomp} 条\n"
+            f"今日已监测累计约 {secs // 3600}小时{(secs % 3600) // 60}分{secs % 60:02d}秒｜通信中断／分段：{gaps} 次（未监测时段无法统计）"
+        )
 
     def set_watering(self, page):
         rows = []
@@ -155,7 +229,10 @@ class CarePage(QWidget):
             context = "最近一次有效采样："
             context += f"{row['temperature']:g}℃" if row["temperature"] is not None else "温度未知"
             context += f"，原始ADC {row['adc']}" if row["adc"] is not None else "，ADC未知"
-            foot = f"设备tick：{row['start_tick'] if row['start_tick'] is not None else '未知'} → {row['end_tick'] if row['end_tick'] is not None else '未知'}（10ms）；{context}。"
+            foot = (
+                f"设备tick：{row['start_tick'] if row['start_tick'] is not None else '未知'} → "
+                f"{row['end_tick'] if row['end_tick'] is not None else '未知'}（10ms）；{context}。"
+            )
             rows.append((title, body, foot))
         self.watering.set_rows(rows)
 
@@ -177,11 +254,27 @@ class RemindersPage(QWidget):
     def set_reminders(self, page):
         rows = []
         for row in page.rows:
-            state = {1: "最近有效数据确认存在", 0: "已由有效数据确认解除", -1: "当前状态未知，等待复核"}[row["active"]]
-            title = f"{local_time(row['started_utc'])} · {row['title']}"
+            is_discrete = row.get("key") in ("pc_clock", "event_loss", "restart")
+            if is_discrete:
+                state = "离散通知（已记录）"
+            else:
+                state = {1: "最近有效数据确认存在", 0: "已由有效数据确认解除", -1: "当前状态未知，等待复核"}.get(
+                    row["active"], "状态未知"
+                )
+            first_seen = row.get("first_seen_utc") or row.get("started_utc")
+            last_conf = row.get("last_confirmed_utc") or row.get("updated_utc")
+            cleared = row.get("cleared_utc") or row.get("ended_utc")
+            src_label = REMINDER_SOURCE_LABELS.get(row.get("source") or "", "状态观察／通信记录")
+            gap_cnt = row.get("gap_count") or 0
+            title = f"{local_time(first_seen)} · {row['title']}"
             body = row["explanation"] + ("\n建议：" + row["action"] if row["action"] else "")
-            foot = f"{state}；最近更新 {local_time(row['updated_utc'])}；来源：上位机状态观察／通信记录"
-            rows.append((title, body, foot))
+            parts = [state, f"首次发现 {local_time(first_seen)}", f"最近确认 {local_time(last_conf)}"]
+            if cleared and not is_discrete:
+                parts.append(f"确认解除 {local_time(cleared)}")
+            if gap_cnt > 0:
+                parts.append(f"期间经历 {gap_cnt} 次失联待复核")
+            parts.append(f"来源：{src_label}")
+            rows.append((title, body, "；".join(parts)))
         self.rows.set_rows(rows)
 
 
@@ -213,7 +306,8 @@ class HelpPage(QWidget):
         self.advanced.toggled.connect(self._toggle_diagnostics)
         layout.addWidget(self.advanced)
         layout.addWidget(self.diagnostics)
-        layout.addWidget(label("导出本地历史", "heading"))
+
+        layout.addWidget(label("本地历史导出与维护", "heading"))
         layout.addWidget(label("导出当前选择区间的数据，保留来源、档案、原始值与有效性。不会上传到云端。"))
         exports = QHBoxLayout()
         self.export_type = QComboBox()
@@ -223,9 +317,11 @@ class HelpPage(QWidget):
         self.export_button = button("导出CSV", primary=True)
         self.export_cancel = button("取消导出")
         self.export_cancel.hide()
+        self.data_button = button("数据备份、归档与诊断包")
         exports.addWidget(self.export_type, 1)
         exports.addWidget(self.export_button)
         exports.addWidget(self.export_cancel)
+        exports.addWidget(self.data_button)
         layout.addLayout(exports)
         self.export_status = label("导出范围与今日养护／提醒页的记录区间相同。", "secondary")
         layout.addWidget(self.export_status)
@@ -238,29 +334,40 @@ class HelpPage(QWidget):
         s, p, progress = (view.status, view.parameters, view.progress) if view else (None, None, None)
         if p:
             direction = "原始ADC越大越干" if p.high_dry else "原始ADC越小越干，使用255－原始ADC作比较"
-            self.parameters.setText(f"低温阈值 {p.low}℃；高温阈值 {p.high}℃；温度回差 {p.hysteresis_raw / 16:g}℃\n"
+            self.parameters.setText(
+                f"低温阈值 {p.low}℃；高温阈值 {p.high}℃；温度回差 {p.hysteresis_raw / 16:g}℃\n"
                 f"单次浇水上限 {p.seconds}秒；停泵后等待 {p.gap}分钟；本轮最多 {p.retry_max}次（含手动）\n"
                 f"干燥阈值 {p.dry_limit}；湿润阈值 {p.wet_limit}（归一化干燥度ADC）；{direction}\n"
                 f"温度确认 {p.confirm_ticks / 100:g}秒；连续干燥确认 {p.dry_confirm_ticks / 100:g}秒；采样新鲜度 {p.fresh_ticks / 100:g}秒\n"
                 f"固件 {p.version_major}.{p.version_minor}.{p.version_patch} Telemetry；参数代次 {p.param_revision}；参数快照tick {p.uptime}\n"
-                "只读显示；重启恢复默认，请使用设备按键修改。")
+                "只读显示；重启恢复默认，请使用设备按键修改。"
+            )
             if not view.quality.live:
                 self.parameters.setText("以下为上次读取的参数，当前设备状态未知。\n" + self.parameters.text())
         else:
             self.parameters.setText("尚未读取与当前设备状态匹配的参数；不以默认数值冒充实测。\n所有参数修改请使用设备LCD与实体按键。")
-        self.profile.setText(f"来源：{'演示数据' if demo else '真实设备入口'}；产品2／协议1\n设备名称：{profile_name}\n"
-                             f"本地档案ID：{profile_id}（不是硬件唯一ID）\n数据目录：{root}")
+        self.profile.setText(
+            f"来源：{'演示数据' if demo else '真实设备入口'}；产品2／协议1\n设备名称：{profile_name}\n"
+            f"本地档案ID：{profile_id}（不是硬件唯一ID）\n数据目录：{root}"
+        )
         received = local_time(view.received_utc) if view and view.received_utc else "无"
-        text = [f"最近有效状态收到时间：{received}", f"接收质量：{view.quality.label if view else '尚未连接'}",
-                f"有效帧 {statistics.get('received', 0)}；CRC错误 {statistics.get('crc_errors', 0)}；丢帧估计 {statistics.get('sequence_gaps', 0)}；序号跳变 {statistics.get('discontinuities', 0)}",
-                f"Office帧 {statistics.get('office_frames', 0)}；来源拒收 {statistics.get('source_errors', 0)}；重复帧 {statistics.get('duplicates', 0)}；字段错误 {statistics.get('malformed', 0)}"]
+        text = [
+            f"最近有效状态收到时间：{received}",
+            f"接收质量：{view.quality.label if view else '尚未连接'}",
+            f"有效帧 {statistics.get('received', 0)}；CRC错误 {statistics.get('crc_errors', 0)}；丢帧估计 {statistics.get('sequence_gaps', 0)}；序号跳变 {statistics.get('discontinuities', 0)}",
+            f"Office帧 {statistics.get('office_frames', 0)}；来源拒收 {statistics.get('source_errors', 0)}；重复帧 {statistics.get('duplicates', 0)}；字段错误 {statistics.get('malformed', 0)}",
+        ]
         if s:
-            text += [f"温度驱动：{TEMP_STATUS[s.temp_status]}；temp_ok={int(s.temp_ok)}、soil_ok={int(s.soil_ok)}、warm_ready={int(s.warm_ready)}",
-                     f"原始温度 {s.temp_raw}/16℃；原始ADC {s.raw}；软件时间 {s.software_time}（辅助参考）",
-                     f"物理泵 {int(s.pump)}；控制器泵 {(s.outputs >> 1) & 1}；允许门槛 {(s.allowance >> 7) & 1}；阻止掩码0x{s.allowance & 127:02X}",
-                     f"uptime {s.uptime}×10ms；事件丢失 {'至少' if s.lost_events == 65535 else ''}{s.lost_events}；当前温度模式 {s.temp_mode}、确认 {int(s.temp_pending)}、目标 {s.temp_target}"]
+            text += [
+                f"温度驱动：{TEMP_STATUS.get(s.temp_status, '未知')}；temp_ok={int(s.temp_ok)}、soil_ok={int(s.soil_ok)}、warm_ready={int(s.warm_ready)}",
+                f"原始温度 {s.temp_raw}/16℃；原始ADC {s.raw}；软件时间 {s.software_time}（辅助参考）",
+                f"物理泵 {int(s.pump)}；控制器泵 {(s.outputs >> 1) & 1}；允许门槛 {(s.allowance >> 7) & 1}；阻止掩码0x{s.allowance & 127:02X}",
+                f"uptime {s.uptime}×10ms；事件丢失 {'至少' if s.lost_events == 65535 else ''}{s.lost_events}；当前温度模式 {s.temp_mode}、确认 {int(s.temp_pending)}、目标 {s.temp_target}",
+            ]
         if progress:
-            text += [f"最近控制采样报告年龄：温度 {progress.temp_report_age / 100:g}秒、土壤 {progress.soil_report_age / 100:g}秒。失败报告也会更新年龄，年龄小不代表测量有效。",
-                     f"进度快照tick {progress.uptime}；温度确认剩余 {'未进行' if progress.temp_remaining == 65535 else str(progress.temp_remaining / 100) + '秒'}；干燥确认剩余 {'未进行' if progress.dry_remaining == 65535 else str(progress.dry_remaining / 100) + '秒'}"]
+            text += [
+                f"最近控制采样报告年龄：温度 {progress.temp_report_age / 100:g}秒、土壤 {progress.soil_report_age / 100:g}秒。失败报告也会更新年龄，年龄小不代表测量有效。",
+                f"进度快照tick {progress.uptime}；温度确认剩余 {'未进行' if progress.temp_remaining == 65535 else str(progress.temp_remaining / 100) + '秒'}；干燥确认剩余 {'未进行' if progress.dry_remaining == 65535 else str(progress.dry_remaining / 100) + '秒'}",
+            ]
         text.append("DS1302／24C02：此固件不使用；电脑不发送水泵或参数控制命令。")
         self.diagnostics.setText("\n".join(text))

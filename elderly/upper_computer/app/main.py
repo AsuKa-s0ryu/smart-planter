@@ -1,5 +1,7 @@
+"""CareBloom desktop entry point with rotating local logs and resilient font/data-dir setup (E-11, C-06)."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -7,14 +9,16 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from app.paths import data_root
+from app.logging_setup import install_excepthook, setup_logging
+from app.paths import data_root, log_dir
 
 
 def configure_fonts(app):
-    # Explicit system-font registration also fixes Chinese offscreen rendering on
-    # Windows Qt. Fonts remain system-owned and are not copied into the package.
+    # Explicit system-font registration using %WINDIR% fixes Chinese offscreen rendering
+    # on Windows Qt without hardcoding C:\Windows.
+    windir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     for filename in ("msyh.ttc", "msyhbd.ttc", "segoeui.ttf", "segoeuib.ttf"):
-        path = Path("C:/Windows/Fonts") / filename
+        path = windir / filename
         if path.exists():
             QFontDatabase.addApplicationFont(str(path))
     font = QFont("Microsoft YaHei UI")
@@ -23,7 +27,7 @@ def configure_fonts(app):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="安心养护 — CareBloom Elderly Plant Care")
+    parser = argparse.ArgumentParser(description="安心养护｜CareBloom — Elderly Plant Care")
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--scenario", default="normal")
     parser.add_argument("--demo-port", default="", help="explicit DEMO virtual serial input instead of built-in scenes")
@@ -46,13 +50,16 @@ def main(argv=None):
             return 1
         try:
             root = data_root(selected)
-        except OSError as second:
+        except (OSError, ValueError) as second:
             QMessageBox.critical(None, "无法保存本地历史", str(second))
             return 1
+    logger = setup_logging(log_dir(root))
+    install_excepthook(logger)
     from ui.main_window import MainWindow
     try:
         window = MainWindow(root, demo=args.demo, scenario=args.scenario, demo_port=args.demo_port)
     except Exception as error:
+        logger.exception("CareBloom startup failed")
         QMessageBox.critical(None, "无法启动安心养护", str(error))
         return 1
     window.show()
@@ -64,8 +71,15 @@ def main(argv=None):
     if args.validation_log:
         path = Path(args.validation_log)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"started": True, "exit_code": exit_code, "frozen": bool(getattr(sys, "frozen", False)),
-                                   "data_dir": str(root), "demo": args.demo, "statistics": window.statistics,
-                                   "platform": app.platformName(), "dpr": window.devicePixelRatioF(),
-                                   "logical_size": [window.width(), window.height()]}, ensure_ascii=False, indent=2), encoding="utf-8")
+        path.write_text(json.dumps({
+            "started": True,
+            "exit_code": exit_code,
+            "frozen": bool(getattr(sys, "frozen", False)),
+            "data_dir": str(root),
+            "demo": args.demo,
+            "statistics": window.statistics,
+            "platform": app.platformName(),
+            "dpr": window.devicePixelRatioF(),
+            "logical_size": [window.width(), window.height()],
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
     return exit_code

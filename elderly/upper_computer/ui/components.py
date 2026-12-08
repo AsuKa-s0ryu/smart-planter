@@ -1,6 +1,7 @@
+"""Reusable CareBloom UI components with tone-matched icons and row-diff HistoryList (E-NEW-12)."""
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QByteArray, Qt, QSize
+from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
@@ -67,6 +68,14 @@ SHAPES = {
     "clock": '<circle cx="32" cy="32" r="24"/><path d="M32 17v17l12 7"/>',
 }
 
+TONE_ICON_COLORS = {
+    "normal": "#356349",
+    "cold": "#2A5C8A",
+    "hot": "#9C5B15",
+    "fault": "#A94D36",
+    "offline": "#56675A",
+}
+
 
 def icon_pixmap(name, color="#356349", size=64):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke="{color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{SHAPES.get(name, SHAPES["normal"])}</g></svg>'
@@ -84,30 +93,53 @@ def app_icon():
 
 
 class HistoryList(QWidget):
+    """Row-diffing history list that reuses QWidget rows instead of thrashing the DOM on 5s refresh (E-NEW-12)."""
+
     def __init__(self, empty_text):
         super().__init__()
         self.empty_text = empty_text
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(16)
-        self.set_rows([])
+        self._empty_label = label(self.empty_text, "secondary")
+        self.layout.addWidget(self._empty_label)
+        self._pool: list[tuple[QWidget, QLabel, QLabel, QLabel]] = []
+        self._last_rows: list[tuple[str, str, str]] | None = None
 
     def set_rows(self, rows):
-        clear_layout(self.layout)
-        if not rows:
-            self.layout.addWidget(label(self.empty_text, "secondary"))
-        for title, body, foot in rows:
+        normalized = [(str(t), str(b), str(f or "")) for t, b, f in rows]
+        if normalized == self._last_rows:
+            return
+        self._last_rows = normalized
+        if not normalized:
+            self._empty_label.show()
+            for container, _h, _b, _f in self._pool:
+                container.hide()
+            return
+        self._empty_label.hide()
+        while len(self._pool) < len(normalized):
             item = QWidget()
-            layout = QVBoxLayout(item)
-            layout.setContentsMargins(0, 4, 0, 12)
-            layout.setSpacing(6)
-            heading = label(title)
-            heading.setStyleSheet("font-weight:600;")
-            layout.addWidget(heading)
-            layout.addWidget(label(body))
-            if foot:
-                layout.addWidget(label(foot, "secondary"))
+            v = QVBoxLayout(item)
+            v.setContentsMargins(0, 4, 0, 12)
+            v.setSpacing(6)
+            h_lbl = label("")
+            h_lbl.setStyleSheet("font-weight:600;")
+            b_lbl = label("")
+            f_lbl = label("", "secondary")
+            v.addWidget(h_lbl)
+            v.addWidget(b_lbl)
+            v.addWidget(f_lbl)
             self.layout.addWidget(item)
+            self._pool.append((item, h_lbl, b_lbl, f_lbl))
+        for idx, (title, body, foot) in enumerate(normalized):
+            container, h_lbl, b_lbl, f_lbl = self._pool[idx]
+            h_lbl.setText(title)
+            b_lbl.setText(body)
+            f_lbl.setText(foot)
+            f_lbl.setVisible(bool(foot))
+            container.show()
+        for idx in range(len(normalized), len(self._pool)):
+            self._pool[idx][0].hide()
 
 
 class Pager(QWidget):

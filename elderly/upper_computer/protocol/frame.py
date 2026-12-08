@@ -1,9 +1,34 @@
-"""Elderly protocol v1. Offsets are defined in docs/PROTOCOL.md."""
+"""Elderly protocol 0x21 codec with complete semantic validation against V1.0.3/V1.0.4 C firmware (E-03)."""
 from dataclasses import asdict, dataclass
 import struct
 
 HEADER = b"\xa5\x5a"
 VERSION = 0x21
+VALID_STOP_CODES = frozenset({0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 23})
+VALID_EVENT_CODES = frozenset(range(1, 24)) | frozenset(range(32, 41))
+# Exact setting menu min/max bounds matching planter_elderly_v10.c:320-328 (codes 32..40).
+PARAM_COMMIT_BOUNDS = {
+    32: (5, 20),    # 低温阈值 ℃
+    33: (25, 45),   # 高温阈值 ℃
+    34: (1, 5),     # 单次浇水上限 秒
+    35: (1, 120),   # 补水后等待 分钟
+    36: (1, 254),   # 干燥阈值
+    37: (0, 253),   # 湿润阈值
+    38: (0, 1),     # ADC 方向
+    39: (0, 23),    # 软件时钟 时
+    40: (0, 59),    # 软件时钟 分
+}
+PARAM_COMMIT_NAMES = {
+    32: "本地确认低温阈值",
+    33: "本地确认高温阈值",
+    34: "本地确认单次浇水时长",
+    35: "本地确认补水等待时间",
+    36: "本地确认干燥阈值",
+    37: "本地确认湿润阈值",
+    38: "本地确认土壤ADC方向",
+    39: "本地确认软件时钟（时）",
+    40: "本地确认软件时钟（分）",
+}
 
 
 def crc8(data: bytes) -> int:
@@ -108,7 +133,7 @@ class Parameters:
     hysteresis_raw: int = 32
     version_major: int = 1
     version_minor: int = 0
-    version_patch: int = 3
+    version_patch: int = 4
     uart_profile: int = 0
     capabilities: int = 0
     uptime: int = 0
@@ -161,10 +186,9 @@ EVENT_NAMES = {
     13: "参数重新检查，停止补水", 14: "本地手动补水请求未被允许", 15: "已在设备上长按S2确认检查",
     16: "设备已临时静音", 17: "进入本地设置", 18: "退出本地设置", 19: "温度保护模式变化",
     20: "传感器有效性变化", 21: "本轮补水限制变化", 22: "设备启动就绪", 23: "停止补水，原因未知",
-    **{32 + n: "本地参数已确认" for n in range(9)},
+    **PARAM_COMMIT_NAMES,
 }
 
-# type byte is included in every struct. The schemas keep encoder/decoder symmetric.
 SCHEMAS = {
     1: (Status, "BBBhBBBBBBBBHHIHBBBBHBB"),
     2: (Parameters, "BBBBBBBBHHHBBBBBBBBI"),
@@ -193,6 +217,116 @@ def encode(record, seq: int, *, demo=False) -> bytes:
     return HEADER + body + bytes((crc8(body),))
 
 
+def _validate_status(r: Status) -> None:
+    if r.meta & 0xE0:
+        raise ValueError("状态保留位非零")
+    if r.temp_status > 4 or r.soil > 3 or r.temp_mode > 2 or r.temp_target > 2 or r.source > 3:
+        raise ValueError("状态枚举越界")
+    if r.hour > 23 or r.minute > 59 or r.second > 59:
+        raise ValueError("软件时钟字段越界")
+    if r.pulse_seconds > 5:
+        raise ValueError("单次浇水时长字段越界")
+    if r.cooldown > 7200 or r.mute_left > 300:
+        raise ValueError("冷却或静音剩余时间越界")
+    if r.attempts > 3:
+        raise ValueError("本轮补水次数越界")
+    if r.temp_ok and (r.temp_status != 1 or not (-880 <= r.temp_raw <= 2000)):
+        raise ValueError("温度有效标志与状态/数值范围冲突")
+    if r.soil_ok and r.soil not in (1, 2, 3):
+        raise ValueError("土壤有效标志与干湿枚举冲突")
+    if not r.soil_ok and r.soil != 0:
+        raise ValueError("土壤无效时状态应为0")
+    if r.temp_pending and (not r.temp_ok or r.temp_target == r.temp_mode):
+        raise ValueError("温度确认标志与当前/目标模式冲突")
+    if bool(r.outputs & 16) != (r.mute_left != 0):
+        raise ValueError("静音输出位与静音剩余时间不一致")
+    if bool(r.meta & 2) != (r.lost_events == 65535):
+        raise ValueError("事件丢失饱和标志与丢失计数不一致")
+    # Note: physical pump (outputs&1) vs logical pump (outputs&2) transient mismatch IS allowed!
+    if r.pump:
+        if r.source not in (1, 2, 3) or r.stop_code != 0:
+            raise ValueError("物理泵运行时的来源或停止码不一致")
+        if not (1 <= r.pulse_seconds <= 5) or r.pump_left > r.pulse_seconds * 100:
+            raise ValueError("物理泵运行时的限时或脉冲上限越界")
+    else:
+        if r.pump_left != 0:
+            raise ValueError("物理泵关闭时剩余限时应为0")
+        if r.source != 0 or r.stop_code not in VALID_STOP_CODES:
+            raise ValueError("物理泵关闭时的来源或停止码越界")
+
+
+def _validate_parameters(r: Parameters) -> None:
+    if r.capabilities != 0 or r.uart_profile not in (0, 1):
+        raise ValueError("能力或构建档保留值不支持")
+    if not (5 <= r.low <= 20 and 25 <= r.high <= 45 and 1 <= r.seconds <= 5 and 1 <= r.gap <= 120):
+        raise ValueError("设备参数越界")
+    if not (0 <= r.wet_limit < r.dry_limit <= 254 and r.high_dry in (0, 1)):
+        raise ValueError("土壤参数越界")
+    if not r.fresh_ticks or not r.confirm_ticks or not r.dry_confirm_ticks:
+        raise ValueError("设备确认时限不能为零")
+    if r.retry_max != 3 or r.seconds_max != 5 or r.seconds > r.seconds_max or r.hysteresis_raw != 32:
+        raise ValueError("设备安全保护常量字段越界")
+    if r.version_major != 1 or r.version_minor != 0 or r.version_patch not in (3, 4):
+        raise ValueError("不支持的Elderly固件版本号")
+
+
+def _validate_event(r: DeviceEvent) -> None:
+    code = r.code
+    source = r.source
+    if code not in VALID_EVENT_CODES:
+        raise ValueError("事件保留码或未知事件码")
+    if code == 1 or r.is_stop:
+        if source not in (1, 2, 3):
+            raise ValueError("水泵启停事件缺少有效来源")
+    else:
+        if source != 0:
+            raise ValueError("非水泵事件来源字段应为0")
+    if code == 1 and not (1 <= r.value <= 5):
+        raise ValueError("开泵事件时长越界")
+    elif code == 2 and r.value != 0:
+        raise ValueError("中断限时停泵事件值应为0")
+    elif code == 6 and r.value > 4:
+        raise ValueError("温度异常停泵事件状态码越界")
+    elif code == 14 and (r.value & 128):
+        raise ValueError("手动拒绝事件屏蔽掩码保留位非零")
+    elif code == 22 and r.value != 3:
+        raise ValueError("启动就绪事件值异常")
+    elif code in PARAM_COMMIT_BOUNDS:
+        lo, hi = PARAM_COMMIT_BOUNDS[code]
+        if not (lo <= r.value <= hi):
+            raise ValueError("本地参数提交事件值越界")
+
+
+def _validate_progress(r: Progress) -> None:
+    if r.flags & 128:
+        raise ValueError("进度保留位非零")
+    temp_pending = bool(r.flags & 1)
+    dry_pending = bool(r.flags & 2)
+    temp_ok = bool(r.flags & 8)
+    soil_ok = bool(r.flags & 16)
+    if not temp_ok and temp_pending:
+        raise ValueError("温度无效时不能处于温度确认中")
+    if not soil_ok and (r.flags & 6):
+        raise ValueError("土壤无效时不能处于干燥确认或需求状态")
+    if bool(r.flags & 32) != (r.temp_report_age > 250):
+        raise ValueError("温度过期标志与报告年龄不一致")
+    if bool(r.flags & 64) != (r.soil_report_age > 250):
+        raise ValueError("土壤过期标志与报告年龄不一致")
+    # Note: pending=1 with remaining==0 IS valid (waiting for next valid sample tick)!
+    if temp_pending:
+        if r.temp_elapsed > 3000 or r.temp_remaining > 3000 or r.temp_elapsed + r.temp_remaining != 3000:
+            raise ValueError("温度确认已用与剩余时间不一致")
+    else:
+        if r.temp_elapsed != 0xFFFF or r.temp_remaining != 0xFFFF:
+            raise ValueError("无温度确认时计时字段应为0xFFFF")
+    if dry_pending:
+        if r.dry_elapsed > 1000 or r.dry_remaining > 1000 or r.dry_elapsed + r.dry_remaining != 1000:
+            raise ValueError("干燥确认已用与剩余时间不一致")
+    else:
+        if r.dry_elapsed != 0xFFFF or r.dry_remaining != 0xFFFF:
+            raise ValueError("无干燥确认时计时字段应为0xFFFF")
+
+
 def decode(frame: bytes) -> Packet:
     if len(frame) < 7 or frame[:2] != HEADER or frame[2] != VERSION or frame[3] + 6 != len(frame):
         raise ValueError("不是Elderly完整协议帧")
@@ -205,25 +339,13 @@ def decode(frame: bytes) -> Packet:
     values = STRUCTS[kind].unpack(frame[5:-1])[1:]
     record = cls(*values)
     if isinstance(record, Status):
-        if record.meta & 0xE0:
-            raise ValueError("状态保留位非零")
-        if record.temp_status > 4 or record.soil > 3 or record.temp_mode > 2 or record.temp_target > 2 or record.source > 3:
-            raise ValueError("状态枚举越界")
-        if record.hour > 23 or record.minute > 59 or record.second > 59:
-            raise ValueError("软件时钟字段越界")
-        if not record.pump and record.pump_left:
-            raise ValueError("物理泵关闭时剩余限时应为0")
-    if isinstance(record, Parameters):
-        if record.capabilities != 0 or record.uart_profile not in (0, 1):
-            raise ValueError("能力或构建档保留值不支持")
-        if not (5 <= record.low <= 20 and 25 <= record.high <= 45 and 1 <= record.seconds <= 5 and 1 <= record.gap <= 120):
-            raise ValueError("设备参数越界")
-        if not (0 <= record.wet_limit < record.dry_limit <= 254 and record.high_dry in (0, 1)):
-            raise ValueError("土壤参数越界")
-        if not record.fresh_ticks or not record.confirm_ticks or not record.dry_confirm_ticks:
-            raise ValueError("设备确认时限不能为零")
-    if isinstance(record, Progress) and record.flags & 128:
-        raise ValueError("进度保留位非零")
+        _validate_status(record)
+    elif isinstance(record, Parameters):
+        _validate_parameters(record)
+    elif isinstance(record, DeviceEvent):
+        _validate_event(record)
+    elif isinstance(record, Progress):
+        _validate_progress(record)
     return Packet(frame[4], record, bool(frame[5] & 128), bytes(frame))
 
 

@@ -1,4 +1,6 @@
+"""Background serial/demo receiver for CareBloom with clean session lifecycle & instant scenario switching (E-01, E-09, E-11, E-12, E-NEW-06, C-05)."""
 from dataclasses import asdict
+import logging
 import threading
 import time
 
@@ -9,6 +11,8 @@ from serial.tools import list_ports
 from database.store import Store
 from protocol.frame import Status, StreamParser
 from services.monitor import Monitor
+
+LOGGER = logging.getLogger("smart_planter.elderly.worker")
 
 
 def scan_ports():
@@ -22,56 +26,95 @@ class Receiver(QThread):
     failure = Signal(str)
     saved = Signal()
 
-    def __init__(self, path, profile_id, *, port="", baud=2400, demo=False, scenario="normal", serial_factory=None):
+    def __init__(
+        self,
+        path,
+        profile_id,
+        *,
+        port="",
+        baud=2400,
+        demo=False,
+        scenario="normal",
+        scenario_gen=0,
+        serial_factory=None,
+    ):
         super().__init__()
         self.path, self.profile_id = path, profile_id
         self.port, self.baud, self.demo = port, baud, demo
         self.serial_factory = serial_factory or serial.Serial
         self.stop_event = threading.Event()
+        self._wake_event = threading.Event()
         self._scenario_lock = threading.Lock()
         self._scenario = scenario
+        self._scenario_gen = int(scenario_gen)
         self.valid_frames = 0
         self._batch_number = 0
 
     def request_stop(self):
         self.stop_event.set()
+        self._wake_event.set()
 
-    def set_scenario(self, name):
+    def set_scenario(self, name, gen=None):
         with self._scenario_lock:
             self._scenario = name
+            self._scenario_gen = (self._scenario_gen + 1) if gen is None else int(gen)
+        self._wake_event.set()
 
     def _selected_scenario(self):
         with self._scenario_lock:
-            return self._scenario
+            return self._scenario, self._scenario_gen
 
     def run(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        lock = QLockFile(str(self.path) + ".writer.lock")
-        lock.setStaleLockTime(30000)
-        if not lock.tryLock(0):
-            self.failure.emit("此设备历史正在由另一个CareBloom窗口写入，请先关闭那个窗口。")
-            return
+        lock = None
+        locked = False
         store = None
+        monitor = None
         try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            lock = QLockFile(str(self.path) + ".writer.lock")
+            # E-11 / C-05: Use OS PID stale detection (0) rather than arbitrary 30s timeout during long runs.
+            lock.setStaleLockTime(0)
+            if not lock.tryLock(0):
+                self.failure.emit("此设备历史正在由另一个CareBloom窗口写入，请先关闭那个窗口。")
+                return
+            locked = True
             store = Store(self.path, self.profile_id, demo=self.demo)
             monitor = Monitor(store)
+            if monitor.recovery_summary.get("recovered_sessions"):
+                LOGGER.warning("Recovered prior abrupt CareBloom session: %s", monitor.recovery_summary)
             parser = StreamParser(demo=self.demo)
             if self.demo and not self.port:
                 self._demo_loop(monitor, parser)
             else:
                 self._serial_loop(monitor, parser)
         except Exception as error:
+            LOGGER.exception("Receiver run failed")
             self.failure.emit(f"接收或本地保存失败：{error}")
         finally:
-            if store:
+            if monitor is not None:
                 try:
-                    monitor.disconnect("监测已停止")
+                    monitor.close_session("监测已停止", clean=True)
+                except Exception as error:
+                    LOGGER.exception("Closing monitor session failed")
+                    self.failure.emit(f"关闭历史文件失败：{error}")
+            elif store is not None:
+                try:
+                    store.end_session(clean=False)
+                except Exception:
+                    pass
+            if store is not None:
+                try:
                     store.close()
                 except Exception as error:
+                    LOGGER.exception("Closing SQLite store failed")
                     self.failure.emit(f"关闭历史文件失败：{error}")
-            lock.unlock()
+            if locked and lock is not None:
+                try:
+                    lock.unlock()
+                except Exception:
+                    pass
 
-    def _process(self, data, monitor, parser):
+    def _process(self, data, monitor, parser, *, scenario_gen=0):
         mono, utc = time.monotonic(), time.time()
         self._batch_number += 1
         monitor.poll(mono=mono, utc=utc)
@@ -84,14 +127,20 @@ class Receiver(QThread):
             monitor.ingest(packet, utc=utc, mono=mono, backlog=backlog, batch_id=str(self._batch_number))
         self.valid_frames = parser.stats.received
         if parser.stats.office_frames != old_office:
-            monitor.disconnect("检测到办公版设备，请使用Office上位机。", utc=utc, mono=mono)
+            monitor.disconnect(
+                "检测到办公版设备，请使用Office上位机。",
+                utc=utc, mono=mono, fault_key="wrong_product",
+            )
             self.connection.emit("wrong_product", "检测到办公版设备，请使用Office上位机。")
         elif parser.stats.source_errors != old_source:
-            monitor.disconnect("接收到与当前真实／演示来源不符的数据，已拒收。", utc=utc, mono=mono)
+            monitor.disconnect(
+                "接收到与当前真实／演示来源不符的数据，已拒收。",
+                utc=utc, mono=mono, fault_key="source_error",
+            )
             self.connection.emit("source_error", "数据来源不符，已拒收")
         monitor.store.flush()
         self.statistics.emit(asdict(parser.stats))
-        self.snapshot.emit(monitor.view(mono))
+        self.snapshot.emit(monitor.view(mono, scenario_gen=scenario_gen))
         if packets:
             self.saved.emit()
 
@@ -100,8 +149,10 @@ class Receiver(QThread):
             connection = None
             try:
                 self.connection.emit("opening", "正在打开串口")
-                connection = self.serial_factory(port=self.port, baudrate=self.baud, bytesize=8,
-                                                  parity="N", stopbits=1, timeout=.1, write_timeout=.1)
+                connection = self.serial_factory(
+                    port=self.port, baudrate=self.baud, bytesize=8,
+                    parity="N", stopbits=1, timeout=.1, write_timeout=.1,
+                )
                 connection.reset_input_buffer()
                 parser.reset()
                 monitor.continuity.reset()
@@ -112,36 +163,57 @@ class Receiver(QThread):
                     if data:
                         self._process(data, monitor, parser)
                         last_expired = False
-                    elif monitor.continuity.expired(time.monotonic()) and not last_expired:
+                    elif (
+                        monitor.received_mono is not None
+                        and monitor.continuity.expired(time.monotonic())
+                        and not last_expired
+                    ):
+                        # E-NEW-06: Only mark expired after we actually received at least one valid Status frame.
                         self.snapshot.emit(monitor.poll())
                         monitor.store.flush()
                         last_expired = True
             except (serial.SerialException, OSError) as error:
-                monitor.disconnect(f"串口已中断：{error}")
+                LOGGER.warning("Serial link interrupted (%s): %s", self.port, error)
+                monitor.disconnect(f"串口已中断：{error}", fault_key="reconnecting")
                 parser.reset()
                 self.snapshot.emit(monitor.poll())
                 self.connection.emit("reconnecting", "蓝牙连接中断，正在重试；当前状态未知")
             finally:
-                if connection:
-                    connection.close()
+                if connection is not None:
+                    try:
+                        connection.close()
+                    except Exception:
+                        LOGGER.warning("Closing serial handle raised error during recovery", exc_info=True)
             self.stop_event.wait(1)
 
     def _demo_loop(self, monitor, parser):
         from tools.simulator import Simulator
-        selected = self._selected_scenario()
+        selected, gen = self._selected_scenario()
         simulator = Simulator(selected)
         self.connection.emit("demo", "演示数据 · 非真实设备")
         while not self.stop_event.is_set():
-            current = self._selected_scenario()
-            if current != selected:
-                monitor.disconnect("演示场景已切换")
-                monitor = Monitor(monitor.store)
+            current, current_gen = self._selected_scenario()
+            if current != selected or current_gen != gen:
+                monitor.disconnect("演示场景已切换", fault_key=f"scene:{current}:{current_gen}")
+                monitor.continuity.reset()
+                monitor.status = monitor.parameters = monitor.progress = None
+                monitor.received_mono = monitor.received_utc = None
+                monitor.offline = False
+                monitor._disconnect_key = None
+                monitor._expired_broken = False
                 parser.reset()
-                selected, simulator = current, Simulator(current)
+                selected, gen = current, current_gen
+                simulator = Simulator(selected)
                 self.connection.emit("demo", "演示数据 · 非真实设备")
             data = simulator.next_batch()
             if data:
-                self._process(data, monitor, parser)
+                # Re-check generation right before emitting so switched-away scenarios never overwrite UI (E-12).
+                _, latest_gen = self._selected_scenario()
+                if latest_gen == gen:
+                    self._process(data, monitor, parser, scenario_gen=gen)
             else:
-                self.snapshot.emit(monitor.view())
-            self.stop_event.wait(1)
+                _, latest_gen = self._selected_scenario()
+                if latest_gen == gen:
+                    self.snapshot.emit(monitor.view(scenario_gen=gen))
+            self._wake_event.clear()
+            self._wake_event.wait(1.0)

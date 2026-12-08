@@ -1,3 +1,4 @@
+"""CareBloom trend charts with dual synced crosshairs, bisect gap-aware hover & mixed ADC range (E-NEW-08)."""
 import bisect
 from datetime import datetime
 import math
@@ -13,6 +14,8 @@ class TrendCharts(QWidget):
     def __init__(self):
         super().__init__()
         self.series = None
+        self._finite_x: list[float] = []
+        self._finite_idx: list[int] = []
         self.markers = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -22,6 +25,7 @@ class TrendCharts(QWidget):
         self.plots = []
         self.lines = []
         self.envelopes = []
+        self.cursors = []
         for name, unit, color in (("温度", "℃", "#356349"), ("土壤原始ADC", "0–255", "#8A5B20")):
             plot = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(orientation="bottom")}, background="#FFFDF6")
             plot.setMinimumHeight(255)
@@ -35,20 +39,32 @@ class TrendCharts(QWidget):
                 plot.getAxis(axis).setPen("#56675A")
                 plot.getAxis(axis).setTextPen("#24392E")
                 plot.getAxis(axis).setTickFont(font)
-            line = plot.plot(pen=pg.mkPen(color, width=2), connect="finite", symbol="o", symbolSize=4,
-                             symbolBrush=color, symbolPen=None)
+            line = plot.plot(
+                pen=pg.mkPen(color, width=2), connect="finite", symbol="o", symbolSize=4,
+                symbolBrush=color, symbolPen=None,
+            )
             envelope = pg.ErrorBarItem(pen=pg.mkPen(color, width=1))
             plot.addItem(envelope)
+            cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#56675A", style=Qt.DotLine))
+            plot.addItem(cursor)
+            cursor.hide()
             self.plots.append(plot)
             self.lines.append(line)
             self.envelopes.append(envelope)
+            self.cursors.append(cursor)
             plot.scene().sigMouseMoved.connect(lambda point, p=plot: self._hover(p, point))
             layout.addWidget(plot)
+        self.cursor = self.cursors[0]
         self.plots[1].setXLink(self.plots[0])
-        self.thresholds = [pg.InfiniteLine(angle=0, pen=pg.mkPen(color, style=Qt.DashLine),
-                            label=name + " {value:.0f}",
-                            labelOpts={"position": position, "color": color, "fill": "#FFFDF6"})
-                           for name, color, position in (("干燥阈值", "#A94D36", .2), ("湿润阈值", "#356349", .75))]
+        self.thresholds = [
+            pg.InfiniteLine(
+                angle=0,
+                pen=pg.mkPen(color, style=Qt.DashLine),
+                label=name + " {value:.0f}",
+                labelOpts={"position": position, "color": color, "fill": "#FFFDF6"},
+            )
+            for name, color, position in (("干燥阈值", "#A94D36", .2), ("湿润阈值", "#356349", .75))
+        ]
         for line in self.thresholds:
             threshold_font = QFont("Microsoft YaHei UI")
             threshold_font.setPixelSize(16)
@@ -56,9 +72,6 @@ class TrendCharts(QWidget):
             line.setToolTip("当前设备阈值投影到原始ADC坐标；不是历史配置或含水率百分比。")
             self.plots[1].addItem(line)
             line.hide()
-        self.cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#56675A", style=Qt.DotLine))
-        self.plots[0].addItem(self.cursor)
-        self.cursor.hide()
         self.plots[0].getViewBox().sigXRangeChanged.connect(self._time_context)
 
     def _time_context(self, viewbox, span):
@@ -76,22 +89,31 @@ class TrendCharts(QWidget):
 
     def clear(self):
         self.series = None
-        for line, envelope in zip(self.lines, self.envelopes):
+        self._finite_x.clear()
+        self._finite_idx.clear()
+        for line, envelope, cursor in zip(self.lines, self.envelopes, self.cursors):
             line.setData([], [])
             envelope.setData(x=np.array([]), y=np.array([]), top=np.array([]), bottom=np.array([]))
+            cursor.hide()
         for plot, marker in self.markers:
             plot.removeItem(marker)
         self.markers.clear()
         for threshold in self.thresholds:
             threshold.hide()
-        self.cursor.hide()
         self.hint.setText("该来源或设备尚无可显示的历史数据。")
 
     def show_series(self, series, *, parameters=None, events=()):
         self.clear()
         self.series = series
+        # Build sorted finite lookup tables for O(log N) gap-aware hover.
+        pairs = sorted((t, i) for i, t in enumerate(series.x) if math.isfinite(t))
+        self._finite_x = [p[0] for p in pairs]
+        self._finite_idx = [p[1] for p in pairs]
+
         x = np.asarray(series.x)
-        for i, (values, minimum, maximum) in enumerate(((series.temperature, series.tmin, series.tmax), (series.adc, series.amin, series.amax))):
+        for i, (values, minimum, maximum) in enumerate(
+            ((series.temperature, series.tmin, series.tmax), (series.adc, series.amin, series.amax))
+        ):
             y, lo, hi = np.asarray(values), np.asarray(minimum), np.asarray(maximum)
             self.lines[i].setData(x, y)
             center = (lo + hi) / 2
@@ -99,18 +121,16 @@ class TrendCharts(QWidget):
         if parameters:
             for line, value in zip(self.thresholds, parameters.raw_thresholds):
                 line.setValue(value)
-                # InfLineLabel.valueChanged deliberately skips hidden labels.
-                # The trend section is initially folded, so bind text now too.
                 line.label.setText(line.label.format.format(value=value))
                 line.show()
-        self.hint.setText(series.notice + (" 干／湿虚线为当前设备参数参考，不代表历史配置。" if parameters else " 当前阈值尚未读取。"))
+        self.hint.setText(
+            series.notice + (" 干／湿虚线为当前设备参数参考，不代表历史配置。" if parameters else " 当前阈值尚未读取。")
+        )
         self.plots[1].setYRange(0, 255, padding=.03)
-        finite = [v for v in series.x if math.isfinite(v)]
-        if finite:
-            self.plots[0].setXRange(min(finite), max(finite) + 1, padding=.02)
-        # Bounded marker count is separate from the finite graph point budget.
+        if self._finite_x:
+            self.plots[0].setXRange(self._finite_x[0], self._finite_x[-1] + 1, padding=.02)
         for event in list(events)[:100]:
-            if event["code"] not in {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 19, 20, 21}:
+            if event["code"] not in {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 20, 21, 23}:
                 continue
             color = "#356349" if event["code"] <= 5 else "#A94D36"
             for plot in self.plots:
@@ -120,19 +140,42 @@ class TrendCharts(QWidget):
                 self.markers.append((plot, marker))
 
     def _hover(self, plot, point):
-        if not self.series or not plot.sceneBoundingRect().contains(point):
+        if not self.series or not self._finite_x or not plot.sceneBoundingRect().contains(point):
             return
         coordinate = plot.getViewBox().mapSceneToView(point).x()
-        candidates = [(abs(t - coordinate), i) for i, t in enumerate(self.series.x) if math.isfinite(t)]
-        if not candidates:
+        pos = bisect.bisect_left(self._finite_x, coordinate)
+        best = None
+        for cand in (pos - 1, pos):
+            if 0 <= cand < len(self._finite_x):
+                dist = abs(self._finite_x[cand] - coordinate)
+                if best is None or dist < best[0]:
+                    best = (dist, self._finite_idx[cand])
+        if best is None:
             return
-        _, index = min(candidates)
-        self.cursor.setValue(self.series.x[index])
-        self.cursor.show()
+        dist, index = best
+        max_snap = max(3.0, self.series.bucket_seconds * 1.5)
+        if dist > max_snap:
+            for cursor in self.cursors:
+                cursor.hide()
+            plot.setToolTip("此时间点处于失联／未监测间隙，无有效采样。")
+            return
+        for cursor in self.cursors:
+            cursor.setValue(self.series.x[index])
+            cursor.show()
         from ui.components import local_time
         t, a = self.series.temperature[index], self.series.adc[index]
-        temperature = (f"本组含缺失；有效范围 {self.series.tmin[index]:g}～{self.series.tmax[index]:g}℃"
-                       if not math.isfinite(t) and math.isfinite(self.series.tmin[index]) else
-                       "无效／缺失" if not math.isfinite(t) else f"{t:.2f}℃")
-        adc = "无效／缺失" if not math.isfinite(a) else f"{a:.1f}"
-        plot.setToolTip(f"{local_time(self.series.x[index])}附近分组均值\n温度 {temperature}；原始ADC {adc}\n组宽约{self.series.bucket_seconds:g}秒；最小／最大值见细线。")
+        temperature = (
+            f"本组含缺失；有效范围 {self.series.tmin[index]:g}～{self.series.tmax[index]:g}℃"
+            if not math.isfinite(t) and math.isfinite(self.series.tmin[index]) else
+            "无效／缺失" if not math.isfinite(t) else f"{t:.2f}℃"
+        )
+        adc = (
+            f"本组含缺失；有效范围 {self.series.amin[index]:g}～{self.series.amax[index]:g}"
+            if not math.isfinite(a) and math.isfinite(self.series.amin[index]) else
+            "无效／缺失" if not math.isfinite(a) else f"{a:.1f}"
+        )
+        plot.setToolTip(
+            f"{local_time(self.series.x[index])}附近分组均值\n"
+            f"温度 {temperature}；原始ADC {adc}\n"
+            f"组宽约{self.series.bucket_seconds:g}秒；最小／最大值见细线。"
+        )
