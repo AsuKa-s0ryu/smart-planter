@@ -118,8 +118,8 @@ assert all_original_and_derived_control_states_equal
 - [x] 使用已有依赖构建独立CareBloom EXE，产物保留D盘但不入Git；验证frozen真实启动与演示，不只检查文件存在。
 - [x] 捕获并查看1366×768、1920×1080关键状态及四页；另测100/125/150%逻辑工作区、DPR、焦点、滚动。独立视觉评审修复后复看。
 - [x] 汇总实际运行命令、通过数、资源、原SHA、未完成实物项及硬件风险；报告不复制Office的测试结果。
-- [ ] 执行完整相关测试、hash核对和 `git diff --check`。确认只有新增范围后提交main；fetch比较远端，正常push，不force。
-- [ ] push后重新读取远端提交和目录，记录实际SHA及核对范围；若网络或权限失败，保留本地成果并如实写未同步。
+- [x] 执行完整相关测试、hash核对和 `git diff --check`。确认只有新增范围后提交main；fetch比较远端，正常push，不force。
+- [x] push后重新读取远端提交和目录，记录实际SHA及核对范围；若网络或权限失败，保留本地成果并如实写未同步。
 
 ```powershell
 git diff --check
@@ -130,4 +130,4 @@ git rev-parse HEAD origin/main
 
 ## 执行状态
 
-软件与固件阶段已经执行，实际55项PC测试、原控制及机器码、压力与视觉复验见TEST_REPORT；本计划的接口示意以实际tests和Qt独立审查为准。实物仍待验收。Git发布最后两步在实际远端核对后更新。
+软件与固件阶段已经执行，实际55项PC测试、原控制及机器码、压力与视觉复验见TEST_REPORT；本计划的接口示意以实际tests和Qt独立审查为准。实物仍待验收。Git发布最后两步已按实际push和233文件远端树核对完成，见GIT_DELIVERY.json。

@@ -51,4 +51,4 @@ PC **55项通过**；独立25项规格／质量／整合断言通过；加速20,
 
 开始于main／origin/main `7aa26b12ae818a7aaa564a1c6b48a1e8cbd5fb9e`，已执行status、remote、branch、fetch、log并保存bundle和94文件SHA。用户已批准的设计基线本地提交 `fea00baf1ee08912b8f0a6f9b6c37979deb845ad`。后续按长期main规则提交，不建立feature分支／PR、不force、不清理用户文件。
 
-实现提交及实际远端核对将在 [GIT_DELIVERY.json](GIT_DELIVERY.json) 留存；本报告正文不把本地构建误写成已同步。交付完成状态以该实际记录和最终远端HEAD核对为准。
+实现提交 `3c37f34e9d7b2d363612269defcd959ecda642bd` 已通过正常 `git push origin main` 发布，随后fetch确认本地与远端HEAD一致。远端树中94原文件与139新增文件全部逐blob核对，原文件SHA-256无差异。实际记录见 [GIT_DELIVERY.json](GIT_DELIVERY.json)；此回执文档另作提交，完成后再次核对远端。没有force push。

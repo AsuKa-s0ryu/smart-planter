@@ -1,9 +1,17 @@
 {
-  "state": "local_verified_remote_pending",
+  "state": "source_published_and_remote_verified",
   "branch": "main",
   "initial_remote": "7aa26b12ae818a7aaa564a1c6b48a1e8cbd5fb9e",
   "design_commit": "fea00baf1ee08912b8f0a6f9b6c37979deb845ad",
-  "source_commit": null,
-  "remote_verified": false,
-  "note": "This is a pre-publication record. It is updated only after an actual successful publication and remote verification."
+  "source_commit": "3c37f34e9d7b2d363612269defcd959ecda642bd",
+  "remote_verified": true,
+  "source_remote_verified_sha": "3c37f34e9d7b2d363612269defcd959ecda642bd",
+  "source_tree_sha": "f878530e77536bf33c69e95f04832281e0c0dadd",
+  "method": "git push origin main (fast-forward, no force)",
+  "protected_files_sha256_verified": 94,
+  "new_files_blob_verified": 139,
+  "remote_total_tracked_files": 233,
+  "default_branch": "main",
+  "hardware_verified": false,
+  "note": "This records the verified implementation commit. A subsequent receipt-only commit contains this record and is separately checked after push."
 }
