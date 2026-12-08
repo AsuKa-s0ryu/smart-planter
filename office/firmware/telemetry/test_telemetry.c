@@ -9,6 +9,34 @@ static u8 TMOD,PCON,SCON,TH1,TL1,TF1,ET1,ES,TR1,TI,SBUF;
 static u8 PUMP,temp_status,adc_valid,adc_raw,rtc_status,rtc[7],screen,nv_state;
 static volatile u16 pump_left;
 static s16 temp_raw;
+
+/* Host-side Timer0 ISR preemption injection harness for O-05 verification. */
+static int inject_step = -1;
+static int hook_calls = 0;
+static int inject_mode = 0; /* 0=none, 1=expire_once, 2=decrement_once, 3=continuous_storm */
+
+static void maybe_preempt(void)
+{
+    ++hook_calls;
+    if (inject_mode == 1 && hook_calls == inject_step) {
+        if (pump_left && !--pump_left) PUMP = 1;
+        inject_mode = 0;
+    } else if (inject_mode == 2 && hook_calls == inject_step) {
+        if (pump_left > 1) --pump_left;
+        inject_mode = 0;
+    } else if (inject_mode == 3) {
+        /* Adversarial storm: keep decrementing pump_left on every read to verify bounded exit. */
+        if (pump_left > 0) --pump_left;
+        if (pump_left == 0) PUMP = 1;
+    }
+}
+
+static u8 host_read_pump(void) { u8 v = PUMP; maybe_preempt(); return v; }
+static u16 host_read_pump_left(void) { u16 v = pump_left; maybe_preempt(); return v; }
+
+#define TM_READ_PUMP() host_read_pump()
+#define TM_READ_PUMP_LEFT() host_read_pump_left()
+
 #ifndef FOSC
 #define FOSC 12000000UL
 #endif
@@ -23,6 +51,74 @@ static unsigned collect(u16 t,u8 *out)
     }
     return n;
 }
+
+static void test_o05_preemption_boundaries(void)
+{
+    u8 out[TM_FRAME];
+    int boundary;
+    /* Inject Timer0 final-tick expiration at every possible read boundary (1..4). */
+    for (boundary = 1; boundary <= 4; ++boundary) {
+        u8 flags;
+        u16 remain;
+        PUMP = 0;
+        pump_left = 1;
+        tm_pos = TM_FRAME;
+        tm_when = 0;
+        TI = 1;
+        hook_calls = 0;
+        inject_step = boundary;
+        inject_mode = 1;
+        assert(collect(100, out) == TM_FRAME);
+        flags = out[5 + 15];
+        remain = (u16)(out[5 + 17] | ((u16)out[5 + 18] << 8));
+        /* Must NEVER emit inconsistent (pump=1, remain=0) or (pump=0, remain>0)! */
+        if (flags & 1u) {
+            assert(remain > 0u);
+        } else {
+            assert(remain == 0u);
+        }
+        /* For boundaries 1..3 (preempt before final read completes), retry catches expiry -> OFF/0. */
+        if (boundary <= 3) {
+            assert(!(flags & 1u) && remain == 0u);
+        }
+    }
+
+    /* Inject mid-pulse decrement (pump_left 50 -> 49, PUMP stays 0): must stay consistent ON/49. */
+    for (boundary = 1; boundary <= 3; ++boundary) {
+        u8 flags;
+        u16 remain;
+        PUMP = 0;
+        pump_left = 50;
+        tm_pos = TM_FRAME;
+        tm_when = 0;
+        TI = 1;
+        hook_calls = 0;
+        inject_step = boundary;
+        inject_mode = 2;
+        assert(collect(100, out) == TM_FRAME);
+        flags = out[5 + 15];
+        remain = (u16)(out[5 + 17] | ((u16)out[5 + 18] << 8));
+        assert((flags & 1u) && remain == 49u);
+    }
+
+    /* Adversarial storm: verify strictly bounded retry (<= 3 tries = 12 reads) and self-consistent frame. */
+    PUMP = 0;
+    pump_left = 100;
+    tm_pos = TM_FRAME;
+    tm_when = 0;
+    TI = 1;
+    hook_calls = 0;
+    inject_mode = 3;
+    assert(collect(100, out) == TM_FRAME);
+    assert(hook_calls <= 12);
+    {
+        u8 flags = out[5 + 15];
+        u16 remain = (u16)(out[5 + 17] | ((u16)out[5 + 18] << 8));
+        assert(((flags & 1u) && remain > 0u) || (!(flags & 1u) && remain == 0u));
+    }
+    inject_mode = 0;
+}
+
 int main(void)
 {
     u8 out[84];
@@ -60,5 +156,7 @@ int main(void)
     PUMP=1;pump_left=99;
     assert(collect(164,out)==TM_FRAME);
     assert(out[5+17]==0 && out[5+18]==0 && !(out[5+15]&1));
+    /* Verify O-05 atomic pump/pump_left snapshot across all preemption points. */
+    test_o05_preemption_boundaries();
     return 0;
 }

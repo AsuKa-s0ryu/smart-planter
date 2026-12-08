@@ -1,0 +1,37 @@
+[
+  {
+    "frequency": 11059200,
+    "tag": "11M0592",
+    "uart_frames": 4,
+    "crc_errors": 0,
+    "tick_gaps": [
+      100,
+      100,
+      100
+    ],
+    "blocked_foreground_pump_cutoff": "PASS",
+    "nv_save_deep_path_sentinel": "PASS",
+    "stack_start": "0xc9",
+    "stack_available": 55,
+    "observed_max_sp": "0xde",
+    "observed_headroom_bytes": 33,
+    "stack_scope": "Executed boot/UART/fault/cutoff/nv_save paths with 0xF8..0xFF sentinel; not a formal all-path upper bound."
+  },
+  {
+    "frequency": 12000000,
+    "tag": "12MHz",
+    "uart_frames": 3,
+    "crc_errors": 0,
+    "tick_gaps": [
+      100,
+      100
+    ],
+    "blocked_foreground_pump_cutoff": "PASS",
+    "nv_save_deep_path_sentinel": "PASS",
+    "stack_start": "0xc9",
+    "stack_available": 55,
+    "observed_max_sp": "0xdf",
+    "observed_headroom_bytes": 32,
+    "stack_scope": "Executed boot/UART/fault/cutoff/nv_save paths with 0xF8..0xFF sentinel; not a formal all-path upper bound."
+  }
+]

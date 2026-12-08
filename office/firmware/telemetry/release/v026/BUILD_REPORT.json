@@ -1,0 +1,529 @@
+{
+  "firmware_version": "V0.2.6-telemetry",
+  "protocol_version": "0x11",
+  "compiler": "SDCC : mcs51/z80/z180/r2k/r2ka/r3ka/r4k/r5k/r6k/sm83/tlcs90/ez80/z80n/r800/ds390/pic16/pic14/TININative/ds400/hc08/s08/stm8/pdk13/pdk14/pdk15/mos6502/mos65c02/huc6280/f8/f8l TD- 4.6.5 #17356 (MINGW64)",
+  "opt_code_size": true,
+  "source_hashes": {
+    "generate.py": "6599551a908fe0a5c34b6b22b8a89e803000de48e3eeaeae64179b085f4078e9",
+    "telemetry.h": "7a64934c456282e75ee6d4e1528dcb2ddce3879a0bb204dcc8388be155f8263c",
+    "planter_office_v26_telemetry.c": "47835417d6dfc7e5f6acc425b4cc68416a30c038310e68a4c619ea5c6773f8da",
+    "runtime.s": "258dc71a1c276ecd15f732bf357ec6a48a69d8f8577a586c4111542e1ed21f0a"
+  },
+  "builds": [
+    {
+      "variant": "baseline",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 7708,
+      "code_free_bytes": 484,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          60
+        ],
+        "SSEG": [
+          "0xb5",
+          75
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1e1c",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": null,
+      "nominal_baud": null,
+      "highest_address": 7707,
+      "data_bytes": 7699,
+      "ihx_sha256": "8396676494727200d4ef2e573bd38d83c16b7dd1766fd40e05e687390aff28bc",
+      "matches_delivered_machine_code": false
+    },
+    {
+      "variant": "baseline",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 7721,
+      "code_free_bytes": 471,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": false,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          60
+        ],
+        "SSEG": [
+          "0xb5",
+          75
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1e29",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": null,
+      "nominal_baud": null,
+      "highest_address": 7720,
+      "data_bytes": 7712,
+      "ihx_sha256": "eeedddd115376fba23cff87c44741fdf247f67deb630c63e5f052946d46615fc",
+      "matches_delivered_machine_code": false
+    },
+    {
+      "variant": "baseline_opt",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 7642,
+      "code_free_bytes": 550,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          60
+        ],
+        "SSEG": [
+          "0xb5",
+          75
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1dda",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": null,
+      "nominal_baud": null,
+      "highest_address": 7641,
+      "data_bytes": 7635,
+      "ihx_sha256": "d3564474ef1d271cefb749f21b3b4cd5fcab488cc2dbd450f4f271ac48c8706a"
+    },
+    {
+      "variant": "baseline_opt",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 7655,
+      "code_free_bytes": 537,
+      "stack_start": "0xb5",
+      "stack_available": 75,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          60
+        ],
+        "SSEG": [
+          "0xb5",
+          75
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1de7",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": null,
+      "nominal_baud": null,
+      "highest_address": 7654,
+      "data_bytes": 7648,
+      "ihx_sha256": "109ac503d49a0010ad061efd6a8dc03e520907c438c603c1e40c93a83cc1a3af"
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 8052,
+      "code_free_bytes": 140,
+      "stack_start": "0xc9",
+      "stack_available": 55,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          80
+        ],
+        "SSEG": [
+          "0xc9",
+          55
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1f74",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": 9600,
+      "nominal_baud": 9600,
+      "highest_address": 8051,
+      "data_bytes": 8045,
+      "ihx_sha256": "4f18164d42debbdbd5b2a721e3f307fed8383bfd779df7a7c3ff9f7468b6a30d",
+      "oseg_end": "0xb",
+      "tm_state_range": "0x0b..0x1f",
+      "ram_layout_verified": true,
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "source_asm_no_movx": true,
+      "linked_movx_sites": [
+        7353,
+        7356,
+        7509,
+        7515
+      ],
+      "non_gptr_movx_sites": [],
+      "no_telemetry_movx": true,
+      "hex_sha256": "66475a8d5b01f01bd6b3dd5ca38718032253fac90e613150df32c97643d1eb91",
+      "release_hex": "v026/office_v26_telemetry_11M0592_9600.hex"
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 8065,
+      "code_free_bytes": 127,
+      "stack_start": "0xc9",
+      "stack_available": 55,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          1
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x79",
+          80
+        ],
+        "SSEG": [
+          "0xc9",
+          55
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1f81",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0x8",
+          0
+        ]
+      },
+      "baud": 2403.846153846154,
+      "nominal_baud": 2400,
+      "highest_address": 8064,
+      "data_bytes": 8058,
+      "ihx_sha256": "589e1bdcd68c32b752dd3422f37196c9c5c19ce6b7b9e159150c979eb7537a8f",
+      "oseg_end": "0xb",
+      "tm_state_range": "0x0b..0x1f",
+      "ram_layout_verified": true,
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "source_asm_no_movx": true,
+      "linked_movx_sites": [
+        7366,
+        7369,
+        7522,
+        7528
+      ],
+      "non_gptr_movx_sites": [],
+      "no_telemetry_movx": true,
+      "hex_sha256": "280e5ce7103aa76e15b1e162b82db1c954a597ac8647e17ad87513565a35c11b",
+      "release_hex": "v026/office_v26_telemetry_12MHz_2400.hex"
+    }
+  ],
+  "within_8kb": true
+}

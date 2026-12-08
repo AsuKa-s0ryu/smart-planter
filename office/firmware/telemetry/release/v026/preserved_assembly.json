@@ -1,0 +1,78 @@
+[
+  {
+    "tag": "11M0592",
+    "compared_functions": 56,
+    "changed": [],
+    "snapshot_atomicity": {
+      "pump_reads": 2,
+      "pump_left_byte_loads": 4,
+      "ea_untouched": true
+    },
+    "ram_audit": {
+      "oseg": [
+        "0x8",
+        3,
+        "0xb"
+      ],
+      "tm_state": [
+        "0x0b",
+        21,
+        "0x20"
+      ],
+      "bseg_bytes": [
+        "0x20",
+        1
+      ],
+      "dseg": [
+        "0x0",
+        107
+      ],
+      "iseg": [
+        "0x79",
+        80
+      ],
+      "sseg_start": "0xc9",
+      "stack_bytes": 55,
+      "external_ram_bytes": 0
+    },
+    "scope": "Original C functions except main; same compiler symbolic assembly + RAM/OSEG + O-05 double-read audit."
+  },
+  {
+    "tag": "12MHz",
+    "compared_functions": 56,
+    "changed": [],
+    "snapshot_atomicity": {
+      "pump_reads": 2,
+      "pump_left_byte_loads": 4,
+      "ea_untouched": true
+    },
+    "ram_audit": {
+      "oseg": [
+        "0x8",
+        3,
+        "0xb"
+      ],
+      "tm_state": [
+        "0x0b",
+        21,
+        "0x20"
+      ],
+      "bseg_bytes": [
+        "0x20",
+        1
+      ],
+      "dseg": [
+        "0x0",
+        107
+      ],
+      "iseg": [
+        "0x79",
+        80
+      ],
+      "sseg_start": "0xc9",
+      "stack_bytes": 55,
+      "external_ram_bytes": 0
+    },
+    "scope": "Original C functions except main; same compiler symbolic assembly + RAM/OSEG + O-05 double-read audit."
+  }
+]
