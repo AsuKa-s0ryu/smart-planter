@@ -1,0 +1,23 @@
+{
+  "record_scope": "Verified implementation commit; the later documentation receipt commit is not self-referenced",
+  "date_local": "2026-12-08",
+  "repository": "https://github.com/AsuKa-s0ryu/smart-planter",
+  "branch": "main",
+  "baseline_commit": "835472803325289f7f566e3c45b03c96679bd019",
+  "implementation_commit": "49f91a2b9a7238d0a2d298fccf8fbb2bf5aa162f",
+  "implementation_push_success": true,
+  "remote_refs_heads_main_readback": "49f91a2b9a7238d0a2d298fccf8fbb2bf5aa162f",
+  "force_push_used": false,
+  "protected_files_verified_unchanged": 194,
+  "pc_tests_passed": 224,
+  "frozen_self_check_passed": true,
+  "app_version": "2.1.0",
+  "firmware_version": "V0.2.7",
+  "exe_sha256": "8dfe9f7bc937631be1e67b5cbbb9c696d8fee1b4aaad75814fd39c2f476f70c2",
+  "hex_12mhz_2400_sha256": "77d2a4ca998755ef13f1ca18b4a4153b48dc610850c582b92cd8a8777b2db8be",
+  "hex_11m0592_9600_sha256": "955aec8e62892a95ad05086aafdca0a44cf6b56cbb09d2696f1462bd9674edb5",
+  "real_device_read_only_spp_verified": true,
+  "new_remote_key_hardware_verified": false,
+  "real_database_or_profiles_committed": false,
+  "large_exe_committed": false
+}
