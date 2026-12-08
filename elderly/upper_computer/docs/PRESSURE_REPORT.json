@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "source": "DEMO generated safe normal states",
+  "accelerated": true,
+  "simulated_seconds": 20000,
+  "real_elapsed_seconds": 67.60012990000541,
+  "samples": 20000,
+  "frames": 42000,
+  "parser_statistics": {
+    "received": 42000,
+    "crc_errors": 0,
+    "bad_lengths": 0,
+    "malformed": 0,
+    "office_frames": 0,
+    "unknown_products": 0,
+    "source_errors": 0,
+    "sequence_gaps": 0,
+    "discontinuities": 0,
+    "duplicates": 0,
+    "discarded_bytes": 0
+  },
+  "plot_points": 1201,
+  "plot_query_seconds_with_tracemalloc": 0.12249619999784045,
+  "python_tracemalloc_peak_bytes": 3284727,
+  "database_bytes_after_close": 25866240,
+  "csv_rows": 20000,
+  "csv_bytes": 10629664,
+  "query_plan": [
+    [
+      4,
+      0,
+      0,
+      "SEARCH samples USING COVERING INDEX sample_time (utc>? AND utc<?)"
+    ],
+    [
+      22,
+      0,
+      0,
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  ],
+  "hardware_verified": false,
+  "note": "Not a multi-hour wall-clock or real Bluetooth soak test."
+}

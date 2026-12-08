@@ -1,0 +1,26 @@
+{
+  "started": true,
+  "exit_code": 0,
+  "frozen": true,
+  "data_dir": "D:\\温度计PCB\\elderly_phase2_20261208\\frozen_verified",
+  "demo": true,
+  "statistics": {
+    "received": 13,
+    "crc_errors": 0,
+    "bad_lengths": 0,
+    "malformed": 0,
+    "office_frames": 0,
+    "unknown_products": 0,
+    "source_errors": 0,
+    "sequence_gaps": 0,
+    "discontinuities": 0,
+    "duplicates": 0,
+    "discarded_bytes": 0
+  },
+  "platform": "windows",
+  "dpr": 1.5,
+  "logical_size": [
+    1366,
+    768
+  ]
+}

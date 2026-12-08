@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T04:35:56Z",
+  "title": "安心养护：独立视觉与交互规范",
+  "extensions": {
+    "nativePlatform": {
+      "platform": "Windows / PySide6 / Qt Widgets",
+      "surfaceMode": "Operate",
+      "tokenAuthority": "DESIGN.md 的已批准「色彩与对比度」表及「排版、间距与组件」；实际实现证据为 ui/theme.py、ui/components.py、ui/pages.py、ui/main_window.py、ui/connection.py 与 charts/widget.py。",
+      "authorityPreserved": "DESIGN.md 为实现前已确认规范，原文保留；本次仅维护 sidecar 与 docs/DESIGN_IMPLEMENTED.md。规范目前无 YAML frontmatter，因此不伪造 frontmatter token refs 或第二套 primitives。",
+      "previewScope": "仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "previewStateTranslation": "Qt :focus 在预览中映射为 :focus-visible；Qt :pressed 映射为 :active；Qt :checked 映射为 aria-current。保留源样式选择器的主要顺序与特异性。非交互面板不添加源代码没有的悬停、焦点或动效。",
+      "previewLimitations": "原生 QGridLayout、QScrollArea、QLabel 换行、系统字体度量及 Qt accessibility 不由 HTML 重现。每个片段独立，不依赖 Web 框架、远程资产、CSS 变量或字体下载。预览文字不是硬件遥测。",
+      "paletteMetadataPolicy": "colorMeta 仅补充批准 token 的角色和名称；不合成未在 Qt 实现中使用的色阶。实现辅助色与细小差异写入 docs/DESIGN_IMPLEMENTED.md，不改规范。",
+      "narrativeMapping": "已批准规范没有 Creative North Star、Key Characteristics、Named Rules 或 Do/Don't 列表；相应结构留空，不新造设计命题。overview 原样取自「首屏构图」。",
+      "fonts": "加载 C:/Windows/Fonts 中已安装系统字体；不复制或分发字体文件。",
+      "imageGeneration": "未使用图像生成；图标为 ui/components.py 中原创 SVG 几何线条。",
+      "implementedCorrection": {
+        "connectionDialog": "最小600×360；正文改为可滚动QScrollArea，标题与取消／连接并接收按钮保留在滚动区外。QFormLayout长行换行，三个组合框按最小内容长度10扩展；初始尺寸受可用屏幕工作区约束。",
+        "fieldAccessibility": "设备档案、蓝牙SPP COM端口、串口波特率、蓝牙身份（可选）有中文accessibleName；仍无统一setTabOrder，默认Qt焦点链与辅助技术保持待验证。",
+        "placeholder": "QLineEdit QSS placeholder-text-color和蓝牙身份QPalette.PlaceholderText均设为已批准secondary色#56675A；输入预览同步该值。",
+        "chartThresholds": "原始ADC干／湿阈值虚线增加中文标签与数值，字体16px，位置分别0.2和0.75，纸白标签底；tooltip说明当前阈值投影、非历史配置及非含水率。show_series在setValue后显式格式化标签，避免趋势初始折叠时沿用旧值。",
+        "chartTimeContext": "两个底轴显示电脑收到时间的月-日、本地时间范围；同日含秒，跨日显示两端月-日与时分。X范围变化信号更新文字，随缩放／平移同步，不补造原始采样。"
+      },
+      "provenance": {
+        "captureDirectory": "D:/温度计PCB/elderly_phase2_20261208/screenshots_review",
+        "sourceManifest": "SOURCE_HASHES.json",
+        "sourceManifestFiles": 23,
+        "applicationCodeSha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+        "sourceManifestMatchesCurrentCode": true,
+        "captureMetadataRecords": 36,
+        "capturePngFiles": 36,
+        "captureMetadataMatchesApplicationCode": true,
+        "capturePlatform": "offscreen",
+        "captureSource": "DEMO checked-controller fixtures injected into actual Qt widgets",
+        "scope": "摘要仅覆盖 manifest 列明的 app/ui/charts/protocol/services/database/communication 共23个 Python 文件；不等于整个仓库、工具脚本或截图像素的哈希。"
+      }
+    },
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "温暖奶油白应用底"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "纸白内容表面"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "深墨绿主文字与图标"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "自然绿操作与选中"
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "次要文字绿灰"
+      },
+      "normal": {
+        "role": "status",
+        "displayName": "正常柔绿"
+      },
+      "cold": {
+        "role": "status",
+        "displayName": "低温浅蓝"
+      },
+      "hot": {
+        "role": "status",
+        "displayName": "注意浅琥珀"
+      },
+      "fault": {
+        "role": "status",
+        "displayName": "故障强调橙红"
+      },
+      "offline": {
+        "role": "status",
+        "displayName": "离线浅灰"
+      }
+    },
+    "typographyMeta": {
+      "stateTitle": {
+        "displayName": "主状态标题",
+        "purpose": "QLabel[role='stateTitle']；当前实现32个Qt逻辑像素、600。"
+      },
+      "temperature": {
+        "displayName": "温度数值",
+        "purpose": "QLabel[role='temperature']；当前实现48个Qt逻辑像素、600，单位随同一QLabel渲染。"
+      },
+      "secondary": {
+        "displayName": "次要说明",
+        "purpose": "QLabel[role='secondary']；当前实现16个Qt逻辑像素。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "native-flat",
+        "value": "none",
+        "purpose": "当前 Qt 实现没有 QGraphicsDropShadowEffect；通过底色和边框组织层级。与规范允许关键区极轻阴影的差异见实现记录。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "native-immediate-state",
+        "value": "none",
+        "purpose": "当前无 QPropertyAnimation 或 QVariantAnimation；状态、展开和导航即时更新。250ms新鲜度定时器是业务检查，不是视觉动画。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "navigation-reflow",
+        "value": "1000px",
+        "purpose": "Qt窗口逻辑宽度<1000时四项导航变2×2，否则为一行四项。此断点只作用于导航，未实现首页读数重排。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主要操作按钮",
+      "kind": "button",
+      "description": "连接与导出等主要入口。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<button class=\"ds-button ds-primary\">连接设备</button>",
+      "css": ".ds-button { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; font-weight:600; min-height:52px; padding:0 18px; border:1px solid #356349; border-radius:6px; background:#FFFDF6; color:#356349; cursor:pointer; } .ds-button.ds-primary, .ds-button[aria-current='page'] { background:#356349; color:#FFFDF6; } .ds-button:hover { background:#E5EFDF; } .ds-button.ds-primary:hover, .ds-button[aria-current='page']:hover { background:#294F3A; color:#FFFDF6; } .ds-button:active { background:#D5E5CE; color:#24392E; } .ds-button:focus-visible { border:3px solid #24392E; outline:none; } .ds-button:disabled { color:#56675A; border-color:#D2D9CA; background:#E8E8E4; cursor:default; }"
+    },
+    {
+      "name": "次要操作按钮",
+      "kind": "button",
+      "description": "来源切换、分页、展开与取消。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<button class=\"ds-button\">体验演示</button>",
+      "css": ".ds-button { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; font-weight:600; min-height:52px; padding:0 18px; border:1px solid #356349; border-radius:6px; background:#FFFDF6; color:#356349; cursor:pointer; } .ds-button.ds-primary, .ds-button[aria-current='page'] { background:#356349; color:#FFFDF6; } .ds-button:hover { background:#E5EFDF; } .ds-button.ds-primary:hover, .ds-button[aria-current='page']:hover { background:#294F3A; color:#FFFDF6; } .ds-button:active { background:#D5E5CE; color:#24392E; } .ds-button:focus-visible { border:3px solid #24392E; outline:none; } .ds-button:disabled { color:#56675A; border-color:#D2D9CA; background:#E8E8E4; cursor:default; }"
+    },
+    {
+      "name": "连接文本输入",
+      "kind": "input",
+      "description": "QLineEdit 的纸白底、细边框与主色焦点；示例占位文案来自连接弹窗，placeholder颜色对应QSS与QPalette的secondary色。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<input class=\"ds-input\" aria-label=\"蓝牙身份（可选）\" placeholder=\"可填写已核对的蓝牙身份；未知时留空\" />",
+      "css": ".ds-input { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; color:#24392E; min-height:44px; border:1px solid #56675A; border-radius:6px; background:#FFFDF6; padding:2px 10px; width:460px; max-width:100%; } .ds-input::placeholder { color:#56675A; opacity:1; } .ds-input:focus-visible { border:2px solid #356349; outline:none; } .ds-input::selection { background:#356349; color:#FFFDF6; }"
+    },
+    {
+      "name": "四页大字导航",
+      "kind": "nav",
+      "description": "对应四个 checkable QPushButton；选中通过 Qt checked 状态表达。预览可聚焦但不切换原生页面。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"应用页面\"><button class=\"ds-button\" aria-current=\"page\">安心首页</button><button class=\"ds-button\">今日养护</button><button class=\"ds-button\">提醒记录</button><button class=\"ds-button\">使用帮助</button></nav>",
+      "css": ".ds-button { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; font-weight:600; min-height:52px; padding:0 18px; border:1px solid #356349; border-radius:6px; background:#FFFDF6; color:#356349; cursor:pointer; } .ds-button.ds-primary, .ds-button[aria-current='page'] { background:#356349; color:#FFFDF6; } .ds-button:hover { background:#E5EFDF; } .ds-button.ds-primary:hover, .ds-button[aria-current='page']:hover { background:#294F3A; color:#FFFDF6; } .ds-button:active { background:#D5E5CE; color:#24392E; } .ds-button:focus-visible { border:3px solid #24392E; outline:none; } .ds-button:disabled { color:#56675A; border-color:#D2D9CA; background:#E8E8E4; cursor:default; } .ds-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; } @media (max-width:999px) { .ds-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } }"
+    },
+    {
+      "name": "演示来源标记",
+      "kind": "chip",
+      "description": "始终说明演示数据的来源；是 QLabel 信息标记，不是可点击标签。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<span class=\"ds-demo\">演示数据 · 非真实设备</span>",
+      "css": ".ds-demo { display:inline-block; font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; font-weight:600; color:#24392E; background:#FBECD3; padding:8px 14px; border-radius:6px; }"
+    },
+    {
+      "name": "普通内容面板",
+      "kind": "card",
+      "description": "panel() 的通用白纸表面与真实内边距；读数示例只展示样式。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<section class=\"ds-panel\" aria-label=\"读数样式预览\"><div class=\"ds-readings\"><div><p class=\"ds-label\">当前温度</p><p class=\"ds-temperature\">—</p><p class=\"ds-note\">等待有效设备数据</p></div><div><p class=\"ds-label\">土壤状态</p><p class=\"ds-soil\">暂不可用</p><p class=\"ds-note\">以设备真实干湿状态为准</p></div></div><p class=\"ds-label\">自动养护状态：当前未知</p></section>",
+      "css": ".ds-panel { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; color:#24392E; background:#FFFDF6; border:1px solid #D2D9CA; border-radius:8px; padding:16px 20px; display:grid; gap:8px; } .ds-readings { display:grid; grid-template-columns:1fr 1fr; column-gap:36px; } .ds-readings > div { display:grid; gap:4px; align-content:start; } .ds-label, .ds-temperature, .ds-soil, .ds-note { margin:0; } .ds-temperature { font-size:48px; font-weight:600; } .ds-soil { font-size:34px; font-weight:600; } .ds-note { color:#56675A; font-size:16px; }"
+    },
+    {
+      "name": "首页主状态面板",
+      "kind": "custom",
+      "description": "正常 tone 的 QFrame status，56px 原创状态图标；保护、失联等实际文案与颜色由业务解释器驱动。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<section class=\"ds-status\" aria-label=\"主状态样式预览\"><div class=\"ds-status-header\"><svg aria-hidden=\"true\" viewBox=\"0 0 64 64\" width=\"56\" height=\"56\"><g fill=\"none\" stroke=\"#356349\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"32\" cy=\"32\" r=\"24\"/><path d=\"m19 32 9 9 18-20\"/></g></svg><p class=\"ds-state-title\">植物养护正常，正在自动照顾植物。</p></div><p class=\"ds-status-copy\">下一步：暂时无需操作，留意设备提醒。</p></section>",
+      "css": ".ds-status { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; color:#24392E; border:0; border-radius:12px; background:#E5EFDF; padding:16px 20px; display:grid; gap:8px; } .ds-status-header { display:flex; align-items:flex-start; gap:18px; } .ds-status-header svg { flex:0 0 56px; } .ds-state-title { font-size:32px; font-weight:600; margin:0; } .ds-status-copy { margin:0; font-weight:600; }"
+    },
+    {
+      "name": "当前养护阶段",
+      "kind": "custom",
+      "description": "今日养护五阶段中的当前 step，绿底及2px边框；不是操作控件。仅为实际 Qt/QSS 的自包含 HTML/CSS 预览转译；产品是 PySide6 / Qt Widgets 原生 Windows 应用。浏览器排版、控件尺寸、焦点及可访问性语义不替代 Qt 验收。",
+      "html": "<div class=\"ds-step\" aria-label=\"当前养护阶段样式预览\">3  补水</div>",
+      "css": ".ds-step { font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif; font-size:20px; color:#24392E; padding:14px 12px; border-radius:6px; background:#E5EFDF; border:2px solid #356349; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "",
+    "overview": "采用上方品牌与连接、第二行大按钮导航、正文大面积状态区。没有永久左侧栏。正常首屏先读到养护结论与下一步，再看到温度和土壤；曲线和工程诊断在其他页面的详情区域。\n\n这只是信息结构，不是伪造的实测截图。未连接时温度为“—”、土壤为“暂不可用”，主状态明确说明“暂时无法获取设备数据，当前状态未知”。",
+    "keyCharacteristics": [],
+    "rules": [],
+    "dos": [],
+    "donts": []
+  }
+}

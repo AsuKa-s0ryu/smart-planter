@@ -1,0 +1,62 @@
+[
+  {
+    "file": "normal_1920x1080_125pct.png",
+    "mode": "normal",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.25,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.25,
+    "logical_size": [
+      1536,
+      864
+    ],
+    "image_size": [
+      1920,
+      1080
+    ],
+    "scroll_max": 0,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  },
+  {
+    "file": "help_1920x1080_125pct.png",
+    "mode": "help",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.25,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.25,
+    "logical_size": [
+      1536,
+      864
+    ],
+    "image_size": [
+      1920,
+      1080
+    ],
+    "scroll_max": 619,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  },
+  {
+    "file": "trend_1920x1080_125pct.png",
+    "mode": "trend",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.25,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.25,
+    "logical_size": [
+      1536,
+      864
+    ],
+    "image_size": [
+      1920,
+      1080
+    ],
+    "scroll_max": 1068,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  }
+]

@@ -1,0 +1,113 @@
+{
+  "date_local": "2026-12-08",
+  "pc": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "55",
+    "time": "10.276",
+    "timestamp": "2026-12-08T12:38:57.188266+08:00"
+  },
+  "hardware_verified": false,
+  "protected_count": 94,
+  "pressure": {
+    "passed": true,
+    "source": "DEMO generated safe normal states",
+    "accelerated": true,
+    "simulated_seconds": 20000,
+    "real_elapsed_seconds": 67.60012990000541,
+    "samples": 20000,
+    "frames": 42000,
+    "parser_statistics": {
+      "received": 42000,
+      "crc_errors": 0,
+      "bad_lengths": 0,
+      "malformed": 0,
+      "office_frames": 0,
+      "unknown_products": 0,
+      "source_errors": 0,
+      "sequence_gaps": 0,
+      "discontinuities": 0,
+      "duplicates": 0,
+      "discarded_bytes": 0
+    },
+    "plot_points": 1201,
+    "plot_query_seconds_with_tracemalloc": 0.12249619999784045,
+    "python_tracemalloc_peak_bytes": 3284727,
+    "database_bytes_after_close": 25866240,
+    "csv_rows": 20000,
+    "csv_bytes": 10629664,
+    "query_plan": [
+      [
+        4,
+        0,
+        0,
+        "SEARCH samples USING COVERING INDEX sample_time (utc>? AND utc<?)"
+      ],
+      [
+        22,
+        0,
+        0,
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    ],
+    "hardware_verified": false,
+    "note": "Not a multi-hour wall-clock or real Bluetooth soak test."
+  },
+  "screenshot_records": 36,
+  "screenshot_app_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+  "firmware": [
+    {
+      "tag": "11M0592",
+      "code_bytes": 7937,
+      "stack_start": "0xbe",
+      "stack_available": 66,
+      "external_ram_bytes": 0,
+      "hex_sha256": "dd236e86d636c3d8f8dc3f7807f024d60fd6329ff5de4b36b9d80d5c8d92cb4e"
+    },
+    {
+      "tag": "12MHz",
+      "code_bytes": 7950,
+      "stack_start": "0xbe",
+      "stack_available": 66,
+      "external_ram_bytes": 0,
+      "hex_sha256": "688d45e31667e1230649c704972245c195bf34e3c5275b1e713c5c570eaac118"
+    }
+  ],
+  "frozen": {
+    "started": true,
+    "exit_code": 0,
+    "frozen": true,
+    "data_dir": "D:\\温度计PCB\\elderly_phase2_20261208\\frozen_verified",
+    "demo": true,
+    "statistics": {
+      "received": 13,
+      "crc_errors": 0,
+      "bad_lengths": 0,
+      "malformed": 0,
+      "office_frames": 0,
+      "unknown_products": 0,
+      "source_errors": 0,
+      "sequence_gaps": 0,
+      "discontinuities": 0,
+      "duplicates": 0,
+      "discarded_bytes": 0
+    },
+    "platform": "windows",
+    "dpr": 1.5,
+    "logical_size": [
+      1366,
+      768
+    ]
+  },
+  "exe": {
+    "exe": "D:\\温度计PCB\\CareBloom_交付_20261208\\CareBloom.exe",
+    "bytes": 58403027,
+    "sha256": "742fa2173fc67cfde4f26c5e71008e4096561e581477b2c0612cf94888191e3d"
+  },
+  "visual_review": {
+    "disposition": "ship",
+    "scope": "Original material findings F1–F4 resolved; not physical hardware, all real OS DPI, NVDA or elderly-user study."
+  }
+}

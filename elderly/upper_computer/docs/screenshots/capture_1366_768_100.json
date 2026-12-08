@@ -1,0 +1,242 @@
+[
+  {
+    "file": "normal_1366x768_100pct.png",
+    "mode": "normal",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  },
+  {
+    "file": "auto_1366x768_100pct.png",
+    "mode": "auto",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 50,
+    "narrow_labels": [],
+    "live_title": "正在为植物补水。"
+  },
+  {
+    "file": "cooldown_1366x768_100pct.png",
+    "mode": "cooldown",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "刚刚完成补水，正在等待土壤吸收。"
+  },
+  {
+    "file": "low_1366x768_100pct.png",
+    "mode": "low",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "温度过低，设备已暂停浇水。"
+  },
+  {
+    "file": "high_1366x768_100pct.png",
+    "mode": "high",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "温度偏高，请留意植物周围环境。"
+  },
+  {
+    "file": "limit_1366x768_100pct.png",
+    "mode": "limit",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "本轮补水次数已达到限制，请检查养护装置。"
+  },
+  {
+    "file": "temp_fault_1366x768_100pct.png",
+    "mode": "temp_fault",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 50,
+    "narrow_labels": [],
+    "live_title": "暂时无法正常检测温度或土壤，设备已启动保护。"
+  },
+  {
+    "file": "offline_1366x768_100pct.png",
+    "mode": "offline",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 17,
+    "narrow_labels": [],
+    "live_title": "暂时无法获取设备数据，当前状态未知。"
+  },
+  {
+    "file": "care_1366x768_100pct.png",
+    "mode": "care",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 147,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  },
+  {
+    "file": "reminders_1366x768_100pct.png",
+    "mode": "reminders",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 0,
+    "narrow_labels": [],
+    "live_title": "温度过低，设备已暂停浇水。"
+  },
+  {
+    "file": "help_1366x768_100pct.png",
+    "mode": "help",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 715,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  },
+  {
+    "file": "trend_1366x768_100pct.png",
+    "mode": "trend",
+    "source": "DEMO checked-controller fixtures injected into actual Qt widgets",
+    "platform": "offscreen",
+    "scale_requested": 1.0,
+    "app_code_sha256": "d18b4feeed3486a730584505ee5fe8b9c34d125c68de73c4a943d9250906725e",
+    "window_dpr": 1.0,
+    "logical_size": [
+      1366,
+      768
+    ],
+    "image_size": [
+      1366,
+      768
+    ],
+    "scroll_max": 1189,
+    "narrow_labels": [],
+    "live_title": "植物养护正常，正在自动照顾植物。"
+  }
+]

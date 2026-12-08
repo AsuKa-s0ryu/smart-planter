@@ -1,8 +1,8 @@
 # CareBloom 技术规格与阶段验收
 
-日期：2026-12-08。状态：**研究与设计评审稿，尚未开始生产实现**。
+日期：2026-12-08。状态：**用户已批准的设计规格**；实际实现、验证及未完成的实物项见 [DEVELOPMENT_REPORT.md](DEVELOPMENT_REPORT.md)。
 
-本规格把用户已经给定的产品要求转为可验证的工程边界。新增软件、遥测 HEX、EXE、截图与下文测试尚未交付；原版基线研究结果另见 [RESEARCH_REPORT.md](RESEARCH_REPORT.md)。产品与界面规范见 [../PRODUCT.md](../PRODUCT.md)、[../DESIGN.md](../DESIGN.md)。
+本规格把用户已经给定的产品要求转为可验证的工程边界；此处的门槛与规划不替代最终测试结果。原版基线研究结果另见 [RESEARCH_REPORT.md](RESEARCH_REPORT.md)。产品与界面规范见 [../PRODUCT.md](../PRODUCT.md)、[../DESIGN.md](../DESIGN.md)。
 
 ## 1. 现状、边界与方案选择
 

@@ -1,0 +1,3 @@
+# Preserve byte-provenanced captures and CMD CRLF; still check real whitespace.
+* -text
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

@@ -1,0 +1,547 @@
+from datetime import datetime
+from pathlib import Path
+import time
+import uuid
+
+from PySide6.QtCore import QDateTime, QTimer, Qt, QSize, Slot
+from PySide6.QtWidgets import (QComboBox, QDateTimeEdit, QFileDialog, QGridLayout, QHBoxLayout, QMainWindow,
+                               QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+
+from app.paths import Profiles, database_path
+from communication.history import HistoryJob
+from communication.worker import Receiver
+from services.continuity import Quality
+from services.monitor import View
+from tools.simulator import SCENARIOS
+from ui.components import app_icon, button, label, local_time
+from ui.connection import ConnectionDialog
+from ui.pages import CarePage, HelpPage, HomePage, RemindersPage
+from ui.theme import STYLESHEET
+
+
+class CurrentStack(QWidget):
+    """Only the visible page contributes to the scroll area's layout budget."""
+    def __init__(self):
+        super().__init__()
+        self._pages = []
+        self._index = -1
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+
+    def addWidget(self, page):
+        page.setParent(self)
+        page.hide()
+        self._pages.append(page)
+        if self._index < 0:
+            self.setCurrentIndex(0)
+
+    def currentWidget(self):
+        return self._pages[self._index] if self._index >= 0 else None
+
+    def currentIndex(self):
+        return self._index
+
+    def setCurrentIndex(self, index):
+        if index == self._index:
+            return
+        old = self.currentWidget()
+        if old:
+            self._layout.removeWidget(old)
+            old.hide()
+        self._index = index
+        current = self.currentWidget()
+        self._layout.addWidget(current)
+        current.show()
+        self.updateGeometry()
+
+    def sizeHint(self):
+        return self.currentWidget().sizeHint() if self.currentWidget() else QSize(720, 450)
+
+    def minimumSizeHint(self):
+        return QSize(0, 0)
+
+    def heightForWidth(self, width):
+        current = self.currentWidget()
+        return current.heightForWidth(width) if current and current.hasHeightForWidth() else self.sizeHint().height()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, data_dir, *, demo=False, scenario="normal", auto_start=True, demo_port=""):
+        super().__init__()
+        self.root = Path(data_dir)
+        self.demo, self.scenario, self.demo_port = demo, scenario, demo_port
+        self.profiles = Profiles(self.root)
+        if not self.profiles.items:
+            self.profiles.create("我的花盆")
+        self.profile = self.profiles.items[0]
+        self.profile_id = "demo" if demo else self.profile["id"]
+        self.scope = uuid.uuid4().hex
+        self.query_epoch = 0
+        self.receiver = None
+        self.jobs = set()
+        self._pending_action = None
+        self._closing = False
+        self._last_history = 0
+        self._dirty = True
+        self._history_job = None
+        self._export_job = None
+        self.view = None
+        self.statistics = {}
+        self._anchors = {"watering": None, "reminders": None}
+        self._cursors = {"watering": [None], "reminders": [None]}
+        self._last_pages = {}
+        self.setWindowTitle("安心养护 · CareBloom — Elderly Plant Care" + (" · 演示模式" if demo else ""))
+        self.setWindowIcon(app_icon())
+        self.setMinimumSize(720, 450)
+        self.resize(1366, 768)
+        self.setStyleSheet(STYLESHEET)
+        shell = QWidget()
+        shell.setObjectName("shell")
+        layout = QVBoxLayout(shell)
+        layout.setContentsMargins(28, 20, 28, 18)
+        layout.setSpacing(14)
+        self.setCentralWidget(shell)
+        header = QHBoxLayout()
+        header.setSpacing(20)
+        brand = QVBoxLayout()
+        brand.setSpacing(2)
+        brand.addWidget(label("安心养护", "brand"))
+        brand.addWidget(label("CareBloom · 智能花盆老年人版", "secondary"))
+        header.addLayout(brand, 1)
+        self.connection_text = label("尚未连接设备", "secondary")
+        self.connection_text.setMaximumWidth(390)
+        header.addWidget(self.connection_text, 1)
+        self.demo_button = button("返回真实设备" if demo else "体验演示")
+        self.demo_button.clicked.connect(self._toggle_source)
+        self.connect_button = button("连接设备", primary=True)
+        self.connect_button.clicked.connect(self._connect_clicked)
+        header.addWidget(self.demo_button)
+        header.addWidget(self.connect_button)
+        layout.addLayout(header)
+        self.demo_bar = QWidget()
+        demo_layout = QHBoxLayout(self.demo_bar)
+        demo_layout.setContentsMargins(0, 0, 0, 0)
+        demo_badge = label("演示数据 · 非真实设备", "demo")
+        demo_badge.setMinimumWidth(300)
+        demo_layout.addWidget(demo_badge)
+        self.scene_combo = QComboBox()
+        for key, name in SCENARIOS.items():
+            self.scene_combo.addItem(name, key)
+        self.scene_combo.setCurrentIndex(max(0, self.scene_combo.findData(scenario)))
+        self.scene_combo.setAccessibleName("演示预置场景")
+        self.scene_combo.currentIndexChanged.connect(self._scene_changed)
+        demo_layout.addWidget(self.scene_combo, 1)
+        self.demo_bar.setVisible(demo)
+        layout.addWidget(self.demo_bar)
+        self.nav_layout = QGridLayout()
+        self.nav_layout.setSpacing(12)
+        self.nav_buttons = []
+        for i, text in enumerate(("安心首页", "今日养护", "提醒记录", "使用帮助")):
+            nav = button(text)
+            nav.setCheckable(True)
+            nav.clicked.connect(lambda checked=False, index=i: self.navigate(index))
+            self.nav_buttons.append(nav)
+        layout.addLayout(self.nav_layout)
+        self.banner = label("", "secondary")
+        self.banner.hide()
+        layout.addWidget(self.banner)
+        self.filter_bar = QWidget()
+        filters = QGridLayout(self.filter_bar)
+        filters.setContentsMargins(0, 0, 0, 0)
+        filters.addWidget(label("记录区间"), 0, 0)
+        self.range_combo = QComboBox()
+        for text, hours in (("今天", 0), ("近1小时", 1), ("近6小时", 6), ("近24小时", 24), ("自定义", -1)):
+            self.range_combo.addItem(text, hours)
+        self.range_combo.currentIndexChanged.connect(self._range_changed)
+        filters.addWidget(self.range_combo, 0, 1, 1, 2)
+        self.start_edit, self.end_edit = QDateTimeEdit(), QDateTimeEdit()
+        for edit in (self.start_edit, self.end_edit):
+            edit.setDisplayFormat("yyyy-MM-dd HH:mm")
+            edit.setCalendarPopup(True)
+            edit.hide()
+        filters.addWidget(self.start_edit, 1, 0, 1, 2)
+        filters.addWidget(self.end_edit, 1, 2, 1, 2)
+        self.query_button = button("查询 / 刷新")
+        self.query_button.clicked.connect(self._reset_query)
+        filters.addWidget(self.query_button, 0, 3)
+        filters.setColumnStretch(1, 1)
+        filters.setColumnStretch(2, 1)
+        self.filter_bar.hide()
+        layout.addWidget(self.filter_bar)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        canvas = QWidget()
+        canvas.setObjectName("canvas")
+        content = QVBoxLayout(canvas)
+        content.setContentsMargins(0, 0, 8, 8)
+        self.pages = CurrentStack()
+        self.pages.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.home, self.care_page, self.reminders_page, self.help_page = HomePage(), CarePage(), RemindersPage(), HelpPage()
+        for page in (self.home, self.care_page, self.reminders_page, self.help_page):
+            self.pages.addWidget(page)
+        content.addWidget(self.pages)
+        content.addStretch(1)
+        self.scroll.setWidget(canvas)
+        layout.addWidget(self.scroll, 1)
+        self.footer = label("本地保存 · 电脑不控制水泵 · 实体按键继续负责操作", "secondary")
+        layout.addWidget(self.footer)
+        self.help_page.export_button.clicked.connect(self._export)
+        self.help_page.export_cancel.clicked.connect(self._cancel_export)
+        self.care_page.pager.previous.clicked.connect(lambda: self._turn_page("watering", False))
+        self.care_page.pager.next.clicked.connect(lambda: self._turn_page("watering", True))
+        self.reminders_page.pager.previous.clicked.connect(lambda: self._turn_page("reminders", False))
+        self.reminders_page.pager.next.clicked.connect(lambda: self._turn_page("reminders", True))
+        self.start_edit.setDateTime(QDateTime.currentDateTime().addSecs(-3600))
+        self.end_edit.setDateTime(QDateTime.currentDateTime())
+        self._place_navigation()
+        self.navigate(0)
+        self.show_snapshot(None)
+        self.watchdog = QTimer(self)
+        self.watchdog.setInterval(250)
+        self.watchdog.timeout.connect(self._tick)
+        self.watchdog.start()
+        if demo and auto_start:
+            QTimer.singleShot(0, self._start_demo)
+        else:
+            QTimer.singleShot(0, self._request_history)
+
+    @property
+    def db_path(self):
+        return database_path(self.root, self.profile_id, demo=self.demo)
+
+    def _place_navigation(self):
+        columns = 2 if self.width() < 1000 else 4
+        for column in range(4):
+            self.nav_layout.setColumnStretch(column, 1 if column < columns else 0)
+        for i, nav in enumerate(self.nav_buttons):
+            self.nav_layout.addWidget(nav, i // columns, i % columns)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "nav_layout"):
+            self._place_navigation()
+
+    def navigate(self, index):
+        self.pages.setCurrentIndex(index)
+        for i, nav in enumerate(self.nav_buttons):
+            nav.setChecked(i == index)
+        self.filter_bar.setVisible(index in (1, 2))
+        self.scroll.verticalScrollBar().setValue(0)
+        self.pages.updateGeometry()
+        self._dirty = True
+
+    def _range(self):
+        now = time.time()
+        hours = self.range_combo.currentData()
+        if hours == -1:
+            return self.start_edit.dateTime().toSecsSinceEpoch(), self.end_edit.dateTime().toSecsSinceEpoch()
+        if hours == 0:
+            return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp(), now
+        return now - hours * 3600, now
+
+    def _range_changed(self):
+        custom = self.range_combo.currentData() == -1
+        self.start_edit.setVisible(custom)
+        self.end_edit.setVisible(custom)
+        self._reset_query()
+
+    def _reset_query(self):
+        self.query_epoch += 1
+        self._anchors = {"watering": None, "reminders": None}
+        self._cursors = {"watering": [None], "reminders": [None]}
+        self._request_history()
+
+    def _clear_source(self):
+        self.scope = uuid.uuid4().hex
+        self.view = None
+        self.statistics = {}
+        for job in self.jobs:
+            job.request_stop()
+        self._history_job = None
+        self._export_job = None
+        self.help_page.export_button.setEnabled(True)
+        self.help_page.export_cancel.hide()
+        self.help_page.export_status.setText("已切换来源；导出范围与记录区间相同，旧来源任务已取消。")
+        self.care_page.chart.clear()
+        self.home.latest.setText("此来源尚未收到可确认的设备事件。")
+        self.care_page.watering.set_rows([])
+        self.reminders_page.rows.set_rows([])
+        self.care_page.count.setText("此来源今日尚无已确认的完整记录。")
+        self.care_page.coverage.setText("监测覆盖：尚无记录")
+        self._last_pages.clear()
+        self._anchors = {"watering": None, "reminders": None}
+        self._cursors = {"watering": [None], "reminders": [None]}
+        self.banner.hide()
+        self.show_snapshot(None)
+
+    def _after_stop(self, action):
+        if self.receiver and self.receiver.isRunning():
+            self._pending_action = action
+            self.receiver.request_stop()
+            self.connect_button.setEnabled(False)
+            self.connection_text.setText("正在停止接收并保存记录…")
+        else:
+            action()
+
+    def _toggle_source(self):
+        def change():
+            self.demo = not self.demo
+            self.profile_id = "demo" if self.demo else self.profile["id"]
+            self._clear_source()
+            self.demo_bar.setVisible(self.demo)
+            self.demo_button.setText("返回真实设备" if self.demo else "体验演示")
+            self.setWindowTitle("安心养护 · CareBloom" + (" · 演示模式" if self.demo else ""))
+            if self.demo:
+                self._start_demo()
+            else:
+                self.connection_text.setText("真实设备入口 · 尚未连接")
+                self._request_history()
+        self._after_stop(change)
+
+    def _connect_clicked(self):
+        if self.receiver and self.receiver.isRunning():
+            self._after_stop(self._stopped_by_user)
+            return
+        if self.demo:
+            self._start_demo()
+            return
+        dialog = ConnectionDialog(self.profiles, self)
+        if dialog.exec():
+            profile_id, port, baud, _ = dialog.selected
+            self.profile = next(p for p in self.profiles.items if p["id"] == profile_id)
+            self.profile_id = profile_id
+            self._clear_source()
+            self._start_receiver(port=port, baud=baud)
+
+    def _start_demo(self):
+        if self.receiver and self.receiver.isRunning():
+            return
+        self._start_receiver(port=self.demo_port, scenario=self.scene_combo.currentData())
+
+    def _start_receiver(self, **kwargs):
+        self.receiver = Receiver(self.db_path, self.profile_id, demo=self.demo, **kwargs)
+        self.receiver.snapshot.connect(self._snapshot_received)
+        self.receiver.connection.connect(self._connection_received)
+        self.receiver.statistics.connect(self._statistics_received)
+        self.receiver.failure.connect(self._failure_received)
+        self.receiver.saved.connect(self._saved)
+        self.receiver.finished.connect(self._receiver_finished)
+        self.connect_button.setText("断开连接")
+        self.connect_button.setEnabled(True)
+        self.receiver.start()
+
+    @Slot()
+    def _scene_changed(self):
+        self.scenario = self.scene_combo.currentData()
+        if self.demo:
+            # Clear old plots and queued UI work immediately. Demo records remain
+            # in the separate demo archive, and a new query can show that history.
+            self._clear_source()
+            if self.receiver and self.receiver.isRunning():
+                self.receiver.set_scenario(self.scenario)
+
+    @Slot(object)
+    def _snapshot_received(self, view):
+        if self.sender() is self.receiver:
+            self.show_snapshot(view)
+
+    @Slot(str, str)
+    def _connection_received(self, key, text):
+        if self.sender() is self.receiver:
+            self.connection_text.setText(text)
+            if key in ("wrong_product", "source_error", "reconnecting"):
+                self.banner.setText(text)
+                self.banner.show()
+
+    @Slot(object)
+    def _statistics_received(self, statistics):
+        if self.sender() is self.receiver:
+            self.statistics = statistics
+
+    @Slot(str)
+    def _failure_received(self, text):
+        if self.sender() is self.receiver:
+            self.banner.setText(text)
+            self.banner.show()
+            self.connection_text.setText("接收或保存失败，当前状态未知")
+            self.show_snapshot(None)
+
+    @Slot()
+    def _saved(self):
+        self._dirty = True
+
+    @Slot()
+    def _receiver_finished(self):
+        if self.sender() is not self.receiver:
+            return
+        self.connect_button.setEnabled(True)
+        self.connect_button.setText("开始演示" if self.demo else "连接设备")
+        self.view = None
+        self.show_snapshot(None)
+        action, self._pending_action = self._pending_action, None
+        if action and not self._closing:
+            action()
+
+    def _stopped_by_user(self):
+        self.connection_text.setText("已停止接收，当前状态未知")
+        self.show_snapshot(None)
+        self._request_history()
+
+    def show_snapshot(self, view):
+        self.view = view
+        online = bool(view and view.quality.live and view.received_mono is not None and time.monotonic() - view.received_mono <= 3)
+        self.home.set_snapshot(view, online)
+        self.care_page.set_snapshot(view, online)
+        self.help_page.set_details(view, self.statistics, self.root,
+                                   "演示花盆" if self.demo else self.profile["name"], self.profile_id, self.demo)
+        if view:
+            self.connection_text.setText(("演示 · " if self.demo else "") + (view.quality.label if online or not view.quality.live else "数据已过期，当前状态未知"))
+        self.pages.updateGeometry()
+
+    def _tick(self):
+        if self._closing:
+            if (not self.receiver or not self.receiver.isRunning()) and not any(j.isRunning() for j in self.jobs):
+                self.close()
+            return
+        # Independent GUI deadline: a blocked SQL/receiver thread cannot keep a
+        # green conclusion alive by delaying its queued signal.
+        if self.view and self.view.received_mono is not None and time.monotonic() - self.view.received_mono > 3:
+            self.show_snapshot(self.view)
+        if self._dirty and time.monotonic() - self._last_history >= 5 and not any(len(c) > 1 for c in self._cursors.values()):
+            self._request_history()
+
+    def _new_job(self, **kwargs):
+        start, end = self._range()
+        if end <= start:
+            self.banner.setText("结束时间必须晚于开始时间。")
+            self.banner.show()
+            return None
+        token = (self.scope, "export" if kwargs.get("destination") else self.query_epoch)
+        job = HistoryJob(self.db_path, self.profile_id, self.demo, token, start=start, end=end,
+                         today_start=datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp(), **kwargs)
+        job.ready.connect(self._history_ready)
+        job.failure.connect(self._history_failure)
+        job.finished.connect(self._job_finished)
+        self.jobs.add(job)
+        job.start()
+        return job
+
+    def _request_history(self):
+        if self._closing:
+            return
+        if self._history_job and self._history_job.isRunning():
+            self._history_job.request_stop()
+        self._dirty = False
+        self._last_history = time.monotonic()
+        self._history_job = self._new_job()
+
+    @Slot(object, object)
+    def _history_ready(self, scope, result):
+        expected = (self.scope, "export" if "exported" in result or result.get("export_empty") else self.query_epoch)
+        if scope != expected or self._closing:
+            return
+        if result.get("export_empty"):
+            self.help_page.export_button.setEnabled(True)
+            self.help_page.export_cancel.hide()
+            self.help_page.export_status.setText("此档案尚无历史数据，未创建CSV文件。")
+            return
+        if "exported" in result:
+            self.help_page.export_button.setEnabled(True)
+            self.help_page.export_status.setText(f"已导出{result['exported']:,}条：{result['destination']}")
+            return
+        if result.get("empty"):
+            return
+        for kind, page_widget in (("watering", self.care_page), ("reminders", self.reminders_page)):
+            if kind not in result:
+                continue
+            page = result[kind]
+            if not result.get("page_only"):
+                self._anchors[kind] = page.anchor
+                self._cursors[kind] = [None]
+            self._last_pages[kind] = page
+            (page_widget.set_watering if kind == "watering" else page_widget.set_reminders)(page)
+            pager = page_widget.pager
+            pager.previous.setEnabled(len(self._cursors[kind]) > 1)
+            pager.next.setEnabled(page.has_more)
+            pager.info.setText(f"第{len(self._cursors[kind])}页 · {len(page.rows)}条" + (" · 还有更多" if page.has_more else " · 已到末页"))
+        if "series" in result:
+            self.care_page.chart.show_series(result["series"], parameters=self.view.parameters if self.view else None,
+                                              events=result["events"].rows)
+            self.care_page.count.setText(f"本软件今日收到并可完整配对的浇水：{result['today_count']}次（接收日期统计）。")
+            first, last, count = result["coverage"]
+            self.care_page.coverage.setText(f"此档案保存{count:,}条采样；最早{local_time(first)}，最近{local_time(last)}。期间仍可能有断线或缺失。")
+            if result.get("latest_today"):
+                e = result["latest_today"][0]
+                self.home.latest.setText(f"{local_time(e['utc'])} 收到：{e['title']}")
+            else:
+                self.home.latest.setText("今天已监测期间尚未收到可确认的设备事件。")
+        self.pages.updateGeometry()
+
+    @Slot(object, str)
+    def _history_failure(self, scope, text):
+        if scope in ((self.scope, self.query_epoch), (self.scope, "export")):
+            self.banner.setText(text)
+            self.banner.show()
+            self.help_page.export_button.setEnabled(True)
+
+    @Slot()
+    def _job_finished(self):
+        job = self.sender()
+        self.jobs.discard(job)
+        if job is self._history_job:
+            self._history_job = None
+        if job is self._export_job:
+            self._export_job = None
+            self.help_page.export_button.setEnabled(True)
+            self.help_page.export_cancel.hide()
+            if job.stop_event.is_set():
+                self.help_page.export_status.setText("已取消导出；原有CSV文件保留。")
+        job.deleteLater()
+
+    def _turn_page(self, kind, forward):
+        page = self._last_pages.get(kind)
+        if not page:
+            return
+        if forward:
+            self._cursors[kind].append(page.cursor)
+        elif len(self._cursors[kind]) > 1:
+            self._cursors[kind].pop()
+        self.query_epoch += 1
+        if self._history_job and self._history_job.isRunning():
+            self._history_job.request_stop()
+        pager = self.care_page.pager if kind == "watering" else self.reminders_page.pager
+        pager.next.setEnabled(False)
+        pager.previous.setEnabled(False)
+        self._history_job = self._new_job(kind=kind, before=self._cursors[kind][-1], anchor=self._anchors[kind])
+
+    def _export(self):
+        path, _ = QFileDialog.getSaveFileName(self, "导出本地历史", str(self.root / "CareBloom历史.csv"), "CSV (*.csv)")
+        if path:
+            self.help_page.export_button.setEnabled(False)
+            self.help_page.export_cancel.show()
+            self.help_page.export_status.setText("正在后台导出，请稍候。")
+            self._export_job = self._new_job(destination=Path(path), table=self.help_page.export_type.currentData())
+            if self._export_job is None:
+                self.help_page.export_button.setEnabled(True)
+                self.help_page.export_cancel.hide()
+
+    def _cancel_export(self):
+        if self._export_job:
+            self._export_job.request_stop()
+            self.help_page.export_status.setText("正在取消导出，原有CSV文件会保留。")
+
+    def closeEvent(self, event):
+        running = (self.receiver and self.receiver.isRunning()) or any(j.isRunning() for j in self.jobs)
+        if running:
+            self._closing = True
+            if self.receiver:
+                self.receiver.request_stop()
+            for job in self.jobs:
+                job.request_stop()
+            self.connection_text.setText("正在保存记录并退出…")
+            event.ignore()
+        else:
+            self.watchdog.stop()
+            event.accept()

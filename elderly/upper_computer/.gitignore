@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+*.sqlite3*
+*.db*
+data/
+dist/
+build/
+*.spec
+exports/
+logs/
+screenshots_local/

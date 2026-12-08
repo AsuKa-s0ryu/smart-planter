@@ -1,0 +1,1881 @@
+{
+  "compiler": "SDCC : mcs51/z80/z180/r2k/r2ka/r3ka/r4k/r5k/r6k/sm83/tlcs90/ez80/z80n/r800/ds390/pic16/pic14/TININative/ds400/hc08/s08/stm8/pdk13/pdk14/pdk15/mos6502/mos65c02/huc6280/f8/f8l TD- 4.6.5 #17356 (MINGW64)",
+  "source_hashes": {
+    "generate.py": "24ae84220dc5ba15785d0ccf9baf08bf3af234a45bc1bc8c0c59a5d171b8f189",
+    "telemetry.h": "15658f703f0cf6c33c790d518e4e38eb824f764abfd542f51732a9c9999efac6",
+    "planter_elderly_v103_telemetry.c": "4be5d65b9dadc69a22287d4bdc07f44c07eba932efe2dbdf99d78ed6f6620c29",
+    "elderly_control_v103_telemetry.h": "855d8dd1691fe8eb959c1b8e94c9ffee30c76b3402743aadbbdc99167e3ce199",
+    "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+  },
+  "builds": [
+    {
+      "variant": "baseline",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 5760,
+      "stack_start": "0x92",
+      "stack_available": 110,
+      "source_asm_no_movx": true,
+      "command": [
+        "D:\\Codex\\tools\\sdcc-office\\portable\\sdcc\\bin\\sdcc.exe",
+        "-mmcs51",
+        "--model-small",
+        "--norestartseqatomics",
+        "--opt-code-size",
+        "--iram-size",
+        "256",
+        "--code-size",
+        "8192",
+        "-DFOSC=11059200UL",
+        "planter_elderly_v10.c"
+      ],
+      "uart_profile": null,
+      "nominal_baud": null,
+      "actual_baud": null,
+      "th1": null,
+      "memory_areas": {
+        "DSEG": 107,
+        "OSEG": 3,
+        "ISEG": 38
+      },
+      "external_ram_bytes": 0,
+      "highest_address": 5759,
+      "ihx_sha256": "040c8577e20689fee2e41d021fbcf11f964e9752c51bd707a378c482fbbef918",
+      "linked_movx_sites": [
+        83,
+        117,
+        134,
+        3281,
+        5165,
+        5168,
+        5321,
+        5327
+      ],
+      "no_movx": false,
+      "within_7680_target": true
+    },
+    {
+      "variant": "baseline",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 5773,
+      "stack_start": "0x92",
+      "stack_available": 110,
+      "source_asm_no_movx": true,
+      "command": [
+        "D:\\Codex\\tools\\sdcc-office\\portable\\sdcc\\bin\\sdcc.exe",
+        "-mmcs51",
+        "--model-small",
+        "--norestartseqatomics",
+        "--opt-code-size",
+        "--iram-size",
+        "256",
+        "--code-size",
+        "8192",
+        "-DFOSC=12000000UL",
+        "planter_elderly_v10.c"
+      ],
+      "uart_profile": null,
+      "nominal_baud": null,
+      "actual_baud": null,
+      "th1": null,
+      "memory_areas": {
+        "DSEG": 107,
+        "OSEG": 3,
+        "ISEG": 38
+      },
+      "external_ram_bytes": 0,
+      "highest_address": 5772,
+      "ihx_sha256": "453ffe60da8bbb328a0587f99b8db470db0f70de17ef1544fab0d0a912fc4b4e",
+      "linked_movx_sites": [
+        83,
+        117,
+        134,
+        5178,
+        5181,
+        5334,
+        5340
+      ],
+      "no_movx": false,
+      "within_7680_target": true
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 7937,
+      "stack_start": "0xbe",
+      "stack_available": 66,
+      "source_asm_no_movx": true,
+      "command": [
+        "D:\\Codex\\tools\\sdcc-office\\portable\\sdcc\\bin\\sdcc.exe",
+        "-mmcs51",
+        "--model-small",
+        "--norestartseqatomics",
+        "--opt-code-size",
+        "--iram-size",
+        "256",
+        "--code-size",
+        "8192",
+        "-DFOSC=11059200UL",
+        "planter_elderly_v103_telemetry.c",
+        "runtime.rel"
+      ],
+      "uart_profile": 1,
+      "nominal_baud": 9600,
+      "actual_baud": 9600,
+      "th1": "0xfd",
+      "memory_areas": {
+        "DSEG": 106,
+        "OSEG": 2,
+        "ISEG": 78
+      },
+      "external_ram_bytes": 0,
+      "ram_audit": {
+        "reserved_state_start": "0x0b",
+        "reserved_state_end": "0x1f",
+        "reserved_state_bytes": 21,
+        "register_bank_bytes": 8,
+        "overlay_bytes": 2,
+        "allocated_data_bytes": 79,
+        "idata_bytes": 78,
+        "bit_ram_bytes": 1,
+        "allocations": [
+          {
+            "area": "REG_BANK_0",
+            "name": "rbank0",
+            "start": 0,
+            "size": 8
+          },
+          {
+            "area": "DSEG",
+            "name": "_ticks",
+            "start": 33,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_pump_left",
+            "start": 35,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_sound_pattern",
+            "start": 37,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_led_pattern",
+            "start": 38,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_fast_phase",
+            "start": 39,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_blink_phase",
+            "start": 40,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_slow_phase",
+            "start": 41,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_at",
+            "start": 43,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_pending",
+            "start": 45,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_status",
+            "start": 46,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_raw",
+            "start": 47,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_lcd_line",
+            "start": 49,
+            "size": 16
+          },
+          {
+            "area": "DSEG",
+            "name": "_lcd_put_PARM_2",
+            "start": 65,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_PARM_2",
+            "start": 66,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_PARM_3",
+            "start": 68,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_valid_10000_89",
+            "start": 70,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_hi_10000_90",
+            "start": 71,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_soil_PARM_2",
+            "start": 73,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_soil_PARM_3",
+            "start": 74,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_screen",
+            "start": 76,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_item",
+            "start": 77,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_draft",
+            "start": 78,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_detail",
+            "start": 79,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_notice",
+            "start": 80,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_hour",
+            "start": 81,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_minute",
+            "start": 82,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_second",
+            "start": 83,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_mute_left",
+            "start": 84,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_key_event_PARM_2",
+            "start": 86,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_record_PARM_2",
+            "start": 88,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_event_PARM_2",
+            "start": 89,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_build_tm_v_70000_323",
+            "start": 90,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_stable_10000_354",
+            "start": 92,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_candidate_10000_354",
+            "start": 93,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_n_10000_354",
+            "start": 94,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_pressed_key_10000_354",
+            "start": 95,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_long_sent_10000_354",
+            "start": 96,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_raw_10000_354",
+            "start": 97,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_remain_10000_354",
+            "start": 98,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_key_at_10000_354",
+            "start": 100,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_press_at_10000_354",
+            "start": 102,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_temp_tick_10000_354",
+            "start": 104,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_soil_tick_10000_354",
+            "start": 106,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_view_tick_10000_354",
+            "start": 108,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_sloc0_1_0",
+            "start": 110,
+            "size": 2
+          },
+          {
+            "area": "OSEG",
+            "name": "_text_at_PARM_2",
+            "start": 8,
+            "size": 2
+          },
+          {
+            "area": "OSEG",
+            "name": "_dec3_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "OSEG",
+            "name": "_two_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "OSEG",
+            "name": "_tm_bits_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "ISEG",
+            "name": "_tm_tx",
+            "start": 112,
+            "size": 32
+          },
+          {
+            "area": "ISEG",
+            "name": "_tm_slot",
+            "start": 144,
+            "size": 8
+          },
+          {
+            "area": "ISEG",
+            "name": "_c",
+            "start": 152,
+            "size": 38
+          }
+        ]
+      },
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "highest_address": 7936,
+      "ihx_sha256": "3ca880962cb25e89d879e6ba992e1473516b2d58c49991f0f00add4960267968",
+      "linked_movx_sites": [],
+      "no_movx": true,
+      "within_7680_target": false,
+      "release_hex": "elderly_v103_telemetry_11M0592_9600.hex",
+      "hex_sha256": "dd236e86d636c3d8f8dc3f7807f024d60fd6329ff5de4b36b9d80d5c8d92cb4e"
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 7950,
+      "stack_start": "0xbe",
+      "stack_available": 66,
+      "source_asm_no_movx": true,
+      "command": [
+        "D:\\Codex\\tools\\sdcc-office\\portable\\sdcc\\bin\\sdcc.exe",
+        "-mmcs51",
+        "--model-small",
+        "--norestartseqatomics",
+        "--opt-code-size",
+        "--iram-size",
+        "256",
+        "--code-size",
+        "8192",
+        "-DFOSC=12000000UL",
+        "planter_elderly_v103_telemetry.c",
+        "runtime.rel"
+      ],
+      "uart_profile": 0,
+      "nominal_baud": 2400,
+      "actual_baud": 2403.846153846154,
+      "th1": "0xf3",
+      "memory_areas": {
+        "DSEG": 106,
+        "OSEG": 2,
+        "ISEG": 78
+      },
+      "external_ram_bytes": 0,
+      "ram_audit": {
+        "reserved_state_start": "0x0b",
+        "reserved_state_end": "0x1f",
+        "reserved_state_bytes": 21,
+        "register_bank_bytes": 8,
+        "overlay_bytes": 2,
+        "allocated_data_bytes": 79,
+        "idata_bytes": 78,
+        "bit_ram_bytes": 1,
+        "allocations": [
+          {
+            "area": "REG_BANK_0",
+            "name": "rbank0",
+            "start": 0,
+            "size": 8
+          },
+          {
+            "area": "DSEG",
+            "name": "_ticks",
+            "start": 33,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_pump_left",
+            "start": 35,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_sound_pattern",
+            "start": 37,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_led_pattern",
+            "start": 38,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_fast_phase",
+            "start": 39,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_blink_phase",
+            "start": 40,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_slow_phase",
+            "start": 41,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_at",
+            "start": 43,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_pending",
+            "start": 45,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_status",
+            "start": 46,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_temp_raw",
+            "start": 47,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_lcd_line",
+            "start": 49,
+            "size": 16
+          },
+          {
+            "area": "DSEG",
+            "name": "_lcd_put_PARM_2",
+            "start": 65,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_PARM_2",
+            "start": 66,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_PARM_3",
+            "start": 68,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_valid_10000_89",
+            "start": 70,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_temp_hi_10000_90",
+            "start": 71,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_soil_PARM_2",
+            "start": 73,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_control_soil_PARM_3",
+            "start": 74,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_screen",
+            "start": 76,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_item",
+            "start": 77,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_draft",
+            "start": 78,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_detail",
+            "start": 79,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_notice",
+            "start": 80,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_hour",
+            "start": 81,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_minute",
+            "start": 82,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_second",
+            "start": 83,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_mute_left",
+            "start": 84,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_key_event_PARM_2",
+            "start": 86,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_record_PARM_2",
+            "start": 88,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_event_PARM_2",
+            "start": 89,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_tm_build_tm_v_70000_323",
+            "start": 90,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_stable_10000_354",
+            "start": 92,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_candidate_10000_354",
+            "start": 93,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_n_10000_354",
+            "start": 94,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_pressed_key_10000_354",
+            "start": 95,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_long_sent_10000_354",
+            "start": 96,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_raw_10000_354",
+            "start": 97,
+            "size": 1
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_remain_10000_354",
+            "start": 98,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_key_at_10000_354",
+            "start": 100,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_press_at_10000_354",
+            "start": 102,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_temp_tick_10000_354",
+            "start": 104,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_soil_tick_10000_354",
+            "start": 106,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_view_tick_10000_354",
+            "start": 108,
+            "size": 2
+          },
+          {
+            "area": "DSEG",
+            "name": "_main_sloc0_1_0",
+            "start": 110,
+            "size": 2
+          },
+          {
+            "area": "OSEG",
+            "name": "_text_at_PARM_2",
+            "start": 8,
+            "size": 2
+          },
+          {
+            "area": "OSEG",
+            "name": "_dec3_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "OSEG",
+            "name": "_two_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "OSEG",
+            "name": "_tm_bits_PARM_2",
+            "start": 8,
+            "size": 1
+          },
+          {
+            "area": "ISEG",
+            "name": "_tm_tx",
+            "start": 112,
+            "size": 32
+          },
+          {
+            "area": "ISEG",
+            "name": "_tm_slot",
+            "start": 144,
+            "size": 8
+          },
+          {
+            "area": "ISEG",
+            "name": "_c",
+            "start": 152,
+            "size": 38
+          }
+        ]
+      },
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "highest_address": 7949,
+      "ihx_sha256": "1e6ffafeb50a1228636d55afac96a09c6bf5418f6c570dda685605b6c869db69",
+      "linked_movx_sites": [],
+      "no_movx": true,
+      "within_7680_target": false,
+      "release_hex": "elderly_v103_telemetry_12MHz_2400.hex",
+      "hex_sha256": "688d45e31667e1230649c704972245c195bf34e3c5275b1e713c5c570eaac118"
+    }
+  ],
+  "analysis_only": false,
+  "protected_baseline_sha256": {
+    "planter_elderly_v10.c": "ca1e7bf5350f6aae44f4e21063c3116be2c4f90b04cc39924023ecfc4ea3f881",
+    "elderly_control_v10.h": "74de623f86c69a615d6d41f246b95333ed6ef239b10f691cd8934bfb32e8f992"
+  },
+  "persistent_telemetry_ram_bytes": 61,
+  "emitted_event_codes": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    22,
+    23,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "defined_but_not_emitted_event_codes": [
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+  ],
+  "within_release_resource_gates": true,
+  "host": {
+    "passed": true,
+    "tests": 3,
+    "source_hashes": {
+      "generate.py": "24ae84220dc5ba15785d0ccf9baf08bf3af234a45bc1bc8c0c59a5d171b8f189",
+      "telemetry.h": "15658f703f0cf6c33c790d518e4e38eb824f764abfd542f51732a9c9999efac6",
+      "planter_elderly_v103_telemetry.c": "4be5d65b9dadc69a22287d4bdc07f44c07eba932efe2dbdf99d78ed6f6620c29",
+      "elderly_control_v103_telemetry.h": "855d8dd1691fe8eb959c1b8e94c9ffee30c76b3402743aadbbdc99167e3ce199",
+      "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+    },
+    "million_tick_differential": true,
+    "original_control_and_ui_regressions": true,
+    "sanitizers": false,
+    "sanitizer_limitation": "Installed GCC lacks libasan/libubsan; no sanitizer claim."
+  },
+  "assembly": {
+    "passed": true,
+    "source_hashes": {
+      "generate.py": "24ae84220dc5ba15785d0ccf9baf08bf3af234a45bc1bc8c0c59a5d171b8f189",
+      "telemetry.h": "15658f703f0cf6c33c790d518e4e38eb824f764abfd542f51732a9c9999efac6",
+      "planter_elderly_v103_telemetry.c": "4be5d65b9dadc69a22287d4bdc07f44c07eba932efe2dbdf99d78ed6f6620c29",
+      "elderly_control_v103_telemetry.h": "855d8dd1691fe8eb959c1b8e94c9ffee30c76b3402743aadbbdc99167e3ce199",
+      "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+    },
+    "builds": [
+      {
+        "tag": "11M0592",
+        "unchanged_functions": [
+          "now",
+          "delay_counts",
+          "lcd_put",
+          "lcd_init",
+          "line_send",
+          "dec3",
+          "adc_send",
+          "one_wait_500",
+          "one_reset",
+          "one_read_bit",
+          "one_write",
+          "temp_step",
+          "control_init",
+          "control_stop",
+          "control_allowed",
+          "control_start",
+          "control_ack",
+          "two",
+          "setting_get",
+          "keys",
+          "clock_second"
+        ],
+        "isr_new_calls": 0,
+        "ihx_sha256": "3ca880962cb25e89d879e6ba992e1473516b2d58c49991f0f00add4960267968",
+        "memory": {
+          "reserved_state_start": "0x0b",
+          "reserved_state_end": "0x1f",
+          "reserved_state_bytes": 21,
+          "register_bank_bytes": 8,
+          "overlay_bytes": 2,
+          "allocated_data_bytes": 79,
+          "idata_bytes": 78,
+          "bit_ram_bytes": 1,
+          "allocations": [
+            {
+              "area": "REG_BANK_0",
+              "name": "rbank0",
+              "start": 0,
+              "size": 8
+            },
+            {
+              "area": "DSEG",
+              "name": "_ticks",
+              "start": 33,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_pump_left",
+              "start": 35,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_sound_pattern",
+              "start": 37,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_led_pattern",
+              "start": 38,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_fast_phase",
+              "start": 39,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_blink_phase",
+              "start": 40,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_slow_phase",
+              "start": 41,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_at",
+              "start": 43,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_pending",
+              "start": 45,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_status",
+              "start": 46,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_raw",
+              "start": 47,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_lcd_line",
+              "start": 49,
+              "size": 16
+            },
+            {
+              "area": "DSEG",
+              "name": "_lcd_put_PARM_2",
+              "start": 65,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_PARM_2",
+              "start": 66,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_PARM_3",
+              "start": 68,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_valid_10000_89",
+              "start": 70,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_hi_10000_90",
+              "start": 71,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_soil_PARM_2",
+              "start": 73,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_soil_PARM_3",
+              "start": 74,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_screen",
+              "start": 76,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_item",
+              "start": 77,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_draft",
+              "start": 78,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_detail",
+              "start": 79,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_notice",
+              "start": 80,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_hour",
+              "start": 81,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_minute",
+              "start": 82,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_second",
+              "start": 83,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_mute_left",
+              "start": 84,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_key_event_PARM_2",
+              "start": 86,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_record_PARM_2",
+              "start": 88,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_event_PARM_2",
+              "start": 89,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_build_tm_v_70000_323",
+              "start": 90,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_stable_10000_354",
+              "start": 92,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_candidate_10000_354",
+              "start": 93,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_n_10000_354",
+              "start": 94,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_pressed_key_10000_354",
+              "start": 95,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_long_sent_10000_354",
+              "start": 96,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_raw_10000_354",
+              "start": 97,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_remain_10000_354",
+              "start": 98,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_key_at_10000_354",
+              "start": 100,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_press_at_10000_354",
+              "start": 102,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_temp_tick_10000_354",
+              "start": 104,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_soil_tick_10000_354",
+              "start": 106,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_view_tick_10000_354",
+              "start": 108,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_sloc0_1_0",
+              "start": 110,
+              "size": 2
+            },
+            {
+              "area": "OSEG",
+              "name": "_text_at_PARM_2",
+              "start": 8,
+              "size": 2
+            },
+            {
+              "area": "OSEG",
+              "name": "_dec3_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "OSEG",
+              "name": "_two_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "OSEG",
+              "name": "_tm_bits_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "ISEG",
+              "name": "_tm_tx",
+              "start": 112,
+              "size": 32
+            },
+            {
+              "area": "ISEG",
+              "name": "_tm_slot",
+              "start": 144,
+              "size": 8
+            },
+            {
+              "area": "ISEG",
+              "name": "_c",
+              "start": 152,
+              "size": 38
+            }
+          ]
+        },
+        "output_ea_off_original_cycles": [
+          6,
+          18
+        ],
+        "output_ea_off_new_cycles": [
+          41,
+          49
+        ],
+        "output_ea_off_added_cycles": [
+          35,
+          31
+        ],
+        "output_ea_off_added_us": [
+          37.97743055555556,
+          33.63715277777778
+        ],
+        "changed_original_function_instructions": [
+          "adc_read",
+          "control_manual",
+          "control_poll",
+          "control_reconfigure",
+          "control_soil",
+          "control_temp",
+          "key_event",
+          "line_set",
+          "main",
+          "outputs_apply",
+          "render",
+          "setting_commit",
+          "text_at",
+          "timer2_isr"
+        ],
+        "explicit_address_space_abi_functions": [
+          "line_set",
+          "text_at",
+          "adc_read"
+        ],
+        "abi_callers_changed": [
+          "render",
+          "main"
+        ],
+        "adc_critical_change": {
+          "machine_cycle_change": -128,
+          "non_save_critical_instructions_identical_after_register_renaming": true,
+          "reason": "3-byte generic result pointer becomes 1-byte internal-RAM pointer; fewer caller-save registers, unchanged ADC delays/edges/order."
+        },
+        "internal_startup": {
+          "standard_crtclear_bytes": "e4 78 ff f6 d8 fd",
+          "standard_startup_stack_bytes": "75 81 bd",
+          "no_new_startup_instructions": true,
+          "xram_init_and_clear_modules_linked": false
+        },
+        "stack_inspection": {
+          "inspected_foreground_call_save_bytes": 16,
+          "inspected_path": [
+            "main",
+            "telemetry_poll",
+            "tm_build",
+            "tm_allowance",
+            "control_allowed"
+          ],
+          "startup_return_bytes": 2,
+          "timer2_hardware_and_saved_bytes": 7,
+          "scope": "Source-module call-save inspection; linked library internals and all CFG paths not formally bounded. Machine-code stress is additional evidence."
+        }
+      },
+      {
+        "tag": "12MHz",
+        "unchanged_functions": [
+          "now",
+          "delay_counts",
+          "lcd_put",
+          "lcd_init",
+          "line_send",
+          "dec3",
+          "adc_send",
+          "one_wait_500",
+          "one_reset",
+          "one_read_bit",
+          "one_write",
+          "temp_step",
+          "control_init",
+          "control_stop",
+          "control_allowed",
+          "control_start",
+          "control_ack",
+          "two",
+          "setting_get",
+          "keys",
+          "clock_second"
+        ],
+        "isr_new_calls": 0,
+        "ihx_sha256": "1e6ffafeb50a1228636d55afac96a09c6bf5418f6c570dda685605b6c869db69",
+        "memory": {
+          "reserved_state_start": "0x0b",
+          "reserved_state_end": "0x1f",
+          "reserved_state_bytes": 21,
+          "register_bank_bytes": 8,
+          "overlay_bytes": 2,
+          "allocated_data_bytes": 79,
+          "idata_bytes": 78,
+          "bit_ram_bytes": 1,
+          "allocations": [
+            {
+              "area": "REG_BANK_0",
+              "name": "rbank0",
+              "start": 0,
+              "size": 8
+            },
+            {
+              "area": "DSEG",
+              "name": "_ticks",
+              "start": 33,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_pump_left",
+              "start": 35,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_sound_pattern",
+              "start": 37,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_led_pattern",
+              "start": 38,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_fast_phase",
+              "start": 39,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_blink_phase",
+              "start": 40,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_slow_phase",
+              "start": 41,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_at",
+              "start": 43,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_pending",
+              "start": 45,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_status",
+              "start": 46,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_temp_raw",
+              "start": 47,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_lcd_line",
+              "start": 49,
+              "size": 16
+            },
+            {
+              "area": "DSEG",
+              "name": "_lcd_put_PARM_2",
+              "start": 65,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_PARM_2",
+              "start": 66,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_PARM_3",
+              "start": 68,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_valid_10000_89",
+              "start": 70,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_temp_hi_10000_90",
+              "start": 71,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_soil_PARM_2",
+              "start": 73,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_control_soil_PARM_3",
+              "start": 74,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_screen",
+              "start": 76,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_item",
+              "start": 77,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_draft",
+              "start": 78,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_detail",
+              "start": 79,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_notice",
+              "start": 80,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_hour",
+              "start": 81,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_minute",
+              "start": 82,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_second",
+              "start": 83,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_mute_left",
+              "start": 84,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_key_event_PARM_2",
+              "start": 86,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_record_PARM_2",
+              "start": 88,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_event_PARM_2",
+              "start": 89,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_tm_build_tm_v_70000_323",
+              "start": 90,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_stable_10000_354",
+              "start": 92,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_candidate_10000_354",
+              "start": 93,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_n_10000_354",
+              "start": 94,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_pressed_key_10000_354",
+              "start": 95,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_long_sent_10000_354",
+              "start": 96,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_raw_10000_354",
+              "start": 97,
+              "size": 1
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_remain_10000_354",
+              "start": 98,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_key_at_10000_354",
+              "start": 100,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_press_at_10000_354",
+              "start": 102,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_temp_tick_10000_354",
+              "start": 104,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_soil_tick_10000_354",
+              "start": 106,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_view_tick_10000_354",
+              "start": 108,
+              "size": 2
+            },
+            {
+              "area": "DSEG",
+              "name": "_main_sloc0_1_0",
+              "start": 110,
+              "size": 2
+            },
+            {
+              "area": "OSEG",
+              "name": "_text_at_PARM_2",
+              "start": 8,
+              "size": 2
+            },
+            {
+              "area": "OSEG",
+              "name": "_dec3_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "OSEG",
+              "name": "_two_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "OSEG",
+              "name": "_tm_bits_PARM_2",
+              "start": 8,
+              "size": 1
+            },
+            {
+              "area": "ISEG",
+              "name": "_tm_tx",
+              "start": 112,
+              "size": 32
+            },
+            {
+              "area": "ISEG",
+              "name": "_tm_slot",
+              "start": 144,
+              "size": 8
+            },
+            {
+              "area": "ISEG",
+              "name": "_c",
+              "start": 152,
+              "size": 38
+            }
+          ]
+        },
+        "output_ea_off_original_cycles": [
+          6,
+          18
+        ],
+        "output_ea_off_new_cycles": [
+          41,
+          49
+        ],
+        "output_ea_off_added_cycles": [
+          35,
+          31
+        ],
+        "output_ea_off_added_us": [
+          35.0,
+          31.0
+        ],
+        "changed_original_function_instructions": [
+          "adc_read",
+          "control_manual",
+          "control_poll",
+          "control_reconfigure",
+          "control_soil",
+          "control_temp",
+          "key_event",
+          "line_set",
+          "main",
+          "outputs_apply",
+          "render",
+          "setting_commit",
+          "text_at",
+          "timer2_isr"
+        ],
+        "explicit_address_space_abi_functions": [
+          "line_set",
+          "text_at",
+          "adc_read"
+        ],
+        "abi_callers_changed": [
+          "render",
+          "main"
+        ],
+        "adc_critical_change": {
+          "machine_cycle_change": -128,
+          "non_save_critical_instructions_identical_after_register_renaming": true,
+          "reason": "3-byte generic result pointer becomes 1-byte internal-RAM pointer; fewer caller-save registers, unchanged ADC delays/edges/order."
+        },
+        "internal_startup": {
+          "standard_crtclear_bytes": "e4 78 ff f6 d8 fd",
+          "standard_startup_stack_bytes": "75 81 bd",
+          "no_new_startup_instructions": true,
+          "xram_init_and_clear_modules_linked": false
+        },
+        "stack_inspection": {
+          "inspected_foreground_call_save_bytes": 16,
+          "inspected_path": [
+            "main",
+            "telemetry_poll",
+            "tm_build",
+            "tm_allowance",
+            "control_allowed"
+          ],
+          "startup_return_bytes": 2,
+          "timer2_hardware_and_saved_bytes": 7,
+          "scope": "Source-module call-save inspection; linked library internals and all CFG paths not formally bounded. Machine-code stress is additional evidence."
+        }
+      }
+    ]
+  },
+  "simulation": {
+    "passed": true,
+    "source_hashes": {
+      "generate.py": "24ae84220dc5ba15785d0ccf9baf08bf3af234a45bc1bc8c0c59a5d171b8f189",
+      "telemetry.h": "15658f703f0cf6c33c790d518e4e38eb824f764abfd542f51732a9c9999efac6",
+      "planter_elderly_v103_telemetry.c": "4be5d65b9dadc69a22287d4bdc07f44c07eba932efe2dbdf99d78ed6f6620c29",
+      "elderly_control_v103_telemetry.h": "855d8dd1691fe8eb959c1b8e94c9ffee30c76b3402743aadbbdc99167e3ce199",
+      "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+    },
+    "builds": [
+      {
+        "tag": "11M0592",
+        "frequency": 11059200,
+        "ihx_sha256": "3ca880962cb25e89d879e6ba992e1473516b2d58c49991f0f00add4960267968",
+        "frames_by_type": {
+          "1": 6,
+          "2": 1,
+          "3": 1,
+          "4": 6
+        },
+        "status_capture_ticks": [
+          8,
+          108,
+          208,
+          308,
+          408,
+          508
+        ],
+        "cutoff_cases": [
+          {
+            "event_slot_full": false,
+            "start_tick": 20,
+            "cutoff_tick": 220,
+            "deadline_ticks": 200,
+            "stop_frames": 1,
+            "lost_events": 0,
+            "mailbox_consumed": true
+          },
+          {
+            "event_slot_full": true,
+            "start_tick": 20,
+            "cutoff_tick": 220,
+            "deadline_ticks": 200,
+            "stop_frames": 0,
+            "lost_events": 1,
+            "mailbox_consumed": true
+          }
+        ],
+        "simulator_file_transport": "windows_crt_lf_to_crlf",
+        "calibration_uart_bytes": "deadbeef0a0d0d0a0d01a55a",
+        "calibration_file_bytes": "a55a212000010000000000000000000017000700000000080000000000000c000000000001ada55a2113010400000d0000000d000d00fffffffffffffffff5a55a210b020316030000080000000000aca5deadbeef0d0a0d0d0d0a0d01a55a",
+        "observed_max_sp": "0xd3",
+        "observed_headroom_bytes": 44,
+        "test_loop_rom": "0x3000 (simulator only, outside delivered 8KB)",
+        "scope": "Actual machine code boot, UART, fault and manual/cutoff paths; not a full-path SP bound or physical-peripheral test."
+      },
+      {
+        "tag": "12MHz",
+        "frequency": 12000000,
+        "ihx_sha256": "1e6ffafeb50a1228636d55afac96a09c6bf5418f6c570dda685605b6c869db69",
+        "frames_by_type": {
+          "1": 6,
+          "2": 1,
+          "3": 1,
+          "4": 5
+        },
+        "status_capture_ticks": [
+          8,
+          108,
+          208,
+          308,
+          408,
+          508
+        ],
+        "cutoff_cases": [
+          {
+            "event_slot_full": false,
+            "start_tick": 20,
+            "cutoff_tick": 220,
+            "deadline_ticks": 200,
+            "stop_frames": 1,
+            "lost_events": 0,
+            "mailbox_consumed": true
+          },
+          {
+            "event_slot_full": true,
+            "start_tick": 20,
+            "cutoff_tick": 220,
+            "deadline_ticks": 200,
+            "stop_frames": 0,
+            "lost_events": 1,
+            "mailbox_consumed": true
+          }
+        ],
+        "simulator_file_transport": "windows_crt_lf_to_crlf",
+        "calibration_uart_bytes": "deadbeef0a0d0d0a0d01a55a",
+        "calibration_file_bytes": "a55a21200001000000000000000000001700070000000008000000deadbeef0d0a0d0d0d0a0d01a55a",
+        "observed_max_sp": "0xd0",
+        "observed_headroom_bytes": 47,
+        "test_loop_rom": "0x3000 (simulator only, outside delivered 8KB)",
+        "scope": "Actual machine code boot, UART, fault and manual/cutoff paths; not a full-path SP bound or physical-peripheral test."
+      }
+    ],
+    "host_wire_frames_independently_decoded": 372
+  },
+  "hardware_verified": false,
+  "stack_scope": "Observed SP is executed-path evidence, not an all-path upper bound.",
+  "validation_tool_sha256": {
+    "build.py": "4919c80278271cc1d590302d57931500db74dd2ef5d5a0e3b423b38fd8d24a66",
+    "verify_assembly.py": "188c72fb9102d98acf02d40cfe72a05fbf3ae8a61f5689874d125d70f7f61c4d",
+    "simulate.py": "0a78b430662f1b129e3dc2bb8b00f3d6d183af4caea508657dc5cb6fa3da4695",
+    "test_all.py": "7a872fbc055b5fad1a4b6969cad2a089d7ed46fe853b68fad838d1cd3b216bda",
+    "host_scenarios.c": "a098eef8d33cf1c468e4366890e934482e3d1a05044fb622e7ff37858f3cd026"
+  }
+}
