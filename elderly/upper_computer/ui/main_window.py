@@ -8,7 +8,7 @@ import uuid
 from PySide6.QtCore import QDateTime, QLockFile, QSize, QTimer, Qt, Slot
 from PySide6.QtWidgets import (
     QComboBox, QDateTimeEdit, QFileDialog, QGridLayout, QHBoxLayout,
-    QMainWindow, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QLabel, QMainWindow, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from app.paths import Profiles, database_path
@@ -18,7 +18,7 @@ from database.store import Page, Store
 from services.continuity import Quality
 from services.monitor import View
 from tools.simulator import SCENARIOS
-from ui.components import app_icon, button, label, local_time
+from ui.components import app_icon, button, icon_pixmap, label, local_time
 from ui.connection import ConnectionDialog
 from ui.dialogs import DataManagementDialog
 from ui.pages import CarePage, HelpPage, HomePage, RemindersPage
@@ -119,20 +119,33 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(shell)
 
         header = QHBoxLayout()
-        header.setSpacing(16)
+        header.setSpacing(14)
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(12)
+        brand_icon = QLabel()
+        brand_icon.setFixedSize(46, 46)
+        brand_icon.setPixmap(icon_pixmap("leaf", color="#356349", size=46))
+        brand_row.addWidget(brand_icon, 0, Qt.AlignVCenter)
         brand = QVBoxLayout()
-        brand.setSpacing(2)
+        brand.setSpacing(1)
         brand.addWidget(label("安心养护", "brand"))
         brand.addWidget(label("CareBloom · 智能花盆老年人版", "secondary"))
-        header.addLayout(brand, 1)
+        brand_row.addLayout(brand, 1)
+        header.addLayout(brand_row, 1)
+
         self.connection_text = label("尚未连接设备", "secondary")
-        self.connection_text.setMaximumWidth(420)
+        self.connection_text.setMaximumWidth(340)
         header.addWidget(self.connection_text, 1)
+        self.reduce_motion = False
+        self.motion_button = button("柔和动效")
+        self.motion_button.setCheckable(True)
+        self.motion_button.setAccessibleName("切换柔和动效或静止显示")
+        self.motion_button.toggled.connect(self.set_reduce_motion)
         self.demo_button = button("返回真实设备" if demo else "体验演示")
         self.demo_button.clicked.connect(self._toggle_source)
-        # E-NEW-11: Accurate initial connect button label in demo mode!
         self.connect_button = button("开始演示" if demo else "连接设备", primary=True)
         self.connect_button.clicked.connect(self._connect_clicked)
+        header.addWidget(self.motion_button)
         header.addWidget(self.demo_button)
         header.addWidget(self.connect_button)
         layout.addLayout(header)
@@ -155,8 +168,9 @@ class MainWindow(QMainWindow):
 
         self.nav_layout = QGridLayout()
         self.nav_layout.setSpacing(12)
+        self._nav_titles = ("安心首页", "今日养护", "提醒记录", "使用帮助")
         self.nav_buttons = []
-        for i, text in enumerate(("安心首页", "今日养护", "提醒记录", "使用帮助")):
+        for i, text in enumerate(self._nav_titles):
             nav = button(text)
             nav.setCheckable(True)
             nav.setAccessibleName(f"切换到{text}页面")
@@ -299,10 +313,19 @@ class MainWindow(QMainWindow):
         if hasattr(self, "nav_layout"):
             self._place_navigation()
 
+    @Slot(bool)
+    def set_reduce_motion(self, enabled: bool):
+        self.reduce_motion = bool(enabled)
+        self.motion_button.setText("静止显示" if self.reduce_motion else "柔和动效")
+        self.home.set_reduce_motion(self.reduce_motion)
+
     def navigate(self, index):
         self.pages.setCurrentIndex(index)
         for i, nav in enumerate(self.nav_buttons):
-            nav.setChecked(i == index)
+            active = (i == index)
+            nav.setChecked(active)
+            # Non-color visual selection marker alongside dark border & fill (E-13)
+            nav.setText(("● " + self._nav_titles[i]) if active else self._nav_titles[i])
         self.filter_bar.setVisible(index in (1, 2))
         self.scroll.verticalScrollBar().setValue(0)
         self.pages.updateGeometry()

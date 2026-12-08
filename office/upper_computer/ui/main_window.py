@@ -6,11 +6,11 @@ import logging
 from pathlib import Path
 import time
 
-from PySide6.QtCore import QDateTime, QTimer, Qt, Slot
+from PySide6.QtCore import QDateTime, QEasingCurve, QPropertyAnimation, QTimer, Qt, Slot
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDateTimeEdit, QFileDialog, QFrame, QGridLayout,
-    QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QTabWidget,
-    QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDateTimeEdit, QFileDialog, QFrame, QGraphicsOpacityEffect,
+    QGridLayout, QHBoxLayout, QLabel, QMainWindow, QProgressBar, QPushButton,
+    QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from app.logging_setup import LOGGER_NAME
@@ -22,7 +22,9 @@ from services.diagnostics import (
 )
 from charts.widget import TrendCharts
 from ui.components import Metric, fill_table, label, panel, severity, table
+from ui.device_schematic import DeviceSchematicWidget
 from ui.dialogs import DataManagementDialog, ProfileManagerDialog
+from ui.gauges import AdcThresholdGauge, AlarmRingWidget, FreshnessPill
 from ui.theme import STYLESHEET, icon
 
 logger = logging.getLogger(LOGGER_NAME)
@@ -62,6 +64,9 @@ class MainWindow(QMainWindow):
         self._water_cursors: list[int | None] = [None]
         self._water_has_more = False
         self._water_total = 0
+        self.reduce_motion = False
+        self._last_frame_count = 0
+        self._page_anim: QPropertyAnimation | None = None
 
         self.data_root, self.data_dir_notice = resolve_data_dir()
         self.profiles = DeviceProfiles(self.data_root)
@@ -151,36 +156,65 @@ class MainWindow(QMainWindow):
     def build_sidebar(self, root):
         sidebar = QFrame()
         sidebar.setObjectName('sidebar')
-        sidebar.setFixedWidth(184)
+        sidebar.setFixedWidth(200)
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(16, 26, 16, 18)
+        layout.setContentsMargins(16, 22, 16, 16)
+        layout.setSpacing(6)
+
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(10)
         logo = QLabel()
-        logo.setPixmap(icon('leaf', '#e0eddc', 38).pixmap(38, 38))
-        layout.addWidget(logo)
-        layout.addSpacing(6)
-        layout.addWidget(label('Office', 'brand'))
-        layout.addWidget(label('智能花盆监测台', 'brandSub'))
-        layout.addSpacing(27)
+        logo.setPixmap(icon('leaf', '#a8d5b8', 32).pixmap(32, 32))
+        brand_row.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
+        brand_col = QVBoxLayout()
+        brand_col.setSpacing(1)
+        brand_col.addWidget(label('Office', 'brand'))
+        brand_col.addWidget(label('智能花盆监测台', 'brandSub'))
+        brand_row.addLayout(brand_col, 1)
+        layout.addLayout(brand_row)
+        layout.addSpacing(20)
+
         self.nav = []
         names = ['监测总览', '数据趋势', '浇水记录', '设备参数', '设备诊断']
         for index, (name, glyph) in enumerate(zip(names, ['overview', 'trend', 'water', 'params', 'diagnostics'])):
             button = QPushButton(name)
-            button.setIcon(icon(glyph, '#204e3d' if index == 0 else '#c5dccd'))
+            button.setIcon(icon(glyph, '#173d32' if index == 0 else '#bdd4c6'))
             button.setObjectName('nav')
             button.setCheckable(True)
             button.setChecked(index == 0)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda checked=False, page=index: self.navigate(page))
             layout.addWidget(button)
             self.nav.append(button)
         layout.addStretch()
-        self.profile_btn = QPushButton('设备档案')
+
+        rail_card = QFrame()
+        rail_card.setObjectName('railCard')
+        rc = QVBoxLayout(rail_card)
+        rc.setContentsMargins(10, 10, 10, 10)
+        rc.setSpacing(6)
+        self.profile_btn = QPushButton('设备档案管理')
+        self.profile_btn.setObjectName('railToggle')
+        self.profile_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.profile_btn.clicked.connect(self.open_profile_manager)
-        layout.addWidget(self.profile_btn)
-        self.storage_btn = QPushButton('数据与诊断')
+        rc.addWidget(self.profile_btn)
+
+        self.storage_btn = QPushButton('数据归档与诊断包')
+        self.storage_btn.setObjectName('railToggle')
+        self.storage_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.storage_btn.clicked.connect(self.open_data_management)
-        layout.addWidget(self.storage_btn)
-        layout.addSpacing(8)
-        footer = label('本地历史 · 只读遥测\n上位机 2.0 / Office 协议 0x11', 'brandSub')
+        rc.addWidget(self.storage_btn)
+
+        self.reduce_motion_btn = QPushButton('减弱动效：关闭')
+        self.reduce_motion_btn.setObjectName('railToggle')
+        self.reduce_motion_btn.setCheckable(True)
+        self.reduce_motion_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reduce_motion_btn.toggled.connect(self.set_reduce_motion)
+        rc.addWidget(self.reduce_motion_btn)
+        layout.addWidget(rail_card)
+
+        layout.addSpacing(6)
+        footer = label('本地 SQLite · 单向只读遥测\nV2.0 / Office 协议 0x11', 'brandSub')
         footer.setWordWrap(True)
         layout.addWidget(footer)
         root.addWidget(sidebar)
@@ -189,8 +223,8 @@ class MainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName('connection')
         row = QHBoxLayout(bar)
-        row.setContentsMargins(22, 10, 22, 10)
-        row.setSpacing(9)
+        row.setContentsMargins(20, 9, 20, 9)
+        row.setSpacing(8)
         self.source = QComboBox()
         self.source.addItems(['真实设备', '内置演示', '串口演示'])
         self.source.setAccessibleName('数据来源')
@@ -198,7 +232,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.source)
         self.port = QComboBox()
         self.port.setEditable(True)
-        self.port.setMinimumWidth(160)
+        self.port.setMinimumWidth(155)
         self.port.setMaximumWidth(205)
         self.port.setAccessibleName('串口端口，可手动输入COM名称')
         row.addWidget(self.port)
@@ -215,9 +249,12 @@ class MainWindow(QMainWindow):
         row.addWidget(self.reconnect)
         self.connect_button = QPushButton('连接设备')
         self.connect_button.setObjectName('primary')
+        self.connect_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.connect_button.clicked.connect(self.toggle_connection)
         row.addWidget(self.connect_button)
         row.addStretch()
+        self.freshness_pill = FreshnessPill()
+        row.addWidget(self.freshness_pill)
         self.connection_label = label('未连接', 'muted')
         row.addWidget(self.connection_label)
         parent.addWidget(bar)
@@ -226,18 +263,49 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
+
+        # Asymmetric Engineering Hero Metric Strip (preserving self.metrics[0..3] API!)
         metrics = QHBoxLayout()
-        self.metrics = [
-            Metric('实时温度', 'DS18B20 · °C'),
-            Metric('土壤状态', 'ADC0832 · 原始ADC'),
-            Metric('工作模式', 'DESK / AUTO'),
-            Metric('水泵状态', '本地控制 · 仅监测'),
-        ]
-        for metric in self.metrics:
-            metrics.addWidget(metric, 1)
+        metrics.setSpacing(10)
+
+        m_temp = Metric('实时温度', 'DS18B20 · °C')
+        m_soil = Metric('土壤原始 ADC', 'ADC0832 · 0–255 原始刻度')
+        self.adc_gauge = AdcThresholdGauge()
+        m_soil.layout().addWidget(self.adc_gauge)
+
+        m_mode = Metric('工作模式与闹钟', 'DESK / AUTO · Office 专属')
+        mode_bottom = QHBoxLayout()
+        mode_bottom.setSpacing(8)
+        mode_text_col = QVBoxLayout()
+        mode_text_col.setSpacing(2)
+        # Re-parent value/detail next to AlarmRingWidget inside m_mode cleanly!
+        m_mode.layout().removeWidget(m_mode.value)
+        m_mode.layout().removeWidget(m_mode.detail)
+        mode_text_col.addWidget(m_mode.value)
+        mode_text_col.addWidget(m_mode.detail)
+        mode_bottom.addLayout(mode_text_col, 1)
+        self.alarm_ring = AlarmRingWidget()
+        mode_bottom.addWidget(self.alarm_ring, 0, Qt.AlignmentFlag.AlignVCenter)
+        m_mode.layout().addLayout(mode_bottom)
+
+        m_pump = Metric('水泵输出状态', '本地控制 · 只读观测')
+        self.pump_bar = QProgressBar()
+        self.pump_bar.setObjectName('pumpBar')
+        self.pump_bar.setRange(0, 100)
+        self.pump_bar.setValue(0)
+        self.pump_bar.setTextVisible(False)
+        m_pump.layout().addWidget(self.pump_bar)
+
+        self.metrics = [m_temp, m_soil, m_mode, m_pump]
+        metrics.addWidget(m_temp, 10)
+        metrics.addWidget(m_soil, 13)
+        metrics.addWidget(m_mode, 13)
+        metrics.addWidget(m_pump, 10)
         layout.addLayout(metrics)
+
         middle = QHBoxLayout()
+        middle.setSpacing(10)
         plot_frame, plot_layout = panel()
         plot_header = QHBoxLayout()
         self.overview_chart_title = label('环境变化（实时历史）', 'section')
@@ -250,13 +318,30 @@ class MainWindow(QMainWindow):
         plot_layout.addLayout(plot_header)
         self.overview_chart = TrendCharts()
         plot_layout.addWidget(self.overview_chart, 1)
-        middle.addWidget(plot_frame, 3)
+        middle.addWidget(plot_frame, 16)
 
-        state_frame, state_layout = panel('设备状态')
-        state_frame.setMinimumWidth(265)
-        state_frame.setMaximumWidth(350)
+        # Right Column: Original Dynamic Device Schematic + Compact Hardware State Matrix
+        right_col = QFrame()
+        right_col.setObjectName('panel')
+        right_col.setMinimumWidth(310)
+        right_col.setMaximumWidth(395)
+        state_layout = QVBoxLayout(right_col)
+        state_layout.setContentsMargins(14, 12, 14, 12)
+        state_layout.setSpacing(8)
+        sch_hdr = QHBoxLayout()
+        sch_hdr.addWidget(label('设备实时拓扑与状态', 'section'))
+        sch_hdr.addStretch()
+        self.schematic_badge = label('离线', 'muted')
+        self.schematic_badge.setProperty('pill', True)
+        sch_hdr.addWidget(self.schematic_badge)
+        state_layout.addLayout(sch_hdr)
+
+        self.device_schematic = DeviceSchematicWidget()
+        state_layout.addWidget(self.device_schematic, 3)
+
         grid = QGridLayout()
-        grid.setVerticalSpacing(11)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(5)
         self.state_values = {}
         state_fields = [
             '本次浇水剩余', '冷却倒计时', '本轮 AUTO 次数', 'RTC 时钟',
@@ -269,11 +354,9 @@ class MainWindow(QMainWindow):
             value.setWordWrap(True)
             grid.addWidget(value, index, 1)
             self.state_values[name] = value
-        # Backward-compatible alias for tests/code referencing '链路状态'
         self.state_values['链路状态'] = self.state_values['数据质量']
-        state_layout.addLayout(grid)
-        state_layout.addStretch()
-        middle.addWidget(state_frame, 1)
+        state_layout.addLayout(grid, 2)
+        middle.addWidget(right_col, 9)
         layout.addLayout(middle, 1)
 
         self.recent_tabs = QTabWidget()
@@ -281,9 +364,25 @@ class MainWindow(QMainWindow):
         self.recent_water_table = table(['类型', '开始观测', '结束观测', '记录状态'])
         self.recent_tabs.addTab(self.events_table, '最新事件')
         self.recent_tabs.addTab(self.recent_water_table, '最近浇水')
-        self.recent_tabs.setMaximumHeight(145)
+        self.recent_tabs.setMaximumHeight(138)
         layout.addWidget(self.recent_tabs)
         self.pages.addWidget(page)
+
+    @Slot(bool)
+    def set_reduce_motion(self, enabled: bool):
+        self.reduce_motion = bool(enabled)
+        if hasattr(self, 'reduce_motion_btn'):
+            self.reduce_motion_btn.setText('减弱动效：已开启' if self.reduce_motion else '减弱动效：关闭')
+        for widget in (
+            getattr(self, 'device_schematic', None),
+            getattr(self, 'adc_gauge', None),
+            getattr(self, 'alarm_ring', None),
+            getattr(self, 'freshness_pill', None),
+        ):
+            if widget is not None:
+                widget.set_reduce_motion(self.reduce_motion)
+        if self.reduce_motion and self._page_anim is not None:
+            self._page_anim.stop()
 
     def navigate(self, index):
         self.pages.setCurrentIndex(index)
@@ -291,9 +390,26 @@ class MainWindow(QMainWindow):
         for i, button in enumerate(self.nav):
             button.setChecked(i == index)
             button.setIcon(icon(['overview', 'trend', 'water', 'params', 'diagnostics'][i],
-                                '#204e3d' if i == index else '#c5dccd'))
+                                '#173d32' if i == index else '#bdd4c6'))
+        if not self.reduce_motion and self.isVisible():
+            current = self.pages.currentWidget()
+            if current is not None:
+                effect = current.graphicsEffect()
+                if not isinstance(effect, QGraphicsOpacityEffect):
+                    effect = QGraphicsOpacityEffect(current)
+                    current.setGraphicsEffect(effect)
+                if self._page_anim is not None:
+                    self._page_anim.stop()
+                effect.setOpacity(0.82)
+                anim = QPropertyAnimation(effect, b'opacity', self)
+                anim.setDuration(150)
+                anim.setStartValue(0.82)
+                anim.setEndValue(1.0)
+                anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+                anim.finished.connect(lambda w=current: w.setGraphicsEffect(None))
+                self._page_anim = anim
+                anim.start()
         if index in (1, 2):
-            # O-NEW-09: refresh default end time so newly recorded samples/watering stay visible.
             now = QDateTime.currentDateTime()
             if self.to_time.dateTime() < now.addSecs(-5):
                 span = max(60, self.from_time.dateTime().secsTo(self.to_time.dateTime()))
@@ -575,15 +691,57 @@ class MainWindow(QMainWindow):
                 '环境变化（实时监测中）' if active else '环境变化（仅历史记录 · 当前非实时）'
             )
 
+        stats = state.get('statistics', {})
+        frames_now = int(stats.get('frames', 0))
+        received_new = active and frames_now > self._last_frame_count
+        self._last_frame_count = frames_now
+
         if active:
             self.metrics[0].value.setText('—' if sample.temperature is None else f'{sample.temperature:.1f} °C')
             self.metrics[0].detail.setText(temp_detail(sample))
             self.metrics[1].value.setText(f'{sample.adc_raw} ADC' if sample.adc_valid else '—')
             self.metrics[1].detail.setText(SOIL[sample.soil] + ' · 未标定含水率')
             self.metrics[2].value.setText('AUTO' if sample.mode else 'DESK')
-            self.metrics[2].detail.setText('自动养护' if sample.mode else '桌面模式 · 本地操作')
+            self.metrics[2].detail.setText(f'自动养护 · 本轮 {sample.auto_count} 次' if sample.mode else '桌面模式 · 本地操作')
             self.metrics[3].value.setText('运行中' if sample.pump else '已停止')
-            self.metrics[3].detail.setText(('自动浇水' if sample.automatic else '手动浇水') if sample.pump else '仅显示设备状态')
+            self.metrics[3].detail.setText(
+                (('自动浇水' if sample.automatic else '手动浇水') + f' · 剩 {sample.pump_left / 100:.1f}s')
+                if sample.pump else '仅显示设备状态'
+            )
+            # Update dynamic telemetry-bound gauges & schematic
+            self.adc_gauge.set_reading(
+                sample.adc_raw if sample.adc_valid else None,
+                sample.dry_limit, sample.wet_limit, sample.high_dry,
+            )
+            self.alarm_ring.set_state(
+                online=True,
+                alarm_on=bool(sample.alarm_on),
+                phase=sample.alarm_phase,
+                alarm_round=sample.alarm_round,
+                phase_left=sample.phase_left,
+                mute=sample.mute,
+            )
+            pump_max = max(1, sample.seconds * 100)
+            self.pump_bar.setRange(0, pump_max)
+            self.pump_bar.setValue(min(pump_max, sample.pump_left) if sample.pump else 0)
+            hw_map = {n: lvl for n, _t, lvl in hardware_status(sample)}
+            self.device_schematic.set_telemetry(
+                online=True,
+                pump=sample.pump,
+                pump_left_s=sample.pump_left / 100.0,
+                automatic=sample.automatic,
+                temp_ok=sample.temp_valid,
+                temp_text='无效' if sample.temperature is None else f'{sample.temperature:.1f}°C',
+                soil_ok=bool(sample.adc_valid),
+                soil_text=f'{sample.adc_raw} ADC' if sample.adc_valid else '无效',
+                rtc_level=hw_map.get('DS1302', 'muted'),
+                nv_level=hw_map.get('24C02', 'muted'),
+                mode_label='AUTO' if sample.mode else 'DESK',
+                received_new_frame=received_new,
+            )
+            self.freshness_pill.set_status('live', '演示实时' if self.demo else '实时接收中', live=True)
+            self.schematic_badge.setText('泵运行中' if sample.pump else '实时监测')
+            severity(self.schematic_badge, 'ok')
             fields = [
                 f'{sample.pump_left / 100:.2f} 秒',
                 remaining(sample.cooldown),
@@ -625,6 +783,26 @@ class MainWindow(QMainWindow):
                     self.demo,
                 )
         else:
+            # Exception-first: immediately halt all dynamic telemetry widgets!
+            if self._page_anim is not None:
+                self._page_anim.stop()
+            self.adc_gauge.set_reading(None)
+            self.alarm_ring.set_state(online=False)
+            self.pump_bar.setValue(0)
+            self.device_schematic.set_telemetry(online=False)
+            pill_code = 'wrong_product' if wrong_product else (
+                'fault' if self.failure_reason else
+                quality_code if quality_code in ('stale', 'backlog', 'syncing') else 'offline'
+            )
+            pill_text = (
+                '老年人版设备' if wrong_product else
+                '故障停止' if self.failure_reason else
+                '积压同步中' if quality_code in ('backlog', 'syncing') else
+                '数据已过期' if sample is not None else '未连接'
+            )
+            self.freshness_pill.set_status(pill_code, pill_text, live=False)
+            self.schematic_badge.setText(pill_text)
+            severity(self.schematic_badge, 'error' if pill_code in ('wrong_product', 'fault', 'stale') else 'warn')
             expired_detail = (
                 '产品不匹配（老年人版设备）' if wrong_product else
                 '串口积压同步中' if quality_code in ('backlog', 'syncing') else
@@ -656,7 +834,6 @@ class MainWindow(QMainWindow):
             elif sample is not None:
                 self.set_banner('数据已过期：超过3秒无有效帧或链路已停止。图表保留历史，当前指标已失效。', True)
 
-        stats = state.get('statistics', {})
         self.diagnostic_values['连接状态'].setText(self.connection_label.text())
         for name, key in [
             ('有效帧', 'frames'), ('CRC错误', 'crc_errors'), ('帧头错误', 'header_errors'),
@@ -1032,25 +1209,55 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        frame, content = panel('设备当前参数 · 只读')
-        grid = QGridLayout()
-        grid.setVerticalSpacing(15)
+        layout.setSpacing(12)
+
+        hdr = QHBoxLayout()
+        ro_badge = label('只读遥测快照 · 所有参数修改请使用设备 LCD 与实体按键', 'muted')
+        ro_badge.setProperty('pill', True)
+        hdr.addWidget(ro_badge)
+        hdr.addStretch()
+        layout.addLayout(hdr)
+
+        # Ordered keys MUST match parameters list order in render_snapshot()!
         self.parameter_values = {}
-        param_names = [
-            '浇水时长', '浇水间隔', '干燥阈值', '湿润阈值', 'ADC方向',
-            '闹钟开关', '闹钟时间', '闹钟当前状态', '本地界面与静音', '设备RTC时间',
+        groups = [
+            ('浇水与冷却控制', ['浇水时长', '浇水间隔']),
+            ('土壤 ADC0832 阈值与极性', ['干燥阈值', '湿润阈值', 'ADC方向']),
+            ('Office 专属本地闹钟（DS1302）', ['闹钟开关', '闹钟时间', '闹钟当前状态']),
+            ('本地界面与时钟快照', ['本地界面与静音', '设备RTC时间']),
         ]
-        for index, name in enumerate(param_names):
-            grid.addWidget(label(name, 'muted'), index, 0)
-            value = label('—')
-            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            grid.addWidget(value, index, 1)
-            self.parameter_values[name] = value
-        content.addLayout(grid)
-        note = label('参数修改请使用板上 LCD 与四个按键。上位机不发送设置、浇水或停止指令。', 'muted')
+        cards_grid = QGridLayout()
+        cards_grid.setHorizontalSpacing(12)
+        cards_grid.setVerticalSpacing(12)
+        for idx, (g_title, keys) in enumerate(groups):
+            card = QFrame()
+            card.setObjectName('paramCard')
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(16, 14, 16, 14)
+            cl.setSpacing(10)
+            cl.addWidget(label(g_title, 'section'))
+            inner = QGridLayout()
+            inner.setVerticalSpacing(10)
+            inner.setHorizontalSpacing(14)
+            for row_i, name in enumerate(keys):
+                inner.addWidget(label(name, 'muted'), row_i, 0)
+                value = label('—')
+                value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                value.setWordWrap(True)
+                inner.addWidget(value, row_i, 1)
+                self.parameter_values[name] = value
+            inner.setColumnStretch(1, 1)
+            cl.addLayout(inner)
+            cl.addStretch()
+            cards_grid.addWidget(card, idx // 2, idx % 2)
+        layout.addLayout(cards_grid)
+
+        note = label(
+            '说明：Office 支持 24C02 EEPROM 参数掉电保存与 DS1302 时钟。上位机仅单向读取遥测帧，绝不向串口写入任何控制或参数命令。',
+            'muted',
+        )
         note.setWordWrap(True)
-        content.addWidget(note)
-        layout.addWidget(frame)
+        layout.addWidget(note)
         layout.addStretch()
         self.pages.addWidget(page)
 
@@ -1058,21 +1265,38 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
         row = QHBoxLayout()
-        frame, hardware = panel('硬件状态')
+        row.setSpacing(12)
+        frame, hardware = panel('板载硬件健康诊断')
         self.hardware_values = {}
-        for name in ['DS18B20', 'ADC0832 · CH0', 'DS1302', '24C02']:
-            hardware.addWidget(label(name, 'section'))
+        for name, sub in [
+            ('DS18B20', '单总线温度传感器'),
+            ('ADC0832 · CH0', '8 位土壤模拟采集'),
+            ('DS1302', '实时时钟芯片（Office 专属）'),
+            ('24C02', 'EEPROM 参数持久存储（Office 专属）'),
+        ]:
+            tile = QFrame()
+            tile.setObjectName('subTile')
+            tl = QVBoxLayout(tile)
+            tl.setContentsMargins(12, 9, 12, 9)
+            tl.setSpacing(3)
+            top = QHBoxLayout()
+            top.addWidget(label(name, 'section'))
+            top.addStretch()
+            top.addWidget(label(sub, 'muted'))
+            tl.addLayout(top)
             value = label('尚无有效数据')
             value.setWordWrap(True)
-            hardware.addWidget(value)
+            tl.addWidget(value)
             self.hardware_values[name] = value
-            hardware.addSpacing(12)
+            hardware.addWidget(tile)
         hardware.addStretch()
         row.addWidget(frame, 1)
-        frame, communication = panel('通信与数据完整性')
+
+        frame, communication = panel('通信帧与数据完整性统计')
         grid = QGridLayout()
-        grid.setVerticalSpacing(12)
+        grid.setVerticalSpacing(9)
         self.diagnostic_values = {}
         diag_names = [
             '连接状态', '有效帧', 'CRC错误', '帧头错误', '字段错误', '噪声字节',
@@ -1087,11 +1311,15 @@ class MainWindow(QMainWindow):
             self.diagnostic_values[name] = value
         communication.addLayout(grid)
         communication.addStretch()
+        btn_diag = QPushButton('打开数据归档与离线诊断包 (.zip)')
+        btn_diag.setObjectName('subtleBtn')
+        btn_diag.clicked.connect(self.open_data_management)
+        communication.addWidget(btn_diag)
         row.addWidget(frame, 1)
         layout.addLayout(row, 1)
         note = label(
-            '12MHz 遥测配置为2400bps，11.0592MHz 为9600bps；HC-05应同步配置。烧录时隔离蓝牙TX，JD1与蓝牙共用UART。'
-            'RTC初始化与默认EEPROM配置不等同于器件故障。',
+            '12MHz 遥测配置为 2400bps，11.0592MHz 为 9600bps；HC-05 模块须离板同步配置。烧录时隔离蓝牙 TX。'
+            'RTC 初始化与默认 EEPROM 配置不等同于器件故障。',
             'muted',
         )
         note.setWordWrap(True)

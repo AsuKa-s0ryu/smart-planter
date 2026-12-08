@@ -1,10 +1,12 @@
-"""Reusable CareBloom UI components with tone-matched icons and row-diff HistoryList (E-NEW-12)."""
+"""Reusable CareBloom V2.0 UI components with tone-matched icons and tone-striped row-diff HistoryList."""
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from ui.theme import repolish
 
 
 def label(text="", role=None):
@@ -32,7 +34,7 @@ def panel(role="panel"):
     widget.setProperty("role", role)
     layout = QVBoxLayout(widget)
     layout.setContentsMargins(20, 16, 20, 16)
-    layout.setSpacing(8)
+    layout.setSpacing(10)
     return widget, layout
 
 
@@ -70,15 +72,19 @@ SHAPES = {
 
 TONE_ICON_COLORS = {
     "normal": "#356349",
-    "cold": "#2A5C8A",
-    "hot": "#9C5B15",
-    "fault": "#A94D36",
-    "offline": "#56675A",
+    "cold": "#215380",
+    "hot": "#8C4E0F",
+    "fault": "#A43E29",
+    "offline": "#526458",
 }
 
 
 def icon_pixmap(name, color="#356349", size=64):
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke="{color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{SHAPES.get(name, SHAPES["normal"])}</g></svg>'
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        f'<g fill="none" stroke="{color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
+        f'{SHAPES.get(name, SHAPES["normal"])}</g></svg>'
+    )
     renderer = QSvgRenderer(QByteArray(svg.encode()))
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
@@ -93,21 +99,27 @@ def app_icon():
 
 
 class HistoryList(QWidget):
-    """Row-diffing history list that reuses QWidget rows instead of thrashing the DOM on 5s refresh (E-NEW-12)."""
+    """Row-diffing timeline card list reusing QFrame rows on 5s refresh (E-NEW-12)."""
 
     def __init__(self, empty_text):
         super().__init__()
         self.empty_text = empty_text
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(16)
+        self.layout.setSpacing(12)
         self._empty_label = label(self.empty_text, "secondary")
         self.layout.addWidget(self._empty_label)
-        self._pool: list[tuple[QWidget, QLabel, QLabel, QLabel]] = []
-        self._last_rows: list[tuple[str, str, str]] | None = None
+        self._pool: list[tuple[QFrame, QLabel, QLabel, QLabel]] = []
+        self._last_rows: list[tuple[str, str, str, str]] | None = None
 
     def set_rows(self, rows):
-        normalized = [(str(t), str(b), str(f or "")) for t, b, f in rows]
+        normalized = []
+        for entry in rows:
+            if len(entry) >= 4:
+                t, b, f, tone = entry[0], entry[1], entry[2], entry[3]
+            else:
+                t, b, f, tone = entry[0], entry[1], entry[2], "normal"
+            normalized.append((str(t), str(b), str(f or ""), str(tone or "normal")))
         if normalized == self._last_rows:
             return
         self._last_rows = normalized
@@ -118,26 +130,30 @@ class HistoryList(QWidget):
             return
         self._empty_label.hide()
         while len(self._pool) < len(normalized):
-            item = QWidget()
-            v = QVBoxLayout(item)
-            v.setContentsMargins(0, 4, 0, 12)
+            card = QFrame()
+            card.setProperty("role", "timelineCard")
+            v = QVBoxLayout(card)
+            v.setContentsMargins(16, 12, 16, 12)
             v.setSpacing(6)
             h_lbl = label("")
-            h_lbl.setStyleSheet("font-weight:600;")
+            h_lbl.setStyleSheet("font-weight:700; color:#1E3328;")
             b_lbl = label("")
             f_lbl = label("", "secondary")
             v.addWidget(h_lbl)
             v.addWidget(b_lbl)
             v.addWidget(f_lbl)
-            self.layout.addWidget(item)
-            self._pool.append((item, h_lbl, b_lbl, f_lbl))
-        for idx, (title, body, foot) in enumerate(normalized):
-            container, h_lbl, b_lbl, f_lbl = self._pool[idx]
+            self.layout.addWidget(card)
+            self._pool.append((card, h_lbl, b_lbl, f_lbl))
+        for idx, (title, body, foot, tone) in enumerate(normalized):
+            card, h_lbl, b_lbl, f_lbl = self._pool[idx]
+            if card.property("tone") != tone:
+                card.setProperty("tone", tone)
+                repolish(card)
             h_lbl.setText(title)
             b_lbl.setText(body)
             f_lbl.setText(foot)
             f_lbl.setVisible(bool(foot))
-            container.show()
+            card.show()
         for idx in range(len(normalized), len(self._pool)):
             self._pool[idx][0].hide()
 
