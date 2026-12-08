@@ -180,18 +180,26 @@ class Packet:
 
 
 class StreamParser:
-    def __init__(self, demo: bool = False):
+    def __init__(self, demo: bool = False, control: bool = False):
         self.buffer = bytearray()
         self.stats = Statistics()
         self.last_seq: int | None = None
         self.last_payload: bytes | None = None
         self.demo = demo
         self.wrong_product_events: int = 0
+        self.control = control
+        self.control_acks: list = []
+        self.control_errors = 0
 
     def reconnect(self) -> None:
         self.buffer.clear()
         self.last_seq = None
         self.last_payload = None
+        self.control_acks.clear()
+
+    def pop_control_acks(self) -> list:
+        acks, self.control_acks = self.control_acks, []
+        return acks
 
     def pop_wrong_product_count(self) -> int:
         count = self.wrong_product_events
@@ -203,8 +211,34 @@ class StreamParser:
         packets = []
         while len(self.buffer) >= 2:
             index = self.buffer.find(SYNC)
+            # D6 exists only at frame boundaries: a complete telemetry frame is
+            # consumed below before markers within its payload are considered.
+            control_index = self.buffer.find(b'\xd6') if self.control else -1
+            if control_index >= 0 and (index < 0 or control_index < index):
+                if control_index:
+                    self.stats.noise_bytes += control_index
+                    del self.buffer[:control_index]
+                if len(self.buffer) < 7:
+                    break
+                from protocol.control import decode_ack
+                candidate = bytes(self.buffer[:7])
+                try:
+                    ack = decode_ack(candidate)
+                except ValueError:
+                    self.control_errors += 1
+                    # A truncated ACK must not swallow the next telemetry sync.
+                    resync = candidate.find(SYNC, 1)
+                    if resync < 0:
+                        next_ack = candidate.find(b'\xd6', 1)
+                        resync = next_ack if next_ack >= 0 else (6 if candidate[-1] == SYNC[0] else 7)
+                    del self.buffer[:resync]
+                else:
+                    del self.buffer[:7]
+                    if len(self.control_acks) < 64:
+                        self.control_acks.append(ack)
+                continue
             if index < 0:
-                keep = int(self.buffer[-1] == SYNC[0])
+                keep = int(self.buffer[-1] == SYNC[0] or (self.control and self.buffer[-1] == 0xd6))
                 self.stats.noise_bytes += len(self.buffer) - keep
                 self.buffer[:] = self.buffer[-1:] if keep else b''
                 break

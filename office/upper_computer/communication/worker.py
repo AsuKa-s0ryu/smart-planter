@@ -1,4 +1,4 @@
-"""Office background receiver, read-only cancellable history queries, and atomic CSV exporter (O-01..O-04, O-09, O-10, O-13, C-05)."""
+"""Office receiver, opt-in remote keys, read-only history queries and atomic CSV exporter."""
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -17,6 +17,7 @@ from charts.series import chart_series
 from database.store import Store
 from protocol.frame import StreamParser, encode
 from services.monitor import Monitor
+from services.remote import RemoteSession
 from tools.simulator import demo_sample
 
 logger = logging.getLogger(LOGGER_NAME)
@@ -50,6 +51,7 @@ class Receiver(QThread):
     snapshot = Signal(object)
     state = Signal(str, str)
     failure = Signal(str)
+    remote_update = Signal(object)
 
     def __init__(
         self,
@@ -73,8 +75,20 @@ class Receiver(QThread):
         self.profile_id = profile_id
         self.profile_name = profile_name
         self.stop_event = threading.Event()
+        self.remote = RemoteSession()
+
+    def enqueue_remote_enabled(self, enabled: bool, binding_confirmed: bool = False) -> bool:
+        """Thread-safe consent change; never writes to a transport on the caller thread."""
+        return self.remote.set_enabled(enabled, binding_confirmed)
+
+    def enqueue_key(self, key: int, expected_context: int) -> bool:
+        return self.remote.enqueue_key(key, expected_context)
+
+    def enqueue_clock_sync(self, hour: int, minute: int, target_epoch: float | None = None) -> bool:
+        return self.remote.enqueue_clock_sync(hour, minute, target_epoch=target_epoch)
 
     def stop(self) -> None:
+        self.remote.transport_reset('监测已停止；待发按键已清除')
         self.stop_event.set()
         self.requestInterruption()
 
@@ -83,7 +97,7 @@ class Receiver(QThread):
         monitor = None
         connection = None
         lock = None
-        parser = StreamParser(self.demo)
+        parser = StreamParser(self.demo, control=True)
         index = 0
         last_emit = 0.0
         next_demo = 0.0
@@ -133,7 +147,7 @@ class Receiver(QThread):
                                     connection.reset_input_buffer()
                                 except Exception:
                                     pass
-                            # Strictly read-only: NEVER write commands to MCU/HC-05.
+                            # Existing monitoring remains zero-write unless explicitly enabled.
                             parser.reconnect()
                             transport_connected = True
                             self.state.emit('connected', f'{self.port} 已打开 · 等待有效数据')
@@ -156,27 +170,60 @@ class Receiver(QThread):
                         connection = None
                         transport_connected = False
                         parser.reconnect()
+                        self.remote.transport_reset('串口断开；按键执行结果需确认，请重新启用远程按键')
+                        self.remote_update.emit(self.remote.snapshot())
                         self.state.emit('disconnected', f'{self.port} 断开；等待重连')
                         if not self.reconnect_enabled:
                             break
                         self.stop_event.wait(1)
                         continue
 
+                rejected_before = parser.stats.rejected_source
                 packets = parser.feed(raw)
+                if parser.stats.rejected_source != rejected_before:
+                    self.remote.transport_reset('检测到演示/真实设备来源不符，已禁用远程按键')
                 wrong_prod = parser.pop_wrong_product_count()
                 if wrong_prod:
                     monitor.note_wrong_product()
+                    self.remote.transport_reset('检测到非办公版设备，已禁用远程按键')
                 if packets:
                     batch_id = uuid.uuid4().hex[:10] if len(packets) > 1 else ''
                     # Multiple frames arriving in a single read() burst indicate serial backlog (O-02).
                     is_burst_backlog = len(packets) > 1
                     for packet in packets:
+                        if packet.discontinuity or packet.same_seq_changed:
+                            self.remote.transport_reset('检测到设备重启或数据间断，请重新启用远程按键')
                         monitor.ingest(packet, backlog=is_burst_backlog, batch_id=batch_id)
+                        if monitor.quality.live:
+                            self.remote.observe_telemetry(packet.sample)
                     store.flush()
 
                 stale = monitor.tick()
                 store.flush()
+                self.remote.update_gate(
+                    connected=transport_connected, demo=self.demo, live=monitor.quality.live,
+                    fresh=not stale, wrong_product=monitor.wrong_product_active, now=now,
+                )
+                for ack in parser.pop_control_acks():
+                    self.remote.receive_ack(ack, now)
+                if connection is not None and not self.demo and not self.stop_event.is_set():
+                    # This is the sole serial write site; keys are never retried.
+                    try:
+                        self.remote.write_next(lambda data: connection.write(data), now)
+                    except (serial.SerialException, OSError) as exc:
+                        self.remote.transport_reset('串口写入失败，按键执行结果未知；不会重发')
+                        monitor.gap('串口已断开：' + str(exc))
+                        store.flush()
+                        _safe_close_serial(connection)
+                        connection = None
+                        transport_connected = False
+                        parser.reconnect()
+                        self.state.emit('disconnected', f'{self.port} 写入失败；等待重连')
+                        if not self.reconnect_enabled:
+                            break
+                remote_state = self.remote.snapshot(now)
                 if now - last_emit >= 0.2 or wrong_prod or packets:
+                    self.remote_update.emit(remote_state)
                     self.snapshot.emit({
                         'worker_id': self.worker_id,
                         'sample': monitor.last_live_sample if monitor.last_live_sample is not None else monitor.last,
@@ -190,6 +237,7 @@ class Receiver(QThread):
                         'statistics': asdict(parser.stats),
                         'demo': self.demo,
                         'transport_connected': transport_connected,
+                        'remote': remote_state,
                     })
                     last_emit = now
         except Exception as exc:
@@ -197,6 +245,8 @@ class Receiver(QThread):
             logger.exception('Receiver fatal error: %s', exc)
             self.failure.emit(f'接收或本地保存失败：{exc}')
         finally:
+            self.remote.transport_reset('监测已停止；远程按键已禁用')
+            self.remote_update.emit(self.remote.snapshot())
             _safe_close_serial(connection)
             if monitor is not None:
                 try:

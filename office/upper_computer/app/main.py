@@ -9,7 +9,7 @@ import sys
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description='Office 智能花盆 Windows 本地只读监测台')
+    parser = argparse.ArgumentParser(description='Office 智能花盆 Windows 本地监测与实体按键')
     parser.add_argument('--demo', action='store_true', help='启动独立演示模式')
     parser.add_argument('--data-dir', help='本地SQLite目录，真实/演示数据库始终分开')
     parser.add_argument('--self-check', help='用独立演示数据执行启动自检，写入指定JSON报告后退出')
@@ -74,6 +74,9 @@ def main() -> int:
                 'source': 'demo',
                 'statistics': state.get('statistics', {}),
                 'frozen': bool(getattr(sys, 'frozen', False)),
+                'remote_panel_available': hasattr(window, 'remote_button'),
+                'remote_default_enabled': bool(window._remote_intent),
+                'app_version': '2.1.0',
             }
             window.grab().save(str(check_path.with_suffix('.png')))
             check_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')

@@ -94,7 +94,7 @@ def main():
         'python': sys.version,
         'platform': 'Windows x64',
         'product': 1,
-        'version': '2.0.0',
+        'version': '2.1.0',
         'database_bundled': False,
         'demo_data_bundled': False,
         'hardware_verified': False,

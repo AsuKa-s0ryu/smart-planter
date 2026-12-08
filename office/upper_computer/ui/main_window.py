@@ -25,6 +25,7 @@ from ui.components import Metric, fill_table, label, panel, severity, table
 from ui.device_schematic import DeviceSchematicWidget
 from ui.dialogs import DataManagementDialog, ProfileManagerDialog
 from ui.gauges import AdcThresholdGauge, AlarmRingWidget, FreshnessPill
+from ui.remote_panel import RemoteKeyDialog
 from ui.theme import STYLESHEET, icon
 
 logger = logging.getLogger(LOGGER_NAME)
@@ -51,6 +52,12 @@ class MainWindow(QMainWindow):
         self.user_stopped = False
         self.receiver: Receiver | None = None
         self._worker_gen = 0
+        self.remote_dialog: RemoteKeyDialog | None = None
+        self._remote_state: dict = {}
+        self._remote_intent = False
+        self._remote_notice = ''
+        self._remote_busy_latch = False
+        self._remote_result_before_command = None
         self.query: HistoryQuery | None = None
         self._query_gen = 0
         self.pending_query: str | None = None
@@ -214,9 +221,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(rail_card)
 
         layout.addSpacing(6)
-        footer = label('本地 SQLite · 单向只读遥测\nV2.0 / Office 协议 0x11', 'brandSub')
-        footer.setWordWrap(True)
-        layout.addWidget(footer)
+        self.connection_footer = label('本地 SQLite · 默认只读遥测\nV2.1 / Office 协议 0x11', 'brandSub')
+        self.connection_footer.setWordWrap(True)
+        layout.addWidget(self.connection_footer)
         root.addWidget(sidebar)
 
     def build_connection(self, parent):
@@ -252,12 +259,173 @@ class MainWindow(QMainWindow):
         self.connect_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.connect_button.clicked.connect(self.toggle_connection)
         row.addWidget(self.connect_button)
+        self.remote_button = QPushButton('蓝牙按键')
+        self.remote_button.setAccessibleName('打开 Office 蓝牙实体按键面板')
+        self.remote_button.setToolTip('默认只读；核对实体设备与档案后可手动启用。')
+        self.remote_button.clicked.connect(self.open_remote_keys)
+        row.addWidget(self.remote_button)
         row.addStretch()
         self.freshness_pill = FreshnessPill()
         row.addWidget(self.freshness_pill)
         self.connection_label = label('未连接', 'muted')
         row.addWidget(self.connection_label)
         parent.addWidget(bar)
+
+    def _remote_profile_confirmed(self) -> bool:
+        """Reuse the saved, human-confirmed profile; a dialog cannot bind history."""
+        worker = self.receiver
+        if worker is None or not self.profiles.file.exists():
+            return False
+        profile = self.current_profile()
+        endpoint = str(profile.get('endpoint') or '').strip()
+        return bool(
+            profile.get('confirmed') and not profile.get('archived') and endpoint
+            and profile.get('id') == getattr(worker, 'profile_id', None)
+            and endpoint.casefold() == str(getattr(worker, 'port', '')).strip().casefold()
+            and profile.get('baud') == getattr(worker, 'baud', None)
+        )
+
+    def _remote_source_valid(self) -> bool:
+        state = self.latest or {}
+        mono = self.last_valid_mono
+        return bool(
+            self.receiver is not None and not self.closing and not self.user_stopped
+            and self.transport == 'connected' and not self.failure_reason
+            and not self.demo and self.source.currentIndex() == 0
+            and not getattr(self.receiver, 'demo', True) and not state.get('demo', True)
+            and state.get('sample') is not None and not state.get('stale', True)
+            and state.get('quality_live', False) and not state.get('wrong_product')
+            and mono is not None and 0 <= time.monotonic() - mono <= STALE_SECONDS
+        )
+
+    def _disarm_remote(self, reason: str) -> None:
+        self._remote_intent = False
+        self._remote_busy_latch = False
+        self._remote_notice = reason
+        self._remote_state.update(enabled=False, bound=False, ready=False, busy=False, context=None)
+        if self.receiver is not None:
+            self.receiver.enqueue_remote_enabled(False)
+        if hasattr(self, 'remote_button'):
+            self._refresh_remote_ui()
+
+    def _accept_remote_state(self, payload: dict) -> None:
+        if self._remote_busy_latch and (
+            payload.get('busy') or payload.get('last_result') != self._remote_result_before_command
+        ):
+            self._remote_busy_latch = False
+        self._remote_state = dict(payload)
+
+    @Slot(object)
+    def on_remote_update(self, payload, worker=None, generation=None) -> None:
+        if self.receiver is None or self.closing or not isinstance(payload, dict):
+            return
+        sender = self.sender()
+        if worker is None and sender is not None:
+            worker = sender
+            generation = getattr(sender, 'worker_id', None)
+        if worker is not None and worker is not self.receiver:
+            return
+        if generation is not None and generation != self._worker_gen:
+            return
+        self._accept_remote_state(payload)
+        self._refresh_remote_ui()
+
+    def _refresh_remote_ui(self) -> dict:
+        valid = self._remote_source_valid()
+        profile_confirmed = self._remote_profile_confirmed()
+        if self._remote_intent and not (valid and profile_confirmed):
+            self._disarm_remote('实时连接或设备档案已失效，蓝牙按键已禁用，请重新核对后启用。')
+            return self._remote_view_state
+        state = dict(self._remote_state)
+        enabled = bool(self._remote_intent and state.get('enabled'))
+        state.update(
+            enabled=enabled, bound=bool(state.get('bound') and profile_confirmed),
+            live=valid, fresh=valid, source='demo' if self.demo else 'device',
+            product='wrong_product' if (self.latest or {}).get('wrong_product') else 'office',
+            profile_confirmed=profile_confirmed,
+            ready=bool(enabled and valid and profile_confirmed and state.get('ready')
+                       and state.get('context_fresh', False) and not self._remote_busy_latch),
+            busy=bool(enabled and (state.get('busy') or self._remote_busy_latch)),
+        )
+        if not enabled:
+            state['context'] = None
+        if not profile_confirmed and valid:
+            state['message'] = '请先停止监测，在「设备档案管理」中核对归属、端口和波特率并勾选确认，再重新连接。'
+        elif self._remote_notice:
+            state['message'] = self._remote_notice
+        self._remote_view_state = state
+        if self.remote_dialog is not None:
+            self.remote_dialog.set_state(state)
+        self.remote_button.setToolTip('蓝牙按键已手动启用；关闭按键面板即恢复只读。' if enabled else '默认只读；打开面板核对设备后手动启用。')
+        self.connection_footer.setText(
+            ('本地 SQLite · 蓝牙按键已启用' if enabled else '本地 SQLite · 默认只读遥测')
+            + '\nV2.1 / Office 协议 0x11'
+        )
+        return state
+
+    @Slot()
+    def open_remote_keys(self):
+        if self.remote_dialog is None:
+            self.remote_dialog = RemoteKeyDialog(self)
+            self.remote_dialog.enabled_changed.connect(self._remote_enable_changed)
+            self.remote_dialog.key_pressed.connect(self._remote_key_pressed)
+            self.remote_dialog.sync_clock_requested.connect(self._remote_sync_clock)
+            self.remote_dialog.finished.connect(self._remote_dialog_closed)
+        self._refresh_remote_ui()
+        self.remote_dialog.show()
+        self.remote_dialog.raise_()
+        self.remote_dialog.activateWindow()
+
+    def _remote_dialog_closed(self, _result):
+        self._disarm_remote('按键面板已关闭，连接恢复默认只读；监测继续运行。')
+
+    def _remote_enable_changed(self, enabled: bool):
+        if not enabled:
+            self._disarm_remote('远程按键未启用（只读监测）。')
+            return
+        if not self._remote_source_valid() or not self._remote_profile_confirmed():
+            self._disarm_remote('请先停止监测，在「设备档案管理」中核对并确认当前实体设备归属，再重新连接。')
+            self.set_banner(self._remote_notice, True)
+            return
+        accepted = self.receiver.enqueue_remote_enabled(True, binding_confirmed=True)
+        self._remote_intent = bool(accepted)
+        self._remote_notice = '' if accepted else '设备未接受启用请求，请等待真实 Office 实时数据。'
+        if accepted:
+            self._remote_state.update(enabled=True, bound=True, ready=False, busy=True,
+                                      supported=False, context=None)
+        self._refresh_remote_ui()
+
+    def _remote_can_command(self) -> bool:
+        state = self._refresh_remote_ui()
+        return bool(state.get('enabled') and state.get('supported') and state.get('ready')
+                    and state.get('bound') and not state.get('busy'))
+
+    def _remote_command_enqueued(self, accepted: bool) -> None:
+        self._remote_busy_latch = bool(accepted)
+        self._remote_result_before_command = self._remote_state.get('last_result')
+        if not accepted:
+            self._remote_notice = '设备未接受本次操作；请等待新回执后再操作，不会自动重发。'
+        else:
+            self._remote_notice = ''
+        self._refresh_remote_ui()
+
+    def _remote_key_pressed(self, key: int):
+        if not self._remote_can_command():
+            return
+        context = self._remote_state.get('context') or {}
+        raw = context.get('raw')
+        if not isinstance(raw, int) or isinstance(raw, bool):
+            return
+        self._remote_command_enqueued(self.receiver.enqueue_key(key, raw))
+
+    def _remote_sync_clock(self):
+        if not self._remote_can_command() or (self._remote_state.get('context') or {}).get('state') != 0:
+            return
+        target_epoch = time.time()
+        now = datetime.fromtimestamp(target_epoch)
+        self._remote_command_enqueued(
+            self.receiver.enqueue_clock_sync(now.hour, now.minute, target_epoch=target_epoch)
+        )
 
     def build_overview(self):
         page = QWidget()
@@ -480,6 +648,7 @@ class MainWindow(QMainWindow):
     def source_changed(self):
         if not hasattr(self, 'pages') or self.receiver is not None:
             return
+        self._disarm_remote('数据来源或设备档案已改变，请重新核对后启用。')
         self.demo = self.source.currentIndex() != 0
         builtin = self.source.currentIndex() == 1
         self.port.setEnabled(not builtin)
@@ -536,6 +705,7 @@ class MainWindow(QMainWindow):
     def toggle_connection(self):
         if self.receiver is not None:
             self.user_stopped = True
+            self._disarm_remote('监测正在停止，蓝牙按键已禁用。')
             self.receiver.stop()
             self.connect_button.setEnabled(False)
             self.connect_button.setText('正在断开…')
@@ -549,6 +719,7 @@ class MainWindow(QMainWindow):
         self.last_valid_mono = None
         self.failure_reason = self.last_link_error = None
         self.user_stopped = False
+        self._disarm_remote('新连接默认只读，请核对设备后手动启用。')
         self._worker_gen += 1
         worker_id = self._worker_gen
         profile = self.current_profile()
@@ -575,6 +746,7 @@ class MainWindow(QMainWindow):
         self.receiver.snapshot.connect(self.on_snapshot)
         self.receiver.state.connect(self.on_state)
         self.receiver.failure.connect(self.on_failure)
+        self.receiver.remote_update.connect(self.on_remote_update)
         self.receiver.finished.connect(self.receiver_finished)
         for control in (self.source, self.port, self.baud, self.scan_button, self.reconnect, self.profile_btn):
             control.setEnabled(False)
@@ -603,6 +775,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'diagnostic_values'):
             self.diagnostic_values['连接状态'].setText(label_text)
         if state in ('disconnected', 'stopped'):
+            self._disarm_remote('链路已断开或停止，蓝牙按键已禁用。')
             self.last_valid_mono = None
             if self.latest:
                 self.latest['stale'] = True
@@ -618,6 +791,10 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def on_failure(self, message):
+        sender = self.sender()
+        if sender is not None and sender is not self.receiver:
+            return
+        self._disarm_remote('监测发生故障，蓝牙按键已禁用。')
         self.failure_reason = message
         self.last_valid_mono = None
         if self.latest:
@@ -634,6 +811,10 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def receiver_finished(self):
+        sender = self.sender()
+        if sender is not None and sender is not self.receiver:
+            return
+        self._disarm_remote('监测已停止，蓝牙按键已禁用。')
         worker = self.receiver
         self.receiver = None
         self.connect_button.setEnabled(True)
@@ -677,9 +858,12 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def on_snapshot(self, payload):
+        sender = self.sender()
+        if sender is not None and sender is not self.receiver:
+            return
         if payload.get('demo') != self.demo:
             return
-        if 'worker_id' in payload and self.receiver is not None and payload['worker_id'] != self._worker_gen:
+        if 'worker_id' in payload and payload['worker_id'] != self._worker_gen:
             return
         self.latest = dict(payload)
         # Track monotonic arrival time independently on GUI thread for O-01 watchdog.
@@ -690,6 +874,8 @@ class MainWindow(QMainWindow):
         elif self.latest.get('stale', True) or not self.latest.get('quality_live', True):
             if self.latest.get('quality_code') in ('offline', 'stale', 'wrong_product'):
                 self.last_valid_mono = None
+        if isinstance(payload.get('remote'), dict) and self.receiver is not None:
+            self._accept_remote_state(payload['remote'])
         self.render_snapshot()
 
     def render_snapshot(self):
@@ -711,6 +897,7 @@ class MainWindow(QMainWindow):
             quality_label = 'GUI独立超时：超过3秒未收到新有效数据'
 
         active = sample is not None and not stale and quality_live and not wrong_product
+        self._refresh_remote_ui()
 
         if hasattr(self, 'overview_chart_title'):
             self.overview_chart_title.setText(
@@ -805,7 +992,9 @@ class MainWindow(QMainWindow):
             if not self.failure_reason:
                 self.set_banner(
                     '演示模式运行中 · 模拟数据与真实设备历史隔离。' if self.demo else
-                    '设备数据实时接收中 · 只读监测，控制由板上固件执行。',
+                    ('设备数据实时接收中 · 蓝牙按键已手动启用，控制仍由板上按键路径执行。'
+                     if self._remote_intent and self._remote_state.get('enabled') else
+                     '设备数据实时接收中 · 默认只读监测，可在「蓝牙按键」中核对并启用。'),
                     self.demo,
                 )
         else:
@@ -1102,6 +1291,7 @@ class MainWindow(QMainWindow):
         if self.receiver is not None:
             self.set_banner('请先停止当前监测，再切换或修改设备档案。', True)
             return
+        self._disarm_remote('设备档案正在核对，蓝牙按键已禁用。')
         port = self.port.currentText().split(' · ', 1)[0].strip()
         dlg = ProfileManagerDialog(self.profiles, port, int(self.baud.currentText()), self)
         if dlg.exec():
@@ -1136,6 +1326,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         self.closing = True
+        self._disarm_remote('窗口正在关闭，蓝牙按键已禁用。')
+        if self.remote_dialog is not None:
+            self.remote_dialog.hide()
         self.user_stopped = True
         self.pending_query = None
         self.watchdog_timer.stop()
@@ -1238,7 +1431,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(12)
 
         hdr = QHBoxLayout()
-        ro_badge = label('只读遥测快照 · 所有参数修改请使用设备 LCD 与实体按键', 'muted')
+        ro_badge = label('只读遥测快照 · 参数可通过设备 LCD 或已启用的「蓝牙按键」修改', 'muted')
         ro_badge.setProperty('pill', True)
         hdr.addWidget(ro_badge)
         hdr.addStretch()

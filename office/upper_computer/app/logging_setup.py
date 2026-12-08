@@ -11,7 +11,7 @@ import sys
 import traceback
 import zipfile
 
-APP_VERSION = '2.0.0'
+APP_VERSION = '2.1.0'
 PROTOCOL_VERSION = '0x11'
 LOGGER_NAME = 'smart_planter.office'
 

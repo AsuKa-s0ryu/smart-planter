@@ -1,0 +1,198 @@
+{
+  "firmware_version": "V0.2.7-remote",
+  "protocol_version": "0x11",
+  "compiler": "SDCC : mcs51/z80/z180/r2k/r2ka/r3ka/r4k/r5k/r6k/sm83/tlcs90/ez80/z80n/r800/ds390/pic16/pic14/TININative/ds400/hc08/s08/stm8/pdk13/pdk14/pdk15/mos6502/mos65c02/huc6280/f8/f8l TD- 4.6.5 #17356 (MINGW64)",
+  "opt_code_size": true,
+  "source_hashes": {
+    "generate.py": "7847d170c3b9d2dd8a7da75d31ecd64dc6831cc7f10e30961d4c15edc9dd974a",
+    "telemetry.h": "d1acd93dda860b544f18be21de7c9aae48870ffb40d20b3e0abb6ad6c5d2d360",
+    "remote.h": "8f2875a66efe2e67bddad13ca9ddda8290d2325f620808cafb7ae49aae61ed1d",
+    "planter_office_v27_remote.c": "37b7b1c976595b90b830bcc7c84182cc28e0ee7fcc7938daafe4e632823c901c",
+    "runtime.s": "258dc71a1c276ecd15f732bf357ec6a48a69d8f8577a586c4111542e1ed21f0a"
+  },
+  "builds": [
+    {
+      "variant": "telemetry",
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "exit": 0,
+      "code_bytes": 8145,
+      "code_free_bytes": 47,
+      "stack_start": "0xd0",
+      "stack_available": 48,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          2
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x78",
+          88
+        ],
+        "SSEG": [
+          "0xd0",
+          48
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1fd1",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0xb",
+          0
+        ]
+      },
+      "baud": 9600,
+      "nominal_baud": 9600,
+      "highest_address": 8144,
+      "data_bytes": 8119,
+      "ihx_sha256": "679822e69858ddf440bc4cb56f356e9cbb0de0420a5c91523f4b49c4e91dc6b9",
+      "oseg_end": "0xb",
+      "tm_state_range": "0x0b..0x1f",
+      "ram_layout_verified": true,
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "source_asm_no_movx": true,
+      "linked_movx_sites": [],
+      "non_gptr_movx_sites": [],
+      "no_telemetry_movx": true,
+      "hex_sha256": "955aec8e62892a95ad05086aafdca0a44cf6b56cbb09d2696f1462bd9674edb5",
+      "release_hex": "v027/office_v27_remote_11M0592_9600.hex"
+    },
+    {
+      "variant": "telemetry",
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "exit": 0,
+      "code_bytes": 8158,
+      "code_free_bytes": 34,
+      "stack_start": "0xd0",
+      "stack_available": 48,
+      "code_size_limit": 8192,
+      "opt_code_size": true,
+      "external_ram_bytes": 0,
+      "memory_bounds": {
+        "REG_BANK_0": [
+          "0x0",
+          8
+        ],
+        "REG_BANK_1": [
+          "0x8",
+          0
+        ],
+        "REG_BANK_2": [
+          "0x10",
+          0
+        ],
+        "REG_BANK_3": [
+          "0x18",
+          0
+        ],
+        "OSEG": [
+          "0x8",
+          3
+        ],
+        "BSEG_BYTES": [
+          "0x20",
+          2
+        ],
+        "DSEG": [
+          "0x0",
+          107
+        ],
+        "ISEG": [
+          "0x78",
+          88
+        ],
+        "SSEG": [
+          "0xd0",
+          48
+        ],
+        "XSEG": [
+          "0x1",
+          0
+        ],
+        "PSEG": [
+          "0x1",
+          0
+        ],
+        "XISEG": [
+          "0x1",
+          0
+        ],
+        "XINIT": [
+          "0x1fde",
+          0
+        ],
+        "IABS": [
+          "0x0",
+          0
+        ],
+        "BIT_BANK": [
+          "0xb",
+          0
+        ]
+      },
+      "baud": 2403.846153846154,
+      "nominal_baud": 2400,
+      "highest_address": 8157,
+      "data_bytes": 8132,
+      "ihx_sha256": "f7486dc3600923e0ff82ad67a3afe2f2cbbc8384462a5345a9c4d4d2e3766aa7",
+      "oseg_end": "0xb",
+      "tm_state_range": "0x0b..0x1f",
+      "ram_layout_verified": true,
+      "standard_internal_startup_preserved": true,
+      "zero_byte_external_runtime": true,
+      "source_asm_no_movx": true,
+      "linked_movx_sites": [],
+      "non_gptr_movx_sites": [],
+      "no_telemetry_movx": true,
+      "hex_sha256": "77d2a4ca998755ef13f1ca18b4a4153b48dc610850c582b92cd8a8777b2db8be",
+      "release_hex": "v027/office_v27_remote_12MHz_2400.hex"
+    }
+  ],
+  "within_8kb": true
+}
