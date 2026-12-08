@@ -1,0 +1,99 @@
+{
+  "delivery_date": "2026-12-08",
+  "baseline_sha": "f8940c718c02048e06446cb15cafebefc0c24e17",
+  "branch": "main",
+  "delivery_root": "D:\\温度计PCB\\SmartPlanter_最终交付",
+  "protected_files_verified": {
+    "count": 27,
+    "differences": 0,
+    "passed": true
+  },
+  "hardware_acceptance": {
+    "HW-01_office_physical_board": "HARDWARE_PENDING",
+    "HW-02_elderly_physical_board": "HARDWARE_PENDING",
+    "statement": "软件技术整改、视觉升级、动态交互及可执行的软件/机器码测试已经完成；真实HC-05、电平、探头、水泵及实体装置验收仍需现场执行。"
+  },
+  "products": {
+    "office": {
+      "name": "Office 智能花盆监测台",
+      "protocol": "0x11",
+      "pc_version": "2.0.0",
+      "pytest_passed": 97,
+      "pytest_failed": 0,
+      "recommended_firmware": "V0.2.6",
+      "preserved_firmware": ["V0.2.5", "V0.2.4"],
+      "firmware_hex": {
+        "11M0592_9600": {
+          "repo_path": "office/firmware/telemetry/release/v026/office_v26_telemetry_11M0592_9600.hex",
+          "code_bytes": 8052,
+          "code_free_bytes": 140,
+          "stack_available": 55,
+          "sha256": "66475a8d5b01f01bd6b3dd5ca38718032253fac90e613150df32c97643d1eb91"
+        },
+        "12MHz_2400": {
+          "repo_path": "office/firmware/telemetry/release/v026/office_v26_telemetry_12MHz_2400.hex",
+          "code_bytes": 8065,
+          "code_free_bytes": 127,
+          "stack_available": 55,
+          "sha256": "280e5ce7103aa76e15b1e162b82db1c954a597ac8647e17ad87513565a35c11b"
+        }
+      },
+      "standalone_exe": {
+        "filename": "OfficePlanterMonitor.exe",
+        "tracked_in_git": false,
+        "size_bytes": 55506954,
+        "sha256": "f141edeb94ecc112c92f1bdbc27ad15273840471b5fa5eb824a835219b2fa760",
+        "chinese_path_smoke_passed": true
+      }
+    },
+    "elderly": {
+      "name": "安心养护｜CareBloom",
+      "protocol": "0x21",
+      "pc_version": "2.0.0",
+      "pytest_passed": 94,
+      "pytest_failed": 0,
+      "recommended_firmware": "V1.0.4",
+      "preserved_firmware": ["V1.0.3", "V1.0.2"],
+      "firmware_hex": {
+        "11M0592_9600": {
+          "repo_path": "elderly/firmware/telemetry/release/v104/elderly_v104_telemetry_11M0592_9600.hex",
+          "code_bytes": 8086,
+          "code_free_bytes": 106,
+          "stack_available": 56,
+          "sha256": "8f3583132b844cc894ceee53a2b46d6c58ac0764d540140ee97b6327fd6b2111"
+        },
+        "12MHz_2400": {
+          "repo_path": "elderly/firmware/telemetry/release/v104/elderly_v104_telemetry_12MHz_2400.hex",
+          "code_bytes": 8099,
+          "code_free_bytes": 93,
+          "stack_available": 56,
+          "sha256": "f4930d6235dbb1fe8ab8ab44fb9e489e3a0bf97274764993fbc0cc0cb2667fdf"
+        }
+      },
+      "standalone_exe": {
+        "filename": "CareBloom.exe",
+        "tracked_in_git": false,
+        "size_bytes": 55526882,
+        "sha256": "d98368b7ba91c5d08ffb566f2c9a7fa433c511baf518b65a929e856a6065c73a",
+        "chinese_path_smoke_passed": true
+      }
+    }
+  },
+  "stress_benchmark": {
+    "accelerated_simulation": true,
+    "office_100k_fps": 613.7,
+    "office_1m_query_sec": 3.79,
+    "elderly_100k_fps": 752.5,
+    "elderly_1m_query_sec": 2.489,
+    "both_sqlite_integrity_ok": true
+  },
+  "visual_and_motion_acceptance": {
+    "review_rounds": 3,
+    "final_screenshots_verified": 25,
+    "frozen_exe_screenshots_verified": 2,
+    "demo_videos": [
+      "Office_动态交互演示_DEMO.mp4",
+      "CareBloom_动态交互演示_DEMO.mp4"
+    ]
+  }
+}

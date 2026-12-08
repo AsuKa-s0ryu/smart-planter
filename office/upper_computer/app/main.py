@@ -23,7 +23,7 @@ def main() -> int:
         args.demo = True
 
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from PySide6.QtGui import QFont
+    from PySide6.QtGui import QFont, QFontDatabase
     import pyqtgraph as pg
     from app.paths import resolve_data_dir, log_dir
     from app.logging_setup import setup_logging, install_excepthook
@@ -31,6 +31,11 @@ def main() -> int:
     app = QApplication(sys.argv[:1])
     app.setApplicationName('Office Planter Monitor')
     app.setOrganizationName('Smart Planter Office')
+    windir = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts'
+    for fname in ('msyh.ttc', 'msyhbd.ttc', 'segoeui.ttf', 'segoeuib.ttf'):
+        fpath = windir / fname
+        if fpath.exists():
+            QFontDatabase.addApplicationFont(str(fpath))
     app.setFont(QFont('Microsoft YaHei UI', 9))
     pg.setConfigOptions(antialias=True, background='#fffef9', foreground='#5e7165')
 

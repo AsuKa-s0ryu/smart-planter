@@ -2,21 +2,25 @@
 
 基于 STC89C52 的两个独立应用版本。硬件工程采用嘉立创EDA专业版 `.epro2` 格式，固件采用 SDCC/mcs51。
 
-| 项目 | 办公桌版 office | 老年人版 elderly |
+| 项目 | 办公桌版 office | 老年人版 elderly（安心养护｜CareBloom） |
 |---|---|---|
-| 当前固件 | V0.2.4 | V1.0.2（源码文件名仍带 v10） |
-| 主要定位 | 桌面植物养护、时钟与闹钟 | 默认自动养护、一键手动浇水、温度提醒 |
+| 原始稳定固件（零修改保留） | V0.2.4 (`office/firmware/`) | V1.0.2 (`elderly/firmware/`，源码文件名沿用 v10) |
+| 推荐蓝牙遥测固件 | **V0.2.6**（协议 `0x11`，`office/firmware/telemetry/release/v026/`） | **V1.0.4**（协议 `0x21`，`elderly/firmware/telemetry/release/v104/`） |
+| 桌面上位机 | **Office 智能花盆监测台 V2.0** (`office/upper_computer/`) | **安心养护｜CareBloom V2.0** (`elderly/upper_computer/`) |
+| 主要定位 | 办公桌面精密植物监测、时钟、本地闹钟与历史趋势 | 居家适老化大字陪伴、默认自动养护、一键手动浇水与温度提醒 |
 | 独立时钟 | DS1302 | 原理图中已删除，使用单片机软件计时 |
-| 参数存储 | 24C02 | 原理图中已删除，参数在RAM中，重启恢复默认值 |
+| 参数存储 | 24C02 EEPROM | 原理图中已删除，参数在 RAM 中，重启恢复默认值 |
 | 老年人版删除模块的决定 | 不适用于此版 | 仅适用于此版 |
 
 ## 目录
 
-- `office/hardware/`：办公版确定工程。
-- `office/firmware/`：办公室版代码、两个晶振版本的HEX、测试及说明。
-- `elderly/hardware/`：用户提供的老年人版 FINAL 工程。
-- `elderly/firmware/`：老年人版代码、两个晶振版本的HEX、测试及说明。
-- `docs/`：硬件状态、文件来源、校验值及验证记录。
+- `office/hardware/`：办公版确定硬件工程（受保护只读）。
+- `office/firmware/`：办公版原版 V0.2.4 与 `telemetry/` 遥测固件（推荐 V0.2.6，保留 V0.2.5）。
+- `office/upper_computer/`：Office 智能花盆监测台 V2.0（PySide6 独立 Windows 上位机）。
+- `elderly/hardware/`：老年人版 FINAL 硬件工程（受保护只读）。
+- `elderly/firmware/`：老年人版原版 V1.0.2 与 `telemetry/` 遥测固件（推荐 V1.0.4，保留 V1.0.3）。
+- `elderly/upper_computer/`：安心养护｜CareBloom V2.0（PySide6 适老化独立 Windows 上位机）。
+- `docs/`：硬件状态、文件来源校验与 `docs/phase3/` 完整技术整改、视觉复审、固件资源及现场验收文档。
 
 硬件工程按用户确认的归属存放。办公版原工程内部仍沿用“老年版本”的历史标题，该标题不作为区分两个产品的依据；原工程字节未改动，原始文件名与SHA-256见 `docs/source_manifest.json`。
 
