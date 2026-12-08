@@ -1,0 +1,45 @@
+{
+  "firmware": "V1.0.5-remote",
+  "protocol": "0x21 + C7/D7",
+  "source_hashes": {
+    "generate.py": "a1dbd1cda72afec7ef52ef7f5d670d79c3030dc944f81c50e25a9e2487d039f6",
+    "remote.h": "9c7b5dfdcb1a025fa704a2254b2cc35374fee9b42d5791f106a954be20eec28f",
+    "telemetry.h": "fcf3e47bf873abc52e23a275aad6950405d39aef07c25e4ed04fdd3c1fef69cd",
+    "planter_elderly_v105_remote.c": "356e0f2a0b53a0dc8165eceb7b020e69d6906cd0c5764c6aba08f7ae74049a29",
+    "elderly_control_v105_remote.h": "8922b99c568e28cdd59a68dfb14e7a47f339315ec8567c07318ca5dc3a24e0a4",
+    "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+  },
+  "compiler": "SDCC : mcs51/z80/z180/r2k/r2ka/r3ka/r4k/r5k/r6k/sm83/tlcs90/ez80/z80n/r800/ds390/pic16/pic14/TININative/ds400/hc08/s08/stm8/pdk13/pdk14/pdk15/mos6502/mos65c02/huc6280/f8/f8l TD- 4.6.5 #17356 (MINGW64)",
+  "builds": [
+    {
+      "frequency": 11059200,
+      "tag": "11M0592",
+      "nominal_baud": 2400,
+      "code_bytes": 8152,
+      "flash_free": 40,
+      "stack_start": "0xcf",
+      "stack_bytes": 49,
+      "exit": 0,
+      "linked_movx": [],
+      "highest_address": 8151,
+      "ram_layout_verified": true,
+      "hex": "elderly_v105_remote_11M0592_2400.hex",
+      "sha256": "b4599c49183ccda690fda78e464d17f94633ae43c847fb8df709937073b22d12"
+    },
+    {
+      "frequency": 12000000,
+      "tag": "12MHz",
+      "nominal_baud": 2400,
+      "code_bytes": 8165,
+      "flash_free": 27,
+      "stack_start": "0xcf",
+      "stack_bytes": 49,
+      "exit": 0,
+      "linked_movx": [],
+      "highest_address": 8164,
+      "ram_layout_verified": true,
+      "hex": "elderly_v105_remote_12MHz_2400.hex",
+      "sha256": "39e676c354e15bc287355c9be7b3de8ee9f1da3608b832ba4bd63fac61b7d4ae"
+    }
+  ]
+}

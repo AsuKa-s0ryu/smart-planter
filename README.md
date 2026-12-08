@@ -5,8 +5,8 @@
 | 项目 | 办公桌版 office | 老年人版 elderly（安心养护｜CareBloom） |
 |---|---|---|
 | 原始稳定固件（零修改保留） | V0.2.4 (`office/firmware/`) | V1.0.2 (`elderly/firmware/`，源码文件名沿用 v10) |
-| 推荐蓝牙遥测固件 | **V0.2.6**（协议 `0x11`，`office/firmware/telemetry/release/v026/`） | **V1.0.4**（协议 `0x21`，`elderly/firmware/telemetry/release/v104/`） |
-| 桌面上位机 | **Office 智能花盆监测台 V2.0** (`office/upper_computer/`) | **安心养护｜CareBloom V2.0** (`elderly/upper_computer/`) |
+| 推荐蓝牙遥测固件 | **V0.2.6**（协议 `0x11`，`office/firmware/telemetry/release/v026/`） | **V1.0.5 蓝牙按键版**（协议 `0x21` + `C7/D7`，`elderly/firmware/remote/release/v105/`） |
+| 桌面上位机 | **Office 智能花盆监测台 V2.0** (`office/upper_computer/`) | **安心养护｜CareBloom V2.1** (`elderly/upper_computer/`) |
 | 主要定位 | 办公桌面精密植物监测、时钟、本地闹钟与历史趋势 | 居家适老化大字陪伴、默认自动养护、一键手动浇水与温度提醒 |
 | 独立时钟 | DS1302 | 原理图中已删除，使用单片机软件计时 |
 | 参数存储 | 24C02 EEPROM | 原理图中已删除，参数在 RAM 中，重启恢复默认值 |
@@ -76,3 +76,7 @@ cd elderly/firmware
 固件当前使用SDCC；不承诺源码可直接由Keil C51编译。生成的中间文件排除在Git跟踪之外，两个频率的HEX作为交付固件保留。
 
 本仓库用于个人项目归档。第三方基础工程来源说明见 `SOURCES.md`；未擅自为第三方资料指定开源许可证。
+
+## Elderly 蓝牙按键（2026-12-09）
+
+新增独立 [V1.0.5 HEX 与固件源码](elderly/firmware/remote/README.md)，保留旧版。CareBloom「今日养护 → 蓝牙按键与设备设置」支持 S1 浇水/停止、S2 详情及长按检查恢复、S3 静音、S4 长按设置和菜单四键。默认关闭，设备能力回执通过后使用；按键继续遵守原有保护。沿用用户已经调好的 Office 蓝牙模块参数。详见 [使用与验证说明](elderly/upper_computer/docs/REMOTE_CONTROL.md)。

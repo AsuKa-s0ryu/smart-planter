@@ -465,7 +465,7 @@ class HelpPage(QWidget):
 
         faq_card, faq_box = panel()
         sections = [
-            ("先连接设备", "确认HC-05经典蓝牙已与Windows配对，在连接窗口选择对应SPP COM口与速率。打开端口后还需等待有效Elderly数据。12MHz遥测使用2400bps；11.0592MHz使用9600bps。HC-05模块自身的UART速率也必须匹配，电脑选速率不能代替模块配置。"),
+            ("先连接设备", "沿用已经配对和调好的 Office HC-05，在连接窗口选择对应SPP COM口。新版V1.0.5两种晶振均使用2400bps，无需重新配置模块。打开端口后还需等待有效Elderly数据；旧版11.0592MHz遥测固件才用9600bps。"),
             ("为什么不浇水", "可能正在等待土壤吸收、确认持续干燥、检查温度，或处于低温、传感器、次数限制与设置保护。以首页的实际原因及设备LCD为准。高温本身不会额外触发浇水。没有水位传感器，次数限制不能证明水箱缺水。"),
             ("设备时间与断电", "设备的软件时钟上电从12:00:00开始，不是准确日历；Elderly不使用DS1302和24C02。参数只在RAM，断电后恢复默认值。历史使用电脑收到时间，设备tick单独保存；未连接时段不会自动补齐。"),
         ]
@@ -478,7 +478,7 @@ class HelpPage(QWidget):
 
         param_card, param_box = panel()
         param_box.addWidget(label("当前设备参数（只读）", "heading"))
-        self.parameters = label("尚未读取当前设备参数。所有参数修改请使用设备LCD与实体按键。")
+        self.parameters = label("尚未读取当前设备参数。可在「今日养护」使用蓝牙按键进入设备设置。")
         param_box.addWidget(self.parameters)
         self.profile = label("设备档案尚未选择。", "secondary")
         param_box.addWidget(self.profile)
@@ -526,12 +526,12 @@ class HelpPage(QWidget):
                 f"干燥阈值 {p.dry_limit}；湿润阈值 {p.wet_limit}（归一化干燥度ADC）；{direction}\n"
                 f"温度确认 {p.confirm_ticks / 100:g}秒；连续干燥确认 {p.dry_confirm_ticks / 100:g}秒；采样新鲜度 {p.fresh_ticks / 100:g}秒\n"
                 f"固件 {p.version_major}.{p.version_minor}.{p.version_patch} Telemetry；参数代次 {p.param_revision}；参数快照tick {p.uptime}\n"
-                "只读显示；重启恢复默认，请使用设备按键修改。"
+                "此处显示已生效参数；可在今日养护使用蓝牙按键修改，重启恢复默认。"
             )
             if not view.quality.live:
                 self.parameters.setText("以下为上次读取的参数，当前设备状态未知。\n" + self.parameters.text())
         else:
-            self.parameters.setText("尚未读取与当前设备状态匹配的参数；不以默认数值冒充实测。\n所有参数修改请使用设备LCD与实体按键。")
+            self.parameters.setText("尚未读取与当前设备状态匹配的参数。\n可在今日养护使用蓝牙按键，或使用设备实体按键修改。")
         self.profile.setText(
             f"来源：{'演示数据' if demo else '真实设备入口'}；产品2／协议1\n设备名称：{profile_name}\n"
             f"本地档案ID：{profile_id}（不是硬件唯一ID）\n数据目录：{root}"
@@ -555,5 +555,5 @@ class HelpPage(QWidget):
                 f"最近控制采样报告年龄：温度 {progress.temp_report_age / 100:g}秒、土壤 {progress.soil_report_age / 100:g}秒。失败报告也会更新年龄，年龄小不代表测量有效。",
                 f"进度快照tick {progress.uptime}；温度确认剩余 {'未进行' if progress.temp_remaining == 65535 else str(progress.temp_remaining / 100) + '秒'}；干燥确认剩余 {'未进行' if progress.dry_remaining == 65535 else str(progress.dry_remaining / 100) + '秒'}",
             ]
-        text.append("DS1302／24C02：此固件不使用；电脑不发送水泵或参数控制命令。")
+        text.append("DS1302／24C02：此固件不使用；V1.0.5支持蓝牙实体按键，参数与时钟保存在RAM。")
         self.diagnostics.setText("\n".join(text))

@@ -11,6 +11,7 @@ from serial.tools import list_ports
 from database.store import Store
 from protocol.frame import Status, StreamParser
 from services.monitor import Monitor
+from services.remote import RemoteSession
 
 LOGGER = logging.getLogger("smart_planter.elderly.worker")
 
@@ -37,6 +38,7 @@ class Receiver(QThread):
         scenario="normal",
         scenario_gen=0,
         serial_factory=None,
+        remote=None,
     ):
         super().__init__()
         self.path, self.profile_id = path, profile_id
@@ -49,8 +51,11 @@ class Receiver(QThread):
         self._scenario_gen = int(scenario_gen)
         self.valid_frames = 0
         self._batch_number = 0
+        self.remote = remote if remote is not None else RemoteSession()
+        self._remote_segment = None
 
     def request_stop(self):
+        self.remote.transport_reset('监测已停止，蓝牙按键已关闭')
         self.stop_event.set()
         self._wake_event.set()
 
@@ -83,7 +88,7 @@ class Receiver(QThread):
             monitor = Monitor(store)
             if monitor.recovery_summary.get("recovered_sessions"):
                 LOGGER.warning("Recovered prior abrupt CareBloom session: %s", monitor.recovery_summary)
-            parser = StreamParser(demo=self.demo)
+            parser = StreamParser(demo=self.demo, control=True)
             if self.demo and not self.port:
                 self._demo_loop(monitor, parser)
             else:
@@ -93,6 +98,7 @@ class Receiver(QThread):
             LOGGER.exception("Receiver run failed")
             self.failure.emit(f"接收或本地保存失败：{error}")
         finally:
+            self.remote.transport_reset()
             if monitor is not None:
                 try:
                     monitor.close_session("监测已停止", clean=not had_failure)
@@ -140,11 +146,24 @@ class Receiver(QThread):
                 utc=utc, mono=mono, fault_key="source_error",
             )
             self.connection.emit("source_error", "数据来源不符，已拒收")
+        if self._remote_segment is not None and self._remote_segment != monitor.segment:
+            self.remote.transport_reset('设备数据连续性已改变，请重新启用蓝牙按键')
+        self._remote_segment = monitor.segment
+        self._update_remote_gate(monitor, mono)
+        for ack in parser.control_acks:
+            self.remote.receive_ack(ack, mono)
+        parser.control_acks.clear()
         monitor.store.flush()
         self.statistics.emit(asdict(parser.stats))
         self.snapshot.emit(monitor.view(mono, scenario_gen=scenario_gen))
         if packets:
             self.saved.emit()
+
+    def _update_remote_gate(self, monitor, mono=None):
+        view = monitor.view(mono)
+        self.remote.update_gate(connected=not self.stop_event.is_set() and not monitor.offline,
+                                demo=self.demo, live=view.quality.live,
+                                received_mono=view.received_mono, now=mono)
 
     def _serial_loop(self, monitor, parser):
         while not self.stop_event.is_set():
@@ -156,6 +175,7 @@ class Receiver(QThread):
                     parity="N", stopbits=1, timeout=.1, write_timeout=.1,
                 )
                 connection.reset_input_buffer()
+                self.remote.transport_reset()
                 parser.reset()
                 monitor.continuity.reset()
                 self.connection.emit("waiting", "端口已打开，等待有效Elderly数据")
@@ -174,13 +194,17 @@ class Receiver(QThread):
                         self.snapshot.emit(monitor.poll())
                         monitor.store.flush()
                         last_expired = True
+                    self._update_remote_gate(monitor)
+                    self.remote.write_next(lambda outgoing: connection.write(outgoing))
             except (serial.SerialException, OSError) as error:
+                self.remote.transport_reset('蓝牙连接已中断，操作结果需重新确认')
                 LOGGER.warning("Serial link interrupted (%s): %s", self.port, error)
                 monitor.disconnect(f"串口已中断：{error}", fault_key="reconnecting")
                 parser.reset()
                 self.snapshot.emit(monitor.poll())
                 self.connection.emit("reconnecting", "蓝牙连接中断，正在重试；当前状态未知")
             finally:
+                self.remote.transport_reset()
                 if connection is not None:
                     try:
                         connection.close()

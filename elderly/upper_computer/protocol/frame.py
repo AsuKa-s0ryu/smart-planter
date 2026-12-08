@@ -1,4 +1,4 @@
-"""Elderly protocol 0x21 codec with complete semantic validation against V1.0.3/V1.0.4 C firmware (E-03)."""
+"""Elderly protocol 0x21 codec for V1.0.3/V1.0.4/V1.0.5 and optional key ACKs."""
 from dataclasses import asdict, dataclass
 import struct
 
@@ -256,7 +256,7 @@ def _validate_status(r: Status) -> None:
 
 
 def _validate_parameters(r: Parameters) -> None:
-    if r.capabilities != 0 or r.uart_profile not in (0, 1):
+    if r.capabilities != 0 or r.uart_profile not in (0, 1, 2) or (r.uart_profile == 2 and r.version_patch != 5):
         raise ValueError("能力或构建档保留值不支持")
     if not (5 <= r.low <= 20 and 25 <= r.high <= 45 and 1 <= r.seconds <= 5 and 1 <= r.gap <= 120):
         raise ValueError("设备参数越界")
@@ -266,7 +266,7 @@ def _validate_parameters(r: Parameters) -> None:
         raise ValueError("设备确认时限不能为零")
     if r.retry_max != 3 or r.seconds_max != 5 or r.seconds > r.seconds_max or r.hysteresis_raw != 32:
         raise ValueError("设备安全保护常量字段越界")
-    if r.version_major != 1 or r.version_minor != 0 or r.version_patch not in (3, 4):
+    if r.version_major != 1 or r.version_minor != 0 or r.version_patch not in (3, 4, 5):
         raise ValueError("不支持的Elderly固件版本号")
 
 
@@ -351,6 +351,8 @@ def decode(frame: bytes) -> Packet:
 
 @dataclass
 class Statistics:
+    control_acks: int = 0
+    control_errors: int = 0
     received: int = 0
     crc_errors: int = 0
     bad_lengths: int = 0
@@ -365,14 +367,17 @@ class Statistics:
 
 
 class StreamParser:
-    def __init__(self, *, demo=False):
+    def __init__(self, *, demo=False, control=False):
         self.demo = demo
+        self.control = control
+        self.control_acks = []
         self.buffer = bytearray()
         self.stats = Statistics()
         self.last = None
 
     def reset(self):
         self.buffer.clear()
+        self.control_acks.clear()
         self.last = None
 
     def feed(self, data: bytes) -> list[Packet]:
@@ -386,6 +391,24 @@ class StreamParser:
         packets = []
         while True:
             start = self.buffer.find(HEADER)
+            ack_at = self.buffer.find(b'\xd7') if self.control else -1
+            if ack_at >= 0 and (start < 0 or ack_at < start):
+                self.stats.discarded_bytes += ack_at
+                del self.buffer[:ack_at]
+                if len(self.buffer) < 7:
+                    break
+                from protocol.control import decode_ack
+                try:
+                    ack = decode_ack(bytes(self.buffer[:7]))
+                except ValueError:
+                    self.stats.control_errors += 1
+                    del self.buffer[0]
+                else:
+                    del self.buffer[:7]
+                    self.stats.control_acks += 1
+                    if len(self.control_acks) < 64:
+                        self.control_acks.append(ack)
+                continue
             if start < 0:
                 keep = 1 if self.buffer[-1:] == HEADER[:1] else 0
                 self.stats.discarded_bytes += len(self.buffer) - keep

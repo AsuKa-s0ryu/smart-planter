@@ -17,11 +17,13 @@ from communication.worker import Receiver
 from database.store import Page, Store
 from services.continuity import Quality
 from services.monitor import View
+from services.remote import RemoteSession
 from tools.simulator import SCENARIOS
 from ui.components import app_icon, button, icon_pixmap, label, local_time
 from ui.connection import ConnectionDialog
 from ui.dialogs import DataManagementDialog
 from ui.pages import CarePage, HelpPage, HomePage, RemindersPage
+from ui.remote_panel import RemotePanel
 from ui.theme import STYLESHEET
 
 LOGGER = logging.getLogger("smart_planter.elderly.ui")
@@ -90,6 +92,7 @@ class MainWindow(QMainWindow):
         self.query_epoch = 0
         self._scenario_gen = 0
         self.receiver = None
+        self.remote = RemoteSession()
         self.jobs = set()
         self._pending_action = None
         self._closing = False
@@ -232,6 +235,13 @@ class MainWindow(QMainWindow):
         self.pages = CurrentStack()
         self.pages.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.home, self.care_page, self.reminders_page, self.help_page = HomePage(), CarePage(), RemindersPage(), HelpPage()
+        self.remote_panel = RemotePanel()
+        self.remote_panel.enable_requested.connect(self._remote_enable)
+        self.remote_panel.key_requested.connect(self._remote_key)
+        self.care_page.layout().insertWidget(0, self.remote_panel)
+        self.remote_shortcut = button('蓝牙按键与设置 →')
+        self.remote_shortcut.clicked.connect(lambda: self.navigate(1))
+        self.home.layout().insertWidget(1, self.remote_shortcut)
         for page in (self.home, self.care_page, self.reminders_page, self.help_page):
             self.pages.addWidget(page)
         content.addWidget(self.pages)
@@ -239,7 +249,7 @@ class MainWindow(QMainWindow):
         self.scroll.setWidget(canvas)
         layout.addWidget(self.scroll, 1)
 
-        self.footer = label("本地保存 · 电脑不控制水泵 · 实体按键继续负责操作", "secondary")
+        self.footer = label("本地保存 · 今日养护中可使用蓝牙按键 · 设备保护持续有效", "secondary")
         layout.addWidget(self.footer)
 
         self.help_page.export_button.clicked.connect(self._export)
@@ -327,7 +337,16 @@ class MainWindow(QMainWindow):
             nav.setMinimumHeight(40 if compact_h else 52)
         for w in (self.brand_widget, self.connection_text, self.header_actions):
             self.header_layout.removeWidget(w)
-        if narrow:
+        self.brand_widget.setVisible(not compact_h)
+        self.connection_text.setVisible(not compact_h)
+        if compact_h:
+            # Keep the source indicator, navigation and scrollable controls
+            # usable in a 200% DPI work area; identity remains in window title.
+            self.header_layout.addWidget(self.header_actions, 0, 0, 1, 2)
+            self.header_layout.setColumnStretch(0, 1)
+            self.header_layout.setColumnStretch(1, 1)
+            self.header_layout.setColumnStretch(2, 0)
+        elif narrow:
             self.header_layout.addWidget(self.brand_widget, 0, 0)
             self.header_layout.addWidget(self.connection_text, 0, 1, Qt.AlignRight | Qt.AlignVCenter)
             self.header_layout.addWidget(self.header_actions, 1, 0, 1, 2)
@@ -401,6 +420,7 @@ class MainWindow(QMainWindow):
         self._request_history()
 
     def _clear_source(self):
+        self.remote.transport_reset('设备来源已切换，蓝牙按键已关闭')
         self.scope = uuid.uuid4().hex
         self.view = None
         self.statistics = {}
@@ -479,7 +499,7 @@ class MainWindow(QMainWindow):
 
     def _start_receiver(self, **kwargs):
         self._connection_fault_key = None
-        self.receiver = Receiver(self.db_path, self.profile_id, demo=self.demo, **kwargs)
+        self.receiver = Receiver(self.db_path, self.profile_id, demo=self.demo, remote=self.remote, **kwargs)
         self.receiver.snapshot.connect(self._snapshot_received)
         self.receiver.connection.connect(self._connection_received)
         self.receiver.statistics.connect(self._statistics_received)
@@ -583,8 +603,18 @@ class MainWindow(QMainWindow):
                 + (view.quality.label if online or not view.quality.live else "数据已过期，当前状态未知")
             )
         self.pages.updateGeometry()
+        self.remote_panel.set_state(self.remote.snapshot())
+
+    def _remote_enable(self, enabled):
+        self.remote.set_enabled(enabled)
+        self.remote_panel.set_state(self.remote.snapshot())
+
+    def _remote_key(self, key, context):
+        self.remote.enqueue_key(key, context)
+        self.remote_panel.set_state(self.remote.snapshot())
 
     def _tick(self):
+        self.remote_panel.set_state(self.remote.snapshot())
         if self._closing:
             running = (self.receiver and self.receiver.isRunning()) or any(j.isRunning() for j in self.jobs)
             timed_out = self._close_started_mono is not None and (time.monotonic() - self._close_started_mono > 4.0)

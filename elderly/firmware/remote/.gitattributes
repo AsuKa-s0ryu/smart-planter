@@ -1,0 +1,3 @@
+# Preserve the exact packihx bytes recorded in BUILD_REPORT.json.
+*.hex binary
+*.json text eol=lf

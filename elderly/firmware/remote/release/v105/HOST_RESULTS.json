@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_hashes": {
+    "generate.py": "a1dbd1cda72afec7ef52ef7f5d670d79c3030dc944f81c50e25a9e2487d039f6",
+    "remote.h": "9c7b5dfdcb1a025fa704a2254b2cc35374fee9b42d5791f106a954be20eec28f",
+    "telemetry.h": "fcf3e47bf873abc52e23a275aad6950405d39aef07c25e4ed04fdd3c1fef69cd",
+    "planter_elderly_v105_remote.c": "356e0f2a0b53a0dc8165eceb7b020e69d6906cd0c5764c6aba08f7ae74049a29",
+    "elderly_control_v105_remote.h": "8922b99c568e28cdd59a68dfb14e7a47f339315ec8567c07318ca5dc3a24e0a4",
+    "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+  },
+  "results": [
+    "actual control/UI/ISR: 2-slot FIFO, boot stop_code=0, all stop causes, true sources, cutoff mailbox, loss/seq wrap, snapshot conflicts, tx_ready freeze, commit/progress PASS",
+    "1,000,000 actual original/derived control + UI + ISR ticks: every c byte, clock/mute/menu, PUMP/LED/BEEP and LCD identical PASS",
+    "continuous event flood: status=120 progress=120 parameter=13 event=120 max status opportunity gap=226 ticks PASS",
+    "RX/ACK, all six keys, 486 baseline/local/remote comparisons, menu commit/cancel, duplicate/stale/busy, cooldown 0..7200 PASS"
+  ]
+}

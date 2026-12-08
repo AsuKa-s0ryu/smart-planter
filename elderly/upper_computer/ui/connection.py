@@ -104,7 +104,7 @@ class ConnectionDialog(QDialog):
         self.identity_warning.hide()
         body.addWidget(self.identity_warning)
 
-        body.addWidget(label("12MHz遥测请选择2400；11.0592MHz请选择9600。模块UART速率也须匹配。COM号并不是永久设备身份。", "secondary"))
+        body.addWidget(label("新版 V1.0.5 两种晶振均选择2400，沿用已调好的 Office 蓝牙。旧版11.0592MHz遥测才用9600。COM号并不是永久设备身份。", "secondary"))
         self.confirm = QCheckBox("我已确认此端口对应所选的实体花盆。")
         self.confirm.setAccessibleName("确认端口对应实体花盆")
         body.addWidget(self.confirm)

@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-09",
+  "firmware": "V1.0.5-remote",
+  "desktop": "CareBloom V2.1",
+  "elderly_tests": {
+    "passed": 125,
+    "includes_real_receiver_and_machine_wire": true
+  },
+  "office_additional_regression": {
+    "unique_tests": 225,
+    "passed_after_retry": 225,
+    "initial_failures": "4 native C tests needed permission for pre-existing D:/tmp test directory",
+    "office_changed_files": []
+  },
+  "qt_visual_checks": {
+    "physical_sizes": [
+      [
+        1366,
+        768
+      ],
+      [
+        1920,
+        1080
+      ]
+    ],
+    "scales": [
+      1,
+      1.5,
+      2
+    ],
+    "scenarios": [
+      "home",
+      "menu",
+      "edit",
+      "offline"
+    ],
+    "source": "simulated contexts in actual Qt widgets; offscreen"
+  },
+  "frozen_validation": {
+    "exe_sha256": "c914fbe2f650e711292f9eb200bac681d204815f67520c032dd4566756757b30",
+    "frozen_v105_parameter_decoder": true,
+    "frozen_uart_profiles_verified": [
+      0,
+      2
+    ],
+    "source_hashes_match": true,
+    "remote_modules_bundled": true,
+    "smoke": [
+      {
+        "started": true,
+        "exit_code": 0,
+        "frozen": true,
+        "data_dir": "D:\\温度计PCB\\elderly_remote_20261209\\frozen_device_data",
+        "demo": false,
+        "statistics": {},
+        "platform": "offscreen",
+        "dpr": 1.0,
+        "logical_size": [
+          1366,
+          768
+        ]
+      },
+      {
+        "started": true,
+        "exit_code": 0,
+        "frozen": true,
+        "data_dir": "D:\\温度计PCB\\elderly_remote_20261209\\frozen_demo_data",
+        "demo": true,
+        "statistics": {
+          "control_acks": 0,
+          "control_errors": 0,
+          "received": 9,
+          "crc_errors": 0,
+          "bad_lengths": 0,
+          "malformed": 0,
+          "office_frames": 0,
+          "unknown_products": 0,
+          "source_errors": 0,
+          "sequence_gaps": 0,
+          "discontinuities": 0,
+          "duplicates": 0,
+          "discarded_bytes": 0
+        },
+        "platform": "offscreen",
+        "dpr": 1.0,
+        "logical_size": [
+          1366,
+          768
+        ]
+      }
+    ]
+  },
+  "hardware_flashed": false,
+  "bluetooth_parameters_changed": false,
+  "limitations": [
+    "New HEX has not been flashed onto actual Elderly board",
+    "No new sensor electrical, RF or pump-load hardware acceptance claim",
+    "8KB flash margin is small; future changes must rerun resource gates"
+  ],
+  "firmware_uart_profiles": {
+    "11M0592": {
+      "baud": 2400,
+      "th1": "F4",
+      "profile": 2
+    },
+    "12MHz": {
+      "baud": 2400,
+      "th1": "F3",
+      "profile": 0
+    }
+  }
+}

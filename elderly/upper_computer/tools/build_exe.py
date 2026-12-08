@@ -41,8 +41,13 @@ def main():
     subprocess.run(command, cwd=ROOT, env=env, check=True)
     exe = output / "CareBloom.exe"
     report = {"exe": str(exe), "bytes": exe.stat().st_size, "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
-              "python": sys.version, "command": command, "product": 2, "version": "2.0.0",
+              "python": sys.version, "command": command, "product": 2, "version": "2.1.0",
               "database_bundled": False, "demo_data_bundled": False, "hardware_verified": False}
+    report['source_sha256'] = {
+        str(p.relative_to(ROOT)).replace('\\', '/'): hashlib.sha256(p.read_bytes()).hexdigest()
+        for folder in ('app', 'ui', 'charts', 'communication', 'protocol', 'services', 'database', 'tools')
+        for p in sorted((ROOT / folder).glob('*.py'))
+    }
     (output / "BUILD_EXE.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("exe", "bytes", "sha256")}, ensure_ascii=False))
 

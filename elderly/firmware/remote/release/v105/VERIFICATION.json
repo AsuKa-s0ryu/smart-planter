@@ -1,0 +1,95 @@
+{
+  "passed": true,
+  "source_hashes": {
+    "generate.py": "a1dbd1cda72afec7ef52ef7f5d670d79c3030dc944f81c50e25a9e2487d039f6",
+    "remote.h": "9c7b5dfdcb1a025fa704a2254b2cc35374fee9b42d5791f106a954be20eec28f",
+    "telemetry.h": "fcf3e47bf873abc52e23a275aad6950405d39aef07c25e4ed04fdd3c1fef69cd",
+    "planter_elderly_v105_remote.c": "356e0f2a0b53a0dc8165eceb7b020e69d6906cd0c5764c6aba08f7ae74049a29",
+    "elderly_control_v105_remote.h": "8922b99c568e28cdd59a68dfb14e7a47f339315ec8567c07318ca5dc3a24e0a4",
+    "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+  },
+  "image_sha256": {
+    "11M0592": "df75f0a74313fb2b81e5d1cc376eb2ce11fd20bab8518093dcfd37734258af4c",
+    "12MHz": "0d03b6d961d01d9fa6073c44039a9f87928a41bf94649ef81962ed3879095db8"
+  },
+  "assembly": [
+    {
+      "tag": "11M0592",
+      "guards": {
+        "tm_capture": {
+          "pre_guard_line_idx": 3,
+          "first_tick_idx": 4,
+          "post_guard_line_idx": 37
+        },
+        "tm_event": {
+          "pre_guard_line_idx": 20,
+          "first_tick_idx": 22,
+          "post_guard_line_idx": 39
+        }
+      },
+      "startup": {
+        "standard_crtclear_bytes": "e4 78 ff f6 d8 fd",
+        "standard_startup_stack_bytes": "75 81 ce",
+        "no_new_startup_instructions": true,
+        "xram_init_and_clear_modules_linked": false
+      },
+      "stack": {
+        "inspected_foreground_call_save_bytes": 17,
+        "inspected_path": [
+          "main",
+          "remote_before",
+          "key_event",
+          "control_manual",
+          "tm_allowance",
+          "control_allowed"
+        ],
+        "startup_return_bytes": 2,
+        "timer2_hardware_and_saved_bytes": 7,
+        "includes_ljmp_tail_calls": true,
+        "scope": "Source-module call-save + ljmp tail-call inspection; linked library internals and all CFG paths not formally bounded."
+      },
+      "foreground_plus_nested_irq_inspected_bytes": 32,
+      "stack_available": 49,
+      "scope": "Conservative source-module call/save inspection; runtime libraries and CFG not formally proved."
+    },
+    {
+      "tag": "12MHz",
+      "guards": {
+        "tm_capture": {
+          "pre_guard_line_idx": 3,
+          "first_tick_idx": 4,
+          "post_guard_line_idx": 37
+        },
+        "tm_event": {
+          "pre_guard_line_idx": 20,
+          "first_tick_idx": 22,
+          "post_guard_line_idx": 39
+        }
+      },
+      "startup": {
+        "standard_crtclear_bytes": "e4 78 ff f6 d8 fd",
+        "standard_startup_stack_bytes": "75 81 ce",
+        "no_new_startup_instructions": true,
+        "xram_init_and_clear_modules_linked": false
+      },
+      "stack": {
+        "inspected_foreground_call_save_bytes": 17,
+        "inspected_path": [
+          "main",
+          "remote_before",
+          "key_event",
+          "control_manual",
+          "tm_allowance",
+          "control_allowed"
+        ],
+        "startup_return_bytes": 2,
+        "timer2_hardware_and_saved_bytes": 7,
+        "includes_ljmp_tail_calls": true,
+        "scope": "Source-module call-save + ljmp tail-call inspection; linked library internals and all CFG paths not formally bounded."
+      },
+      "foreground_plus_nested_irq_inspected_bytes": 32,
+      "stack_available": 49,
+      "scope": "Conservative source-module call/save inspection; runtime libraries and CFG not formally proved."
+    }
+  ]
+}
