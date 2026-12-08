@@ -80,3 +80,58 @@ def test_office_motion_binding_exception_first_and_reduce_motion(app, tmp_path, 
 
     w.close()
     app.processEvents()
+
+
+def test_office_v3_spotlight_carousel_drawers_and_empty_honesty(app, tmp_path, monkeypatch):
+    monkeypatch.setenv('OFFICE_DATA_DIR', str(tmp_path))
+    w = MainWindow(demo=False, auto_start_demo=False)
+    w.resize(1366, 768)
+    w.show()
+    app.processEvents()
+
+    # Empty/offline state: zero fabricated values, zero fabricated sparkline points, drawer collapsed
+    assert w.mini_sparkline._values == []
+    assert not w.drawer_panel.isVisible()
+    assert w.peek_bar.isVisible()
+    assert not w.spotlight._cycle_timer.isActive()
+
+    # Toggle bottom trend drawer expand/collapse cleanly
+    w.set_overview_drawer(True)
+    app.processEvents()
+    assert w.drawer_panel.isVisible() and not w.peek_bar.isVisible()
+    w.set_overview_drawer(False)
+    app.processEvents()
+    assert not w.drawer_panel.isVisible() and w.peek_bar.isVisible()
+
+    # Click-to-promote any board into Spotlight & verify exactly 3 other preview tiles remain visible
+    w.spotlight.select_board(2, manual=True)
+    app.processEvents()
+    assert w.spotlight._active_board == 2
+    assert sum(1 for t in w.spotlight.tiles.values() if t.isVisible()) == 3
+    assert not w.spotlight.tiles[2].isVisible()
+
+    # Embedded right Bluetooth keys drawer opens when MainWindow is visible and disarms on close
+    w.open_remote_keys()
+    app.processEvents()
+    assert w.remote_drawer_frame.isVisible()
+    assert w.remote_dialog.isVisible() and w.remote_dialog._embedded
+    w.remote_dialog.close()
+    app.processEvents()
+    assert not w.remote_drawer_frame.isVisible()
+    assert not w._remote_intent
+
+    # Pinning halts auto-carousel cycling even when live
+    w.on_snapshot({
+        'sample': Sample(temp_raw=389, adc_raw=113, soil=2, mode=1, flags=0, ticks=100),
+        'stale': False, 'received_at': time.time(), 'last_monotonic': time.monotonic(),
+        'quality_code': 'live', 'quality_label': '实时', 'quality_live': True,
+        'statistics': {'frames': 1}, 'demo': False,
+    })
+    app.processEvents()
+    assert w.spotlight._cycle_timer.isActive()
+    w.spotlight.pin_btn.setChecked(True)
+    app.processEvents()
+    assert not w.spotlight._cycle_timer.isActive()
+
+    w.close()
+    app.processEvents()

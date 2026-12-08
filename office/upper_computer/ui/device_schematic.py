@@ -98,9 +98,11 @@ class DeviceSchematicWidget(QWidget):
         return self._timer.isActive()
 
     def _sync_timer(self) -> None:
-        visible = self.isVisible() and not self.window().isMinimized()
+        win = self.window()
+        win_active = bool(win and win.isVisible() and not win.isMinimized())
+        visible = self.isVisible() or (win_active and bool(self.property('stage_hosted')))
         needs_anim = self._online and not self._reduce_motion and (self._pump or self._rf_pulse > 0.02)
-        if visible and needs_anim:
+        if win_active and visible and needs_anim:
             if not self._timer.isActive():
                 self._timer.start()
         else:

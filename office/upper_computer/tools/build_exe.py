@@ -11,34 +11,36 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _generate_office_icon(path: Path) -> bool:
-    """Render a crisp 256x256 Braun/forest-green workstation icon to ICO."""
+    """Generate a crisp 256x256 sunlit botanical icon for OfficePlanterMonitor.exe."""
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     from PySide6.QtCore import Qt, QRectF
-    from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+    from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
     from PySide6.QtWidgets import QApplication
 
     _app = QApplication.instance() or QApplication([])
+    asset = ROOT / 'ui' / 'assets' / 'nav_overview.png'
     pm = QPixmap(256, 256)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    # Rounded forest-green chassis
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
     bg = QPainterPath()
-    bg.addRoundedRect(QRectF(12, 12, 232, 232), 48, 48)
-    p.fillPath(bg, QColor('#1C342B'))
-    p.setPen(QPen(QColor('#365B4C'), 4))
+    bg.addRoundedRect(QRectF(10, 10, 236, 236), 54, 54)
+    grad = QLinearGradient(0, 0, 256, 256)
+    grad.setColorAt(0.0, QColor('#F3FAF5'))
+    grad.setColorAt(1.0, QColor('#D9EFE3'))
+    p.fillPath(bg, grad)
+    p.setPen(QPen(QColor('#9ED4B7'), 5))
     p.drawPath(bg)
-    # Precision gauge arc
-    p.setPen(QPen(QColor('#DCE8E1'), 14, Qt.SolidLine, Qt.RoundCap))
-    p.drawArc(QRectF(56, 56, 144, 144), -40 * 16, 260 * 16)
-    # Botanical sage leaf silhouette inside dial
-    leaf = QPainterPath()
-    leaf.moveTo(128, 86)
-    leaf.cubicTo(164, 96, 170, 142, 128, 174)
-    leaf.cubicTo(86, 142, 92, 96, 128, 86)
-    p.fillPath(leaf, QColor('#4CA978'))
-    p.setPen(QPen(QColor('#1C342B'), 5, Qt.SolidLine, Qt.RoundCap))
-    p.drawLine(128, 108, 128, 166)
+    if asset.is_file():
+        icon_pm = QPixmap(str(asset)).scaled(196, 196, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        p.drawPixmap((256 - icon_pm.width()) // 2, (256 - icon_pm.height()) // 2, icon_pm)
+    else:
+        leaf = QPainterPath()
+        leaf.moveTo(128, 64)
+        leaf.cubicTo(176, 84, 184, 148, 128, 192)
+        leaf.cubicTo(72, 148, 80, 84, 128, 64)
+        p.fillPath(leaf, QColor('#1C9C6B'))
     p.end()
     return pm.save(str(path), 'ICO')
 
@@ -74,6 +76,7 @@ def main():
         '--distpath', str(output),
         '--workpath', str(work / 'work'),
         '--specpath', str(work),
+        '--add-data', str(ROOT / 'ui' / 'assets') + os.pathsep + os.path.join('ui', 'assets'),
         '--exclude-module', 'PyQt5', '--exclude-module', 'PyQt6',
         '--exclude-module', 'matplotlib', '--exclude-module', 'tkinter',
     ]

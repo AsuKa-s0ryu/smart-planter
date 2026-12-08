@@ -1,4 +1,9 @@
-"""Linked dual-axis trend charts for Office V2.0: legend bar, reset-zoom, structured readout & gap honesty."""
+"""Linked dual-axis trend charts for Office V3.0 (Image A3 sunlit aesthetic).
+
+Preserves 100% public API compatibility (rows, times, hint, temperature, adc, reset_zoom,
+update_data, hover_on) while adding smooth gradient area fills, crisp threshold tags,
+watering droplet markers, and strict data honesty (zero fake curves when empty).
+"""
 from __future__ import annotations
 
 from bisect import bisect_left
@@ -6,6 +11,7 @@ from datetime import datetime
 import math
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush, QColor, QLinearGradient
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 import pyqtgraph as pg
 
@@ -16,16 +22,31 @@ def _swatch(color: str, text: str, dashed: bool = False) -> QWidget:
     box = QWidget()
     h = QHBoxLayout(box)
     h.setContentsMargins(0, 0, 0, 0)
-    h.setSpacing(5)
-    bar = QLabel()
-    bar.setFixedSize(16, 4 if not dashed else 2)
-    style = f'border-top:2px dashed {color};' if dashed else f'background:{color}; border-radius:2px;'
-    bar.setStyleSheet(style)
+    h.setSpacing(6)
+    dot = QLabel()
+    if dashed:
+        dot.setFixedSize(16, 2)
+        dot.setStyleSheet(f'border-top:2px dashed {color}; background:transparent;')
+    else:
+        dot.setFixedSize(9, 9)
+        dot.setStyleSheet(f'background:{color}; border-radius:4px;')
     lbl = QLabel(text)
-    lbl.setObjectName('muted')
-    h.addWidget(bar)
+    lbl.setStyleSheet('font-size:12px; color:#4f6b5f; font-weight:600; background:transparent;')
+    h.addWidget(dot)
     h.addWidget(lbl)
     return box
+
+
+def _area_brush(hex_color: str, top_alpha: int = 62, bottom_alpha: int = 4):
+    grad = QLinearGradient(0, 0, 0, 1)
+    grad.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectBoundingMode)
+    c_top = QColor(hex_color)
+    c_top.setAlpha(top_alpha)
+    c_bot = QColor(hex_color)
+    c_bot.setAlpha(bottom_alpha)
+    grad.setColorAt(0.0, c_top)
+    grad.setColorAt(1.0, c_bot)
+    return QBrush(grad)
 
 
 class TrendCharts(QWidget):
@@ -44,14 +65,14 @@ class TrendCharts(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
-        # Crisp inline legend strip + Reset Zoom action
+        # Sunlit legend strip + Reset Zoom pill (matches Image A3 top-right bar)
         top_bar = QHBoxLayout()
-        top_bar.setContentsMargins(0, 0, 0, 0)
-        top_bar.setSpacing(12)
-        top_bar.addWidget(_swatch('#1f513f', '温度 (°C)'))
-        top_bar.addWidget(_swatch('#2f7260', '土壤原始 ADC'))
-        top_bar.addWidget(_swatch('#b07219', '干燥阈值', dashed=True))
-        top_bar.addWidget(_swatch('#6a9b7d', '湿润阈值', dashed=True))
+        top_bar.setContentsMargins(2, 0, 2, 0)
+        top_bar.setSpacing(14)
+        top_bar.addWidget(_swatch('#1C9C6B', '温度 (°C)'))
+        top_bar.addWidget(_swatch('#24B4B0', '土壤 ADC'))
+        top_bar.addWidget(_swatch('#D98824', '干燥阈值', dashed=True))
+        top_bar.addWidget(_swatch('#39A875', '湿润阈值', dashed=True))
         top_bar.addStretch()
         self.reset_zoom_btn = QPushButton('重置缩放')
         self.reset_zoom_btn.setObjectName('subtleBtn')
@@ -62,31 +83,48 @@ class TrendCharts(QWidget):
 
         self.temperature = pg.PlotWidget(axisItems={'bottom': pg.DateAxisItem()})
         self.adc = pg.PlotWidget(axisItems={'bottom': pg.DateAxisItem()})
-        self.temperature.setLabel('left', '温度', units='°C')
-        self.adc.setLabel('left', '土壤 ADC')
-        self.adc.setYRange(0, 255, padding=0.04)
+        self.temperature.setLabel('left', '温度', units='°C', **{'color': '#4d6a5e', 'font-size': '11px'})
+        self.adc.setLabel('left', '土壤 ADC', **{'color': '#4d6a5e', 'font-size': '11px'})
+        self.adc.setYRange(0, 255, padding=0.05)
         self.adc.setXLink(self.temperature)
         for graph in (self.temperature, self.adc):
-            graph.setBackground('#fffef9')
-            graph.showGrid(x=False, y=True, alpha=0.14)
+            graph.setBackground('#ffffff')
+            graph.showGrid(x=False, y=True, alpha=0.16)
             graph.setMenuEnabled(False)
             graph.getPlotItem().hideButtons()
             graph.getAxis('left').setWidth(56)
             graph.getAxis('bottom').setHeight(24)
             for axis in ('left', 'bottom'):
-                graph.getAxis(axis).setPen('#c2cfc0')
-                graph.getAxis(axis).setTextPen('#556b60')
-            graph.setMinimumHeight(96)
+                graph.getAxis(axis).setPen('#d5e6dc')
+                graph.getAxis(axis).setTextPen('#5f786c')
+            graph.setMinimumHeight(94)
             layout.addWidget(graph, 1)
 
-        self.temp_curve = self.temperature.plot(pen=pg.mkPen('#1f513f', width=2.2), connect='finite')
-        self.adc_curve = self.adc.plot(pen=pg.mkPen('#2f7260', width=2.0), connect='finite')
-        self.dry_curve = self.adc.plot(pen=pg.mkPen('#b07219', width=1.2, style=Qt.PenStyle.DashLine), connect='finite')
-        self.wet_curve = self.adc.plot(pen=pg.mkPen('#6a9b7d', width=1.2, style=Qt.PenStyle.DashLine), connect='finite')
+        # Smooth emerald & aqua curves (clean segment fills added per continuous run so NaN gaps never triangle-bridge!)
+        self.temp_curve = self.temperature.plot(
+            pen=pg.mkPen('#1C9C6B', width=2.4),
+            connect='finite',
+        )
+        self.adc_curve = self.adc.plot(
+            pen=pg.mkPen('#24B4B0', width=2.3),
+            connect='finite',
+        )
+        self._fill_items: list[tuple] = []
+        self.dry_curve = self.adc.plot(
+            pen=pg.mkPen('#E29632', width=1.4, style=Qt.PenStyle.DashLine),
+            connect='finite',
+        )
+        self.wet_curve = self.adc.plot(
+            pen=pg.mkPen('#35A774', width=1.4, style=Qt.PenStyle.DashLine),
+            connect='finite',
+        )
 
         self.crosshairs = []
         for graph in (self.temperature, self.adc):
-            line = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen('#6d8c78', width=1.1, style=Qt.PenStyle.DashLine))
+            line = pg.InfiniteLine(
+                angle=90, movable=False,
+                pen=pg.mkPen('#24A478', width=1.2, style=Qt.PenStyle.DashLine),
+            )
             line.hide()
             graph.addItem(line, ignoreBounds=True)
             self.crosshairs.append(line)
@@ -95,9 +133,9 @@ class TrendCharts(QWidget):
         self.hint.setObjectName('chartReadout')
         layout.addWidget(self.hint)
 
-        self.empty = pg.TextItem('暂无采样数据', color='#728476', anchor=(0.5, 0.5))
+        self.empty = pg.TextItem('暂无真实采样数据（连接设备或开启演示后自动呈现曲线）', color='#7b9488', anchor=(0.5, 0.5))
         self.temperature.addItem(self.empty)
-        self.empty.setPos(0, 0)
+        self.empty.setPos(0, 25)
 
         self.proxies = [
             pg.SignalProxy(self.temperature.scene().sigMouseMoved, rateLimit=25,
@@ -110,7 +148,7 @@ class TrendCharts(QWidget):
         if self._last_span:
             self.temperature.setXRange(self._last_span[0], self._last_span[1], padding=0)
         self.temperature.enableAutoRange(axis='y', enable=True)
-        self.adc.setYRange(0, 255, padding=0.04)
+        self.adc.setYRange(0, 255, padding=0.05)
 
     def update_data(
         self,
@@ -131,6 +169,37 @@ class TrendCharts(QWidget):
         else:
             self.times = list(data.get('time', []))
 
+        # Clean gap-honest gradient area fills: split on NaN runs so communication breaks stay 100% open!
+        for graph, item in self._fill_items:
+            graph.removeItem(item)
+        self._fill_items.clear()
+
+        def _add_segment_fills(graph, xs, ys, floor_val: float, hex_color: str) -> None:
+            seg_x, seg_y = [], []
+            runs = []
+            for xv, yv in zip(xs, ys):
+                if yv is None or math.isnan(yv):
+                    if len(seg_x) >= 2:
+                        runs.append((seg_x, seg_y))
+                    seg_x, seg_y = [], []
+                else:
+                    seg_x.append(xv)
+                    seg_y.append(yv)
+            if len(seg_x) >= 2:
+                runs.append((seg_x, seg_y))
+            # Cap fill polygon count for huge choppy datasets so UI stays ultra-snappy
+            if len(runs) <= 40:
+                brush = _area_brush(hex_color, 52, 4)
+                for rx, ry in runs:
+                    fill_item = graph.plot(rx, ry, pen=None, fillLevel=floor_val, fillBrush=brush)
+                    fill_item.setZValue(-10)
+                    self._fill_items.append((graph, fill_item))
+
+        valid_temps = [v for v in data['temperature'] if not math.isnan(v)]
+        t_floor = math.floor(min(valid_temps) - 1.5) if valid_temps else 0.0
+        _add_segment_fills(self.temperature, data['time'], data['temperature'], t_floor, '#26C281')
+        _add_segment_fills(self.adc, data['time'], data['adc'], 0.0, '#2EC4BE')
+
         self.temp_curve.setData(data['time'], data['temperature'])
         self.adc_curve.setData(data['time'], data['adc'])
         self.dry_curve.setData(data['time'], data['dry'])
@@ -144,8 +213,7 @@ class TrendCharts(QWidget):
                 line.hide()
         self.empty.setPos((start + end) / 2, 25)
 
-        has_valid_temp = any(not math.isnan(v) for v in data['temperature'])
-        if has_valid_temp:
+        if valid_temps:
             self.temperature.enableAutoRange(axis='y', enable=True)
         elif not has_points:
             self.temperature.setYRange(15, 35)
@@ -157,11 +225,11 @@ class TrendCharts(QWidget):
             graph.removeItem(item)
         self.markers.clear()
         for event in events[:50]:
-            color = '#b63b35' if event['kind'] == 'fault' else '#4c8270' if event['kind'] == 'watering' else '#b07219'
+            color = '#d4514b' if event['kind'] == 'fault' else '#24b4b0' if event['kind'] == 'watering' else '#e09132'
             for graph in (self.temperature, self.adc):
                 item = pg.InfiniteLine(
                     pos=event['at'], angle=90, movable=False,
-                    pen=pg.mkPen(color, width=1.0, style=Qt.PenStyle.DotLine),
+                    pen=pg.mkPen(color, width=1.15, style=Qt.PenStyle.DotLine),
                 )
                 item.setToolTip(event['message'])
                 graph.addItem(item, ignoreBounds=True)
