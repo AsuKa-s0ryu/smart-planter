@@ -1,4 +1,4 @@
-"""Reusable CareBloom V3.0 UI components with 3D asset integration and porcelain timeline cards."""
+"""Reusable CareBloom V3.1 UI components with standalone rounded accent pills, vector glyphs & A3/A4 timeline cards."""
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QByteArray, Qt
@@ -22,7 +22,7 @@ def label(text="", role=None):
 
 def button(text, *, primary=False, role=None):
     item = QPushButton(text)
-    item.setMinimumHeight(52)
+    item.setMinimumHeight(48)
     item.setCursor(Qt.PointingHandCursor)
     item.setAccessibleName(text)
     if role:
@@ -78,18 +78,30 @@ SHAPES = {
     "chevron_down": '<polyline points="16,24 32,40 48,24" stroke-width="5"/>',
     "chevron_right": '<polyline points="24,16 40,32 24,48" stroke-width="5"/>',
     "refresh": '<path d="M50 32a18 18 0 1 1-5.3-12.7L50 24M50 12v12H38" stroke-width="4.5"/>',
+    "download": '<path d="M32 12v30M20 30l12 12 12-12M14 52h36" stroke-width="4.8"/>',
+    "check_filled": '<circle cx="32" cy="32" r="26" fill="currentColor" stroke="none"/><path d="m20 33 8 8 16-18" stroke="#FFFFFF" stroke-width="5.5"/>',
+    "monitor": '<rect x="8" y="12" width="48" height="32" rx="5" stroke-width="4.2"/><line x1="22" y1="54" x2="42" y2="54" stroke-width="4.5"/><line x1="32" y1="44" x2="32" y2="54" stroke-width="4.5"/>',
 }
 
 TONE_ICON_COLORS = {
-    "normal": "#2E6B52",
+    "normal": "#2E7351",
     "cold": "#235480",
     "hot": "#8E4F0E",
     "fault": "#B4442E",
     "offline": "#5D6E62",
 }
 
+STRIPE_COLORS = {
+    "normal": "#38915E",
+    "cold": "#49A0DC",
+    "hot": "#E5A037",
+    "fault": "#D66045",
+    "offline": "#8D978F",
+    "cleared": "#49A0DC",
+}
 
-def icon_pixmap(name, color="#2E6B52", size=64):
+
+def icon_pixmap(name, color="#2E7351", size=64):
     shape = SHAPES.get(name, SHAPES["normal"]).replace("currentColor", color)
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -117,18 +129,19 @@ def app_icon():
 
 
 class HistoryList(QWidget):
-    """Row-diffing porcelain timeline cards with left semantic stripe, optional 3D icon & right badge (A3/A4)."""
+    """Porcelain timeline cards with standalone rounded vertical colored pill bars (matches A3 & A4 1:1!)."""
 
-    def __init__(self, empty_text):
+    def __init__(self, empty_text, *, inline_rows: bool = False):
         super().__init__()
         self.empty_text = empty_text
+        self._inline_rows = bool(inline_rows)
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(10)
+        self.layout.setSpacing(8 if inline_rows else 10)
         self._empty_label = label(self.empty_text, "secondary")
-        self._empty_label.setStyleSheet("padding: 10px 4px; color: #6B7B70; font-size: 15px;")
+        self._empty_label.setStyleSheet("padding: 12px 6px; color: #6B7B70; font-size: 15px;")
         self.layout.addWidget(self._empty_label)
-        self._pool: list[tuple[QFrame, QLabel, QLabel, QLabel, QLabel, QLabel]] = []
+        self._pool: list[tuple[QFrame, QFrame, QLabel, QLabel, QLabel, QLabel, QLabel]] = []
         self._last_rows: list[tuple[str, str, str, str, str, str]] | None = None
 
     def set_rows(self, rows):
@@ -154,26 +167,56 @@ class HistoryList(QWidget):
             card = QFrame()
             card.setProperty("role", "timelineCard")
             outer = QHBoxLayout(card)
-            outer.setContentsMargins(14, 12, 16, 12)
+            outer.setContentsMargins(14, 10 if self._inline_rows else 12, 16, 10 if self._inline_rows else 12)
             outer.setSpacing(12)
 
+            # Standalone thick rounded vertical pill bar (matches A3 & A4!)
+            bar = QFrame()
+            bar.setFixedSize(9, 28 if self._inline_rows else 42)
+            bar.setStyleSheet("background: #38915E; border-radius: 4.5px;")
+            outer.addWidget(bar, 0, Qt.AlignmentFlag.AlignVCenter)
+
             ico_lbl = QLabel()
-            ico_lbl.setFixedSize(32, 32)
+            ico_lbl.setFixedSize(28 if self._inline_rows else 32, 28 if self._inline_rows else 32)
             ico_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             ico_lbl.hide()
             outer.addWidget(ico_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
 
-            mid = QVBoxLayout()
-            mid.setSpacing(4)
-            h_lbl = label("")
-            h_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E3227;")
-            b_lbl = label("")
-            b_lbl.setStyleSheet("font-size: 15px; color: #364B3E;")
-            f_lbl = label("", "caption")
-            mid.addWidget(h_lbl)
-            mid.addWidget(b_lbl)
-            mid.addWidget(f_lbl)
-            outer.addLayout(mid, 1)
+            if self._inline_rows:
+                # A3 single-line clean horizontal strip: Time·Source | Duration·Reason | Temp·ADC | Badge
+                h_lbl = label("")
+                h_lbl.setWordWrap(False)
+                h_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #1C3125;")
+                b_lbl = label("")
+                b_lbl.setStyleSheet("font-size: 15px; color: #3D5245;")
+                f_lbl = label("", "secondary")
+                f_lbl.setWordWrap(False)
+                f_lbl.setStyleSheet("font-size: 15px; font-weight: 600; color: #2D4336;")
+                outer.addWidget(h_lbl, 0)
+                d1 = QFrame()
+                d1.setFrameShape(QFrame.Shape.VLine)
+                d1.setFixedHeight(18)
+                d1.setStyleSheet("color: #DDD4C4;")
+                outer.addWidget(d1)
+                outer.addWidget(b_lbl, 1)
+                d2 = QFrame()
+                d2.setFrameShape(QFrame.Shape.VLine)
+                d2.setFixedHeight(18)
+                d2.setStyleSheet("color: #DDD4C4;")
+                outer.addWidget(d2)
+                outer.addWidget(f_lbl, 0)
+            else:
+                mid = QVBoxLayout()
+                mid.setSpacing(3)
+                h_lbl = label("")
+                h_lbl.setStyleSheet("font-size: 17px; font-weight: 700; color: #1C3125;")
+                b_lbl = label("")
+                b_lbl.setStyleSheet("font-size: 15px; color: #3D5245;")
+                f_lbl = label("", "caption")
+                mid.addWidget(h_lbl)
+                mid.addWidget(b_lbl)
+                mid.addWidget(f_lbl)
+                outer.addLayout(mid, 1)
 
             badge_lbl = label("", "caption")
             badge_lbl.setWordWrap(False)
@@ -182,14 +225,13 @@ class HistoryList(QWidget):
             outer.addWidget(badge_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
 
             self.layout.addWidget(card)
-            self._pool.append((card, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl))
+            self._pool.append((card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl))
 
         for idx, (title, body, foot, tone, badge, ico) in enumerate(normalized):
-            card, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl = self._pool[idx]
-            if card.property("tone") != tone:
-                card.setProperty("tone", tone)
-                repolish(card)
-            if ico:
+            card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl = self._pool[idx]
+            stripe = STRIPE_COLORS.get(tone, "#38915E")
+            bar.setStyleSheet(f"background: {stripe}; border-radius: 4.5px;")
+            if ico and not self._inline_rows:
                 px = asset_pixmap(ico, 30)
                 if not px.isNull():
                     ico_lbl.setPixmap(px)
@@ -204,7 +246,7 @@ class HistoryList(QWidget):
             f_lbl.setVisible(bool(foot))
             if badge:
                 badge_lbl.setText(badge)
-                pill_tone = "normal" if tone in ("normal", "cleared") else tone
+                pill_tone = "normal" if badge == "记录完整" else ("cold" if tone == "cleared" else tone)
                 badge_lbl.setProperty("tone", pill_tone)
                 repolish(badge_lbl)
                 badge_lbl.show()
@@ -216,17 +258,25 @@ class HistoryList(QWidget):
 
 
 class Pager(QWidget):
-    def __init__(self):
+    def __init__(self, *, compact: bool = False):
         super().__init__()
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 6, 0, 0)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0 if compact else 6, 0, 0)
+        layout.setSpacing(8)
         self.previous = button("‹ 上一页", role="utilPill")
         self.next = button("下一页 ›", role="utilPill")
         self.info = label("每页最多100条", "caption")
+        self.info.setWordWrap(False)
         self.info.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.previous)
-        layout.addWidget(self.info, 1)
-        layout.addWidget(self.next)
+        if compact:
+            self.previous.setMinimumHeight(38)
+            self.next.setMinimumHeight(38)
+            self.info.hide()
+            layout.addWidget(self.previous)
+            layout.addWidget(self.next)
+        else:
+            layout.addWidget(self.previous)
+            layout.addWidget(self.info, 1)
+            layout.addWidget(self.next)
         self.previous.setEnabled(False)
         self.next.setEnabled(False)

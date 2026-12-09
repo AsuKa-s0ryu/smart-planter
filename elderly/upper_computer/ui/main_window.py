@@ -1,15 +1,13 @@
-"""CareBloom V3.0 MainWindow: Morning Tea Courtyard Floating Top Navbar, Horizon Spotlight & Slide-out Remote Drawer.
-
-Preserves 100% of backend lifecycle, scenario_gen isolation, startup crash recovery, fault banner recovery,
-RemoteSession gating, and all elder accessibility guarantees.
-"""
+"""CareBloom V3.1 MainWindow: Exact 1:1 A1–A4 Floating Tea-Courtyard Top Navbar, Full-Viewport Spotlight & Slide-out Remote Drawer."""
 from datetime import datetime
 import logging
+import math
 from pathlib import Path
 import time
 import uuid
 
-from PySide6.QtCore import QDateTime, QLockFile, QSize, QTimer, Qt, Slot
+from PySide6.QtCore import QDateTime, QLockFile, QRectF, QSize, QTimer, Qt, Slot
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox, QDateTimeEdit, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
@@ -20,21 +18,131 @@ from communication.history import HistoryJob
 from communication.worker import Receiver
 from database.store import Page, Store
 from services.care_state import interpret
-from services.continuity import Quality
-from services.monitor import View
 from services.remote import RemoteSession
 from tools.simulator import SCENARIOS
 from ui.assets import asset_icon, asset_pixmap
 from ui.components import app_icon, button, glyph_icon, label, local_time
 from ui.connection import ConnectionDialog
 from ui.dialogs import DataManagementDialog
-from ui.gauges import WellnessStatusPill
 from ui.pages import CarePage, HelpPage, HomePage, RemindersPage
 from ui.remote_panel import RemotePanel
 from ui.theme import STYLESHEET
 
 LOGGER = logging.getLogger("smart_planter.elderly.ui")
 APP_BASE_TITLE = "安心养护｜CareBloom — Elderly Plant Care"
+
+
+class _LiveConnectPill(QPushButton):
+    """Single luminous right-most status & connect pill matching A1–A4 ('● 实时安稳' / '连接设备' / '开始演示')."""
+
+    PALETTE = {
+        "normal": ("#2B7150", "#3D8E67", "#A4F5C8"),
+        "cold": ("#275F8E", "#377BB2", "#A8DCFF"),
+        "hot": ("#C87622", "#E2953D", "#FFE2A6"),
+        "fault": ("#B4442E", "#CE5942", "#FFC4B7"),
+        "demo": ("#2D7755", "#41946D", "#A8F5CA"),
+        "offline": ("#2C7351", "#3D8963", "#D2E6D9"),
+    }
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(text, parent)
+        self._tone = "offline"
+        self._live = False
+        self._reduce_motion = False
+        self._phase = 0.0
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(44)
+        self.setMinimumWidth(116)
+        self._timer = QTimer(self)
+        self._timer.setInterval(80)
+        self._timer.timeout.connect(self._step)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        self._sync_timer()
+        self.update()
+
+    def set_status(self, tone: str, text: str, live: bool = False) -> None:
+        self._tone = tone if tone in self.PALETTE else "offline"
+        self._live = bool(live)
+        self.setText(text)
+        self._sync_timer()
+        self.updateGeometry()
+        self.update()
+
+    def _sync_timer(self) -> None:
+        should_run = self._live and not self._reduce_motion and self.isVisible() and not self.window().isMinimized()
+        if should_run and not self._timer.isActive():
+            self._timer.start()
+        elif not should_run and self._timer.isActive():
+            self._timer.stop()
+            self._phase = 0.0
+
+    def _step(self) -> None:
+        self._phase = (self._phase + 0.13) % (2 * math.pi)
+        self.update()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event) -> None:
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def sizeHint(self) -> QSize:
+        font = QFont("Microsoft YaHei UI", 10)
+        font.setWeight(QFont.Weight.Bold)
+        from PySide6.QtGui import QFontMetrics
+        fm = QFontMetrics(font)
+        return QSize(max(120, fm.horizontalAdvance(self.text()) + 48), 44)
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bg0, bg1, dot = self.PALETTE.get(self._tone, self.PALETTE["offline"])
+        rect = QRectF(1.0, 1.0, self.width() - 2.0, self.height() - 3.5)
+        r = rect.height() / 2.0
+
+        # Soft emerald glow shadow
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(34, 98, 66, 40))
+        p.drawRoundedRect(rect.translated(0, 2.0), r, r)
+
+        grad = QLinearGradient(0, 0, self.width(), 0)
+        grad.setColorAt(0.0, QColor(bg0))
+        grad.setColorAt(1.0, QColor(bg1))
+        if self.underMouse():
+            grad.setColorAt(0.0, QColor(bg0).darker(108))
+            grad.setColorAt(1.0, QColor(bg1).darker(105))
+        p.setPen(QPen(QColor(bg0).darker(115), 1.0))
+        p.setBrush(grad)
+        p.drawRoundedRect(rect, r, r)
+
+        cx, cy = 20.0, rect.center().y()
+        if self._live and not self._reduce_motion:
+            pulse = (math.sin(self._phase) + 1.0) * 0.5
+            ring = QColor(dot)
+            ring.setAlpha(int(130 * (1.0 - pulse * 0.65)))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(ring)
+            rad = 4.5 + pulse * 4.5
+            p.drawEllipse(QRectF(cx - rad, cy - rad, rad * 2, rad * 2))
+
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(dot))
+        p.drawEllipse(QRectF(cx - 4.2, cy - 4.2, 8.4, 8.4))
+
+        p.setPen(QColor("#FFFDF9"))
+        font = QFont("Microsoft YaHei UI", 10)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.drawText(
+            QRectF(32, rect.top(), self.width() - 40, rect.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            self.text(),
+        )
+        p.end()
 
 
 class CurrentStack(QWidget):
@@ -91,7 +199,6 @@ class MainWindow(QMainWindow):
         self.root = Path(data_dir)
         self.demo, self.scenario, self.demo_port = demo, scenario, demo_port
         self.profiles = Profiles(self.root)
-        # C-04: Never silently create a real device profile when launching in pure Demo mode!
         self.profile = None
         if not demo:
             self._ensure_real_profile()
@@ -127,23 +234,23 @@ class MainWindow(QMainWindow):
         shell.setObjectName("shell")
         self._shell_layout = QVBoxLayout(shell)
         layout = self._shell_layout
-        layout.setContentsMargins(20, 14, 20, 10)
+        layout.setContentsMargins(20, 14, 20, 8)
         layout.setSpacing(12)
         self.setCentralWidget(shell)
 
-        # ==================== 1. FLOATING TOP TEA-COURTYARD NAVBAR (A1-A4) ====================
+        # ==================== 1. FLOATING TOP TEA-COURTYARD NAVBAR (1:1 A1–A4 EXACT) ====================
         self.header_layout = QGridLayout()
-        self.header_layout.setHorizontalSpacing(12)
+        self.header_layout.setHorizontalSpacing(14)
         self.header_layout.setVerticalSpacing(8)
 
-        # Brand emblem + title
+        # Left brand emblem + title
         self.brand_widget = QWidget()
         brand_row = QHBoxLayout(self.brand_widget)
         brand_row.setContentsMargins(0, 0, 0, 0)
-        brand_row.setSpacing(9)
+        brand_row.setSpacing(10)
         brand_icon = QLabel()
-        brand_icon.setFixedSize(40, 40)
-        b_px = asset_pixmap("nav_home", 40)
+        brand_icon.setFixedSize(42, 42)
+        b_px = asset_pixmap("nav_home", 42)
         if not b_px.isNull():
             brand_icon.setPixmap(b_px)
         brand_row.addWidget(brand_icon, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -157,11 +264,11 @@ class MainWindow(QMainWindow):
         brand_txt.addWidget(b_sub)
         brand_row.addLayout(brand_txt)
 
-        # 4 Center Navigation Pill Tabs (navbar.gallery aesthetic)
+        # Center 4 pill navigation tabs
         self.nav_container = QWidget()
         self.nav_layout = QGridLayout(self.nav_container)
         self.nav_layout.setContentsMargins(0, 0, 0, 0)
-        self.nav_layout.setHorizontalSpacing(8)
+        self.nav_layout.setHorizontalSpacing(10)
         self.nav_layout.setVerticalSpacing(6)
         self._nav_titles = ("安心首页", "今日养护", "提醒记录", "使用帮助")
         self._nav_icons = ("nav_home", "nav_care", "nav_reminders", "nav_help")
@@ -175,42 +282,45 @@ class MainWindow(QMainWindow):
             nav.clicked.connect(lambda checked=False, index=i: self.navigate(index))
             self.nav_buttons.append(nav)
 
-        # Right Utility Cluster (Bluetooth Remote Drawer, Motion Toggle, Demo Switch, Connect CTA + Live Pill)
+        # Right sleek utility pills with crisp vertical divider (ZERO duplicate green buttons!)
         self.header_actions = QWidget()
         act_row = QHBoxLayout(self.header_actions)
         act_row.setContentsMargins(0, 0, 0, 0)
-        act_row.setSpacing(8)
+        act_row.setSpacing(9)
+
+        hdr_div = QFrame()
+        hdr_div.setFrameShape(QFrame.Shape.VLine)
+        hdr_div.setFixedHeight(26)
+        hdr_div.setStyleSheet("color: #DDD4C3;")
+        act_row.addWidget(hdr_div)
 
         self.remote_drawer_btn = button("蓝牙遥控", role="utilPill")
         self.remote_drawer_btn.setCheckable(True)
-        self.remote_drawer_btn.setIcon(asset_icon("act_bluetooth", 18))
-        self.remote_drawer_btn.setIconSize(QSize(18, 18))
+        self.remote_drawer_btn.setIcon(asset_icon("act_bluetooth", 19))
+        self.remote_drawer_btn.setIconSize(QSize(19, 19))
         self.remote_drawer_btn.setAccessibleName("展开或收起右侧蓝牙实体按键遥控浮板")
         self.remote_drawer_btn.toggled.connect(self._toggle_remote_drawer)
 
         self.reduce_motion = False
         self.motion_button = button("柔和动效", role="utilPill")
         self.motion_button.setCheckable(True)
-        self.motion_button.setIcon(asset_icon("act_motion", 18))
-        self.motion_button.setIconSize(QSize(18, 18))
+        self.motion_button.setIcon(asset_icon("act_motion", 19))
+        self.motion_button.setIconSize(QSize(19, 19))
         self.motion_button.setAccessibleName("切换柔和动效或静止显示")
         self.motion_button.toggled.connect(self.set_reduce_motion)
 
-        self.demo_button = button("返回真实" if demo else "体验演示", role="utilPill")
+        self.demo_button = button("返回真实" if demo else "演示", role="utilPill")
         self.demo_button.setIcon(asset_icon("act_demo", 18))
         self.demo_button.setIconSize(QSize(18, 18))
+        self.demo_button.setToolTip("切换体验演示或真实设备入口")
         self.demo_button.clicked.connect(self._toggle_source)
 
-        self.connect_button = button("开始演示" if demo else "连接设备", primary=True)
-        self.connect_button.setMinimumHeight(42)
-        self.connect_button.setStyleSheet("border-radius: 21px; padding: 0 16px; font-size: 14px;")
+        # Single luminous right-most status/connect pill (replaces redundant double green buttons!)
+        self.connect_button = _LiveConnectPill("开始演示" if demo else "连接设备")
+        self.connect_button.setToolTip("点击连接设备或断开当前连接")
         self.connect_button.clicked.connect(self._connect_clicked)
+        self.status_pill = self.connect_button  # Alias
 
-        self.status_pill = WellnessStatusPill()
-        self.status_pill.setToolTip("当前连接与养护状态（点击连接或断开）")
-        self.status_pill.clicked.connect(self._connect_clicked)
-
-        # Keep backward-compatible connection_text attribute synced for tests & status footer
         self.connection_text = label("尚未连接设备", "caption")
         self.connection_text.setWordWrap(False)
 
@@ -218,7 +328,6 @@ class MainWindow(QMainWindow):
         act_row.addWidget(self.motion_button)
         act_row.addWidget(self.demo_button)
         act_row.addWidget(self.connect_button)
-        act_row.addWidget(self.status_pill)
         layout.addLayout(self.header_layout)
 
         # ==================== 2. DEMO BAR & ALERT BANNER ====================
@@ -227,7 +336,7 @@ class MainWindow(QMainWindow):
             "QFrame { background: #FDF3DF; border: 1px solid #E7C790; border-radius: 14px; }"
         )
         demo_layout = QHBoxLayout(self.demo_bar)
-        demo_layout.setContentsMargins(12, 6, 12, 6)
+        demo_layout.setContentsMargins(14, 6, 14, 6)
         demo_layout.setSpacing(10)
         demo_badge = label("演示数据 · 非真实设备（与真实档案完全隔离）", "demo")
         demo_badge.setStyleSheet("background: transparent; border: none; padding: 0; font-size: 14px; color: #874C0E;")
@@ -250,15 +359,15 @@ class MainWindow(QMainWindow):
             self.banner.setText(self.profiles.recovery_notice)
             self.banner.show()
 
-        # ==================== 3. QUICK TIME-RANGE PILL RIBBON (A3, visible on Care/Reminders) ====================
+        # ==================== 3. QUICK TIME-RANGE PILL BAR (A3 EXACT, visible on Care/Reminders) ====================
         self.filter_bar = QFrame()
         self.filter_bar.setProperty("role", "panel")
         f_outer = QVBoxLayout(self.filter_bar)
-        f_outer.setContentsMargins(14, 10, 14, 10)
+        f_outer.setContentsMargins(14, 8, 14, 8)
         f_outer.setSpacing(8)
 
         f_top = QHBoxLayout()
-        f_top.setSpacing(8)
+        f_top.setSpacing(10)
         self._range_specs = (("今天", 0), ("近1小时", 1), ("近6小时", 6), ("近24小时", 24), ("自定义", -1))
         self._range_chips: list[QPushButton] = []
         self.range_combo = QComboBox()
@@ -278,6 +387,7 @@ class MainWindow(QMainWindow):
 
         f_top.addStretch(1)
         self.query_button = button("刷新记录", role="utilPill")
+        self.query_button.setMinimumHeight(38)
         self.query_button.setIcon(glyph_icon("refresh", "#2A4033", 15))
         self.query_button.setIconSize(QSize(15, 15))
         self.query_button.clicked.connect(self._reset_query)
@@ -303,7 +413,7 @@ class MainWindow(QMainWindow):
         self.filter_bar.hide()
         layout.addWidget(self.filter_bar)
 
-        # ==================== 4. MAIN WORKSPACE + RIGHT SLIDE-OUT BLUETOOTH REMOTE DRAWER (A2) ====================
+        # ==================== 4. MAIN WORKSPACE + RIGHT SLIDE-OUT BLUETOOTH REMOTE DRAWER (A2 EXACT) ====================
         workspace_row = QHBoxLayout()
         workspace_row.setContentsMargins(0, 0, 0, 0)
         workspace_row.setSpacing(14)
@@ -314,7 +424,7 @@ class MainWindow(QMainWindow):
         canvas = QWidget()
         canvas.setObjectName("canvas")
         content = QVBoxLayout(canvas)
-        content.setContentsMargins(0, 0, 6, 6)
+        content.setContentsMargins(0, 0, 4, 4)
         content.setSpacing(0)
 
         self.pages = CurrentStack()
@@ -329,7 +439,7 @@ class MainWindow(QMainWindow):
         self.scroll.setWidget(canvas)
         workspace_row.addWidget(self.scroll, 1)
 
-        # Collapsible right slide-out Bluetooth Physical Remote Drawer (matches A2!)
+        # Collapsible right slide-out Bluetooth Physical Remote Drawer
         self.remote_panel = RemotePanel()
         self.remote_panel.enable_requested.connect(self._remote_enable)
         self.remote_panel.key_requested.connect(self._remote_key)
@@ -337,7 +447,7 @@ class MainWindow(QMainWindow):
         self.remote_panel.hide()
         workspace_row.addWidget(self.remote_panel, 0)
 
-        # Backward-compatible shortcut button (`test_remote.py`: click -> pages.currentIndex() == 1 + opens drawer!)
+        # Backward-compatible shortcut button (`test_remote.py`)
         self.remote_shortcut = QPushButton("蓝牙按键与设置 →")
         self.remote_shortcut.setProperty("role", "utilPill")
         self.remote_shortcut.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -346,10 +456,10 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(workspace_row, 1)
 
-        # ==================== 5. SERENE MINIMAL FOOTER (footer.design aesthetic) ====================
+        # ==================== 5. SERENE MINIMAL FOOTER ====================
         foot_row = QHBoxLayout()
         foot_row.setContentsMargins(4, 0, 4, 0)
-        foot_row.setSpacing(10)
+        foot_row.setSpacing(8)
         foot_ico = QLabel()
         foot_ico.setFixedSize(16, 16)
         fpx = asset_pixmap("stat_archive", 16)
@@ -365,6 +475,7 @@ class MainWindow(QMainWindow):
         self.help_page.export_button.clicked.connect(self._export)
         self.help_page.export_cancel.clicked.connect(self._cancel_export)
         self.help_page.data_button.clicked.connect(self._open_data_management)
+        self.home.peek_toggle_btn.toggled.connect(lambda _c: self._sync_home_stage_height())
         self.care_page.pager.previous.clicked.connect(lambda: self._turn_page("watering", False))
         self.care_page.pager.next.clicked.connect(lambda: self._turn_page("watering", True))
         self.reminders_page.pager.previous.clicked.connect(lambda: self._turn_page("reminders", False))
@@ -372,7 +483,6 @@ class MainWindow(QMainWindow):
         self.start_edit.setDateTime(QDateTime.currentDateTime().addSecs(-3600))
         self.end_edit.setDateTime(QDateTime.currentDateTime())
 
-        # E-13: Explicit keyboard Tab order
         self.setTabOrder(self.nav_buttons[0], self.nav_buttons[1])
         self.setTabOrder(self.nav_buttons[1], self.nav_buttons[2])
         self.setTabOrder(self.nav_buttons[2], self.nav_buttons[3])
@@ -401,6 +511,7 @@ class MainWindow(QMainWindow):
     def _toggle_remote_drawer(self, checked: bool) -> None:
         self.remote_panel.setVisible(bool(checked))
         self.remote_panel.set_state(self.remote.snapshot())
+        self._sync_home_stage_height()
         self.pages.updateGeometry()
 
     def _open_remote_on_care(self) -> None:
@@ -418,6 +529,16 @@ class MainWindow(QMainWindow):
         finally:
             self._syncing_range = False
         self._range_changed()
+
+    def _sync_home_stage_height(self) -> None:
+        if hasattr(self, "scroll") and hasattr(self, "home"):
+            vh = self.scroll.viewport().height()
+            if vh > 480:
+                # Proportional full-viewport fill matching A1 (~57%) & A2 (~48% when trend expanded)
+                ratio = 0.45 if self.home._trend_expanded else 0.62
+                self.home.set_target_stage_height(int(vh * ratio))
+            else:
+                self.home.set_target_stage_height(310)
 
     def _try_startup_crash_recovery(self):
         path = self.db_path
@@ -456,11 +577,11 @@ class MainWindow(QMainWindow):
     def _place_header(self):
         w = self.width()
         compact_h = self.height() < 480
-        two_row = w < 1260
+        two_row = w < 1180
         if hasattr(self, "_shell_layout"):
             self._shell_layout.setContentsMargins(
                 12 if compact_h else 20, 8 if compact_h else 14,
-                12 if compact_h else 20, 6 if compact_h else 10,
+                12 if compact_h else 20, 6 if compact_h else 8,
             )
             self._shell_layout.setSpacing(6 if compact_h else 12)
 
@@ -481,7 +602,7 @@ class MainWindow(QMainWindow):
             self.header_layout.setColumnStretch(0, 1)
             self.header_layout.setColumnStretch(1, 1)
         else:
-            # Single-row floating tea-courtyard navbar matching A1-A4!
+            # Single-row floating tea-courtyard navbar matching A1–A4!
             self.header_layout.addWidget(self.brand_widget, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             self.header_layout.addWidget(self.nav_container, 0, 1, Qt.AlignmentFlag.AlignCenter)
             self.header_layout.addWidget(self.header_actions, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -502,12 +623,17 @@ class MainWindow(QMainWindow):
             self._place_header()
         if hasattr(self, "nav_layout"):
             self._place_navigation()
+        self._sync_home_stage_height()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_home_stage_height()
 
     @Slot(bool)
     def set_reduce_motion(self, enabled: bool):
         self.reduce_motion = bool(enabled)
         self.motion_button.setText("静止显示" if self.reduce_motion else "柔和动效")
-        self.status_pill.set_reduce_motion(self.reduce_motion)
+        self.connect_button.set_reduce_motion(self.reduce_motion)
         self.home.set_reduce_motion(self.reduce_motion)
         self.care_page.set_reduce_motion(self.reduce_motion)
         self.reminders_page.set_reduce_motion(self.reduce_motion)
@@ -518,10 +644,10 @@ class MainWindow(QMainWindow):
         for i, nav in enumerate(self.nav_buttons):
             active = i == index
             nav.setChecked(active)
-            # Non-color visual selection marker alongside Bamboo Pine Jade fill (E-13)
             nav.setText(("● " + self._nav_titles[i]) if active else self._nav_titles[i])
         self.filter_bar.setVisible(index in (1, 2))
         self.scroll.verticalScrollBar().setValue(0)
+        self._sync_home_stage_height()
         self.pages.updateGeometry()
         self._dirty = True
 
@@ -598,8 +724,8 @@ class MainWindow(QMainWindow):
             self.profile_id = "demo" if self.demo else self.profile["id"]
             self._clear_source()
             self.demo_bar.setVisible(self.demo)
-            self.demo_button.setText("返回真实" if self.demo else "体验演示")
-            self.connect_button.setText("开始演示" if self.demo else "连接设备")
+            self.demo_button.setText("返回真实" if self.demo else "演示")
+            self.connect_button.set_status("offline", "开始演示" if self.demo else "连接设备", live=False)
             self.setWindowTitle(APP_BASE_TITLE + (" · 演示模式" if self.demo else ""))
             if self.demo:
                 self._start_demo()
@@ -642,7 +768,7 @@ class MainWindow(QMainWindow):
         self.receiver.failure.connect(self._failure_received)
         self.receiver.saved.connect(self._saved)
         self.receiver.finished.connect(self._receiver_finished)
-        self.connect_button.setText("断开连接")
+        self.connect_button.set_status("offline", "等待数据", live=False)
         self.connect_button.setEnabled(True)
         self.demo_button.setEnabled(True)
         self.receiver.start()
@@ -672,7 +798,11 @@ class MainWindow(QMainWindow):
                 self._connection_fault_key = key
                 self.banner.setText(text)
                 self.banner.show()
-                self.status_pill.set_status("fault" if key == "wrong_product" else "hot", "误连拦截" if key == "wrong_product" else "重连中", live=False)
+                self.connect_button.set_status(
+                    "fault" if key == "wrong_product" else "hot",
+                    "误连拦截" if key == "wrong_product" else "重连中",
+                    live=False,
+                )
             elif key in ("waiting", "demo"):
                 if self._connection_fault_key == "reconnecting":
                     self._connection_fault_key = None
@@ -706,7 +836,7 @@ class MainWindow(QMainWindow):
         self.receiver = None
         self.connect_button.setEnabled(True)
         self.demo_button.setEnabled(True)
-        self.connect_button.setText("开始演示" if self.demo else "连接设备")
+        self.connect_button.set_status("offline", "开始演示" if self.demo else "连接设备", live=False)
         self.view = None
         self.show_snapshot(None)
         action, self._pending_action = self._pending_action, None
@@ -733,20 +863,22 @@ class MainWindow(QMainWindow):
         self.care_page.set_snapshot(view, online)
         self.help_page.set_details(view, self.statistics, self.root, profile_name, self.profile_id, self.demo)
 
-        # Update top luminous status capsule strictly from real live state!
+        # Single right-most luminous status/connect pill matching A1–A4!
         if online and view and view.status:
             st = interpret(view.status, online=True, parameters=view.parameters, progress=view.progress)
-            pill_lbl = "演示安稳" if (self.demo and st.tone == "normal") else (
+            pill_lbl = (
                 "实时安稳" if st.tone == "normal" else
                 "低温保护" if st.tone == "cold" else
                 "高温提醒" if st.tone == "hot" else
                 "待检查"
             )
-            self.status_pill.set_status("demo" if (self.demo and st.tone == "normal") else st.tone, pill_lbl, live=True)
+            self.connect_button.set_status("demo" if (self.demo and st.tone == "normal") else st.tone, pill_lbl, live=True)
         elif self._connection_fault_key == "wrong_product":
-            self.status_pill.set_status("fault", "误连拦截", live=False)
+            self.connect_button.set_status("fault", "误连拦截", live=False)
+        elif self.receiver and self.receiver.isRunning():
+            self.connect_button.set_status("offline", "等待数据", live=False)
         else:
-            self.status_pill.set_status("offline", "等待连接", live=False)
+            self.connect_button.set_status("offline", "开始演示" if self.demo else "连接设备", live=False)
 
         if view and (online or self._connection_fault_key is None):
             self.connection_text.setText(

@@ -1,8 +1,7 @@
-"""CareBloom V3.0 tactile slide-out Bluetooth physical remote drawer (A2 design).
+"""CareBloom V3.1 tactile slide-out Bluetooth physical remote drawer — exact 1:1 A2 visual match.
 
 Preserves 100% of V2.1 RemoteSession safety gating, 6 physical key actions, menu/draft feedback,
-and S2 long-press confirmation dialog, while delivering sculpted warm-ceramic big keycaps (height >= 58px)
-and a friendly locked-preview state before V1.0.5 firmware is flashed.
+and S2 long-press confirmation dialog, with plush ceramic 2x3 keycaps and monitor LCD mirror card.
 """
 from __future__ import annotations
 
@@ -15,17 +14,18 @@ from PySide6.QtWidgets import (
 
 from protocol.control import Context
 from ui.assets import asset_icon, asset_pixmap
-from ui.components import label
+from ui.components import glyph_icon, icon_pixmap, label
+from ui.gauges import WarmGlassCard
 from ui.theme import repolish
 
 
 class _CeramicToggleButton(QPushButton):
-    """Tactile pill switch button (subclass of QPushButton for 100% API & test compatibility)."""
+    """Plush pill toggle switch matching A2 (subclass of QPushButton for 100% test compatibility)."""
 
     def __init__(self, parent=None):
         super().__init__("", parent)
         self.setCheckable(True)
-        self.setFixedSize(64, 34)
+        self.setFixedSize(68, 36)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def paintEvent(self, _event) -> None:
@@ -37,25 +37,25 @@ class _CeramicToggleButton(QPushButton):
 
         if not enabled:
             track = QColor("#E4DFD4")
-            border = QColor("#D2CCC0")
-            knob = QColor("#FBF9F5")
+            border = QColor("#D5CFC3")
+            knob = QColor("#FFFDF9")
         elif checked:
-            track = QColor("#35865D")
-            border = QColor("#256544")
+            track = QColor("#378B59")
+            border = QColor("#296C44")
             knob = QColor("#FFFDF9")
         else:
-            track = QColor("#D9D3C5")
-            border = QColor("#BEB7A6")
+            track = QColor("#DCD5C7")
+            border = QColor("#C4BCAE")
             knob = QColor("#FFFDF9")
 
         p.setPen(QPen(border, 1.2))
         p.setBrush(track)
         p.drawRoundedRect(QRectF(1.0, 1.0, w - 2.0, h - 2.0), (h - 2.0) / 2.0, (h - 2.0) / 2.0)
 
-        r = h * 0.37
+        r = h * 0.39
         kx = (w - h * 0.5) if checked else (h * 0.5)
         ky = h * 0.5
-        p.setPen(QPen(QColor(80, 60, 40, 35), 1.0))
+        p.setPen(QPen(QColor(80, 60, 40, 40), 1.0))
         p.setBrush(knob)
         p.drawEllipse(QRectF(kx - r, ky - r, r * 2, r * 2))
         p.end()
@@ -68,30 +68,29 @@ class RemotePanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumWidth(332)
-        self.setMaximumWidth(372)
+        self.setMinimumWidth(346)
+        self.setMaximumWidth(382)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
-        card = QFrame()
-        card.setProperty("role", "remoteDrawer")
+        card = WarmGlassCard(clickable=False, radius=24)
         outer.addWidget(card)
         box = QVBoxLayout(card)
-        box.setContentsMargins(18, 16, 18, 16)
-        box.setSpacing(12)
+        box.setContentsMargins(20, 18, 20, 18)
+        box.setSpacing(14)
 
-        # 1. Header with 3D Bluetooth Keycap Icon & Close Button (matches A2!)
+        # 1. Header with 44px 3D Ceramic Bluetooth Keycap Icon & Close Circle (matches A2!)
         hdr = QHBoxLayout()
-        hdr.setSpacing(10)
+        hdr.setSpacing(12)
         bt_ico = QLabel()
-        bt_ico.setFixedSize(36, 36)
-        px = asset_pixmap("act_bluetooth", 36)
+        bt_ico.setFixedSize(44, 44)
+        px = asset_pixmap("act_bluetooth", 44)
         if not px.isNull():
             bt_ico.setPixmap(px)
         hdr.addWidget(bt_ico)
         title = label("蓝牙实体遥控", "heading")
-        title.setStyleSheet("font-size: 20px; font-weight: 700; color: #1E3227;")
+        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1C3125;")
         hdr.addWidget(title, 1)
         self.close_btn = QPushButton("×")
         self.close_btn.setProperty("role", "iconCircle")
@@ -101,16 +100,15 @@ class RemotePanel(QWidget):
         hdr.addWidget(self.close_btn)
         box.addLayout(hdr)
 
-        # 2. Friendly Safety Toggle Card (matches A2!)
-        toggle_card = QFrame()
-        toggle_card.setProperty("role", "panel")
+        # 2. Floating Porcelain Safety Toggle Card (matches A2!)
+        toggle_card = WarmGlassCard(clickable=False, radius=18)
         t_row = QHBoxLayout(toggle_card)
-        t_row.setContentsMargins(14, 12, 14, 12)
+        t_row.setContentsMargins(16, 14, 16, 16)
         t_row.setSpacing(10)
         t_txt = QVBoxLayout()
-        t_txt.setSpacing(2)
+        t_txt.setSpacing(3)
         self._enable_title = label("启用蓝牙按键")
-        self._enable_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E3227;")
+        self._enable_title.setStyleSheet("font-size: 18px; font-weight: 700; color: #1C3125;")
         t_sub = label("与花盆实体按键完全等效", "caption")
         t_txt.addWidget(self._enable_title)
         t_txt.addWidget(t_sub)
@@ -122,42 +120,52 @@ class RemotePanel(QWidget):
         t_row.addWidget(self.enable, 0, Qt.AlignmentFlag.AlignVCenter)
         box.addWidget(toggle_card)
 
-        # 3. Warm Jade-Glass Mini LCD Mirror Box (matches A2!)
+        # 3. Frosted Sage-Jade LCD Mirror Card with Monitor Glyph + 2 White Inner Pills (matches A2!)
         lcd = QFrame()
         lcd.setProperty("role", "remoteLcd")
-        lcd_v = QVBoxLayout(lcd)
-        lcd_v.setContentsMargins(14, 12, 14, 12)
+        lcd_outer = QHBoxLayout(lcd)
+        lcd_outer.setContentsMargins(14, 14, 14, 14)
+        lcd_outer.setSpacing(12)
+        mon_ico = QLabel()
+        mon_ico.setFixedSize(30, 30)
+        mon_ico.setPixmap(icon_pixmap("monitor", color="#2E7351", size=30))
+        lcd_outer.addWidget(mon_ico, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        lcd_v = QVBoxLayout()
         lcd_v.setSpacing(8)
-        self.context_label = label("设备界面：尚未读取设备菜单")
-        self.context_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #1D3D2B;")
+        self.context_label = label("设备界面：等待实时回执")
+        self.context_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #1C3C2A;")
         lcd_v.addWidget(self.context_label)
 
         pills = QHBoxLayout()
         pills.setSpacing(8)
-        self._pump_pill = label("水泵未知", "caption")
+        self._pump_pill = label("水泵待机", "caption")
+        self._pump_pill.setWordWrap(False)
         self._pump_pill.setProperty("pill", True)
-        self._pump_pill.setProperty("tone", "offline")
-        self._mute_pill = label("声音未知", "caption")
+        self._pump_pill.setStyleSheet("background: #FFFDF9; border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
+        self._mute_pill = label("需连接 V1.0.5", "caption")
+        self._mute_pill.setWordWrap(False)
         self._mute_pill.setProperty("pill", True)
-        self._mute_pill.setProperty("tone", "offline")
+        self._mute_pill.setStyleSheet("background: #FFFDF9; border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
         pills.addWidget(self._pump_pill)
         pills.addWidget(self._mute_pill)
         pills.addStretch(1)
         lcd_v.addLayout(pills)
+        lcd_outer.addLayout(lcd_v, 1)
         box.addWidget(lcd)
 
-        # Concise status/gate feedback
-        self.status = label("连接真实设备后，可启用蓝牙按键", "secondary")
-        self.status.setStyleSheet("font-size: 13px; color: #526458; padding: 0 2px;")
+        # Concise status feedback
+        self.status = label("连接真实设备后，可启用蓝牙按键", "caption")
+        self.status.setStyleSheet("font-size: 13px; color: #56685C; padding: 0 2px;")
         box.addWidget(self.status)
 
-        # 4. 2x3 Sculpted Warm Ceramic Big Keycaps (matches A2!)
+        # 4. 2x3 Plush Ceramic Big Keycaps (70px tall, exact A2!)
         grid = QGridLayout()
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
         self.keys: dict[int, QPushButton] = {}
         key_specs = (
-            (1, "S1 浇水 / 停止", "stat_watering", "jade"),
+            (1, "S1 浇水 / 停止", "nav_care", "jade"),
             (2, "S2 查看详情", "stat_inspect", ""),
             (3, "S3 静音 5 分钟", "stat_mute", ""),
             (5, "S4 长按\n进入设置", "act_carousel", ""),
@@ -166,13 +174,13 @@ class RemotePanel(QWidget):
         )
         for i, (key, text, ico_name, accent) in enumerate(key_specs):
             b = QPushButton(text)
-            b.setMinimumHeight(58)
+            b.setMinimumHeight(70)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setProperty("role", "remoteKey")
             if accent:
                 b.setProperty("accent", accent)
-            b.setIcon(asset_icon(ico_name, 22))
-            b.setIconSize(QSize(22, 22))
+            b.setIcon(asset_icon(ico_name, 26))
+            b.setIconSize(QSize(26, 26))
             b.setAccessibleName(text.replace("\n", " "))
             b.clicked.connect(lambda checked=False, k=key: self._key(k))
             self.keys[key] = b
@@ -181,10 +189,10 @@ class RemotePanel(QWidget):
 
         box.addStretch(1)
 
-        # 5. Minimal calm footer note (matches A2!)
+        # 5. Clean divider & footer caption (matches A2!)
         div = QFrame()
         div.setFrameShape(QFrame.Shape.HLine)
-        div.setStyleSheet("color: #E4DCCB;")
+        div.setStyleSheet("color: #EAE0CE;")
         box.addWidget(div)
         self.note = label("参数存设备 RAM，断电恢复默认 · 需 V1.0.5", "caption")
         self.note.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -213,17 +221,11 @@ class RemotePanel(QWidget):
                 + (f" · 编辑值 {ctx['value']}" if editing else "")
             )
             self._pump_pill.setText("正在补水" if ctx.get("pump") else "水泵待机")
-            self._pump_pill.setProperty("tone", "aqua" if ctx.get("pump") else "normal")
             self._mute_pill.setText("临时静音中" if ctx.get("mute") else "声音开启")
-            self._mute_pill.setProperty("tone", "hot" if ctx.get("mute") else "normal")
         else:
             self.context_label.setText("设备界面：等待实时回执")
             self._pump_pill.setText("水泵待机")
-            self._pump_pill.setProperty("tone", "offline")
             self._mute_pill.setText("需连接 V1.0.5")
-            self._mute_pill.setProperty("tone", "offline")
-        repolish(self._pump_pill)
-        repolish(self._mute_pill)
 
         texts = {
             1: "S1 增加数值" if editing else "S1 下一项" if menu else ("S1 停止浇水" if ctx and ctx["pump"] else "S1 浇水 / 停止"),

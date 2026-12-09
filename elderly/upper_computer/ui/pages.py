@@ -1,15 +1,11 @@
-"""CareBloom V3.0 four elder-friendly Morning Tea Courtyard pages:
-1. HomePage (HorizonSpotlightHome — A1/A2)
-2. CarePage (5-Stage Rhythm + 3-Jade-Drop Guard + Today Summary + Watering Diary — A3)
-3. RemindersPage (Gentle Semantic-Stripe Timeline — A4)
-4. HelpPage (Interactive S1-S4 Ceramic Key Guide + Accordion FAQ + Modular Parameters + Diagnostics/Export — A4)
-"""
+"""CareBloom V3.1 four Morning Tea Courtyard pages — 1:1 visual replication of A1, A2, A3 & A4."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QVBoxLayout, QWidget,
+    QComboBox, QFrame, QGraphicsDropShadowEffect, QGridLayout, QHBoxLayout,
+    QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
 from charts.widget import TrendCharts
@@ -17,7 +13,7 @@ from protocol.frame import SOURCE_NAMES
 from services.care_state import TEMP_STATUS, interpret
 from ui.assets import asset_icon, asset_pixmap
 from ui.care_widgets import PhysicalKeyGuideWidget, RetryRoundGauge
-from ui.components import HistoryList, Pager, button, glyph_icon, label, local_time
+from ui.components import HistoryList, Pager, button, glyph_icon, icon_pixmap, label, local_time
 from ui.gauges import WarmGlassCard
 from ui.spotlight_stage import HorizonSpotlightHome
 from ui.theme import repolish
@@ -40,13 +36,12 @@ def _ico(name: str, size: int = 24) -> QLabel:
     return lbl
 
 
-# Backward-compatible class name `HomePage` backed by HorizonSpotlightHome (A1/A2)
 class HomePage(HorizonSpotlightHome):
     pass
 
 
 class CarePage(QWidget):
-    """Daily Care Rhythm page matching A3 mockup: 5-Stage Rhythm + 3-Drop Guard + Today Stats + Watering Diary."""
+    """Daily Care Rhythm page reproducing A3 1:1: 5-Stage Rhythm + 3-Drop Guard + Today Brief + Inline Watering Diary."""
 
     STEP_DEFS = (
         ("step_detect", "1 检测植物", "读取温湿"),
@@ -60,17 +55,17 @@ class CarePage(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(13)
+        layout.setSpacing(14)
 
-        # ==================== 1. FIVE-STAGE AUTO-CARE RHYTHM CARD (A3) ====================
+        # ==================== 1. FIVE-STAGE AUTO-CARE RHYTHM CARD (A3 EXACT) ====================
         self.flow_card = WarmGlassCard(clickable=False, radius=22)
         flow_box = QVBoxLayout(self.flow_card)
-        flow_box.setContentsMargins(20, 14, 20, 14)
-        flow_box.setSpacing(10)
+        flow_box.setContentsMargins(22, 16, 22, 16)
+        flow_box.setSpacing(12)
 
         f_hdr = QHBoxLayout()
         f_hdr.setSpacing(10)
-        f_hdr.addWidget(_ico("step_detect", 26))
+        f_hdr.addWidget(_ico("step_detect", 28))
         f_hdr.addWidget(label("自动养护五步节律", "heading"), 1)
         self.phase_pill = label("等待设备数据", "secondary")
         self.phase_pill.setWordWrap(False)
@@ -82,7 +77,7 @@ class CarePage(QWidget):
         self.paused_banner = QFrame()
         self.paused_banner.setProperty("role", "pausedBanner")
         pb_l = QHBoxLayout(self.paused_banner)
-        pb_l.setContentsMargins(14, 10, 14, 10)
+        pb_l.setContentsMargins(14, 9, 14, 9)
         self.paused_banner_label = label("当前处于保护或暂停状态，自动浇水步骤未运行。")
         self.paused_banner_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #7F470C;")
         pb_l.addWidget(self.paused_banner_label)
@@ -90,38 +85,56 @@ class CarePage(QWidget):
         flow_box.addWidget(self.paused_banner)
 
         self.steps: list[QFrame] = []
+        self._step_checks: list[QLabel] = []
         self._arrows: list[QLabel] = []
         self.steps_layout = QGridLayout()
-        self.steps_layout.setHorizontalSpacing(8)
+        self.steps_layout.setHorizontalSpacing(10)
         self.steps_layout.setVerticalSpacing(10)
         for ico_name, title_s, sub_s in self.STEP_DEFS:
             step = QFrame()
             step.setProperty("role", "step")
+            step.setMinimumHeight(134)
             inner = QVBoxLayout(step)
             inner.setContentsMargins(12, 14, 12, 14)
-            inner.setSpacing(6)
-            inner.addWidget(_ico(ico_name, 46), 0, Qt.AlignmentFlag.AlignHCenter)
+            inner.setSpacing(7)
+            inner.addWidget(_ico(ico_name, 56), 0, Qt.AlignmentFlag.AlignHCenter)
+
+            title_row = QHBoxLayout()
+            title_row.setSpacing(5)
+            title_row.addStretch(1)
+            chk = QLabel()
+            chk.setFixedSize(18, 18)
+            chk.setPixmap(icon_pixmap("check_filled", color="#489E68", size=18))
+            chk.hide()
+            self._step_checks.append(chk)
+            title_row.addWidget(chk, 0, Qt.AlignmentFlag.AlignVCenter)
             t = label(title_s)
-            t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            t.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E3227;")
+            t.setWordWrap(False)
+            t.setStyleSheet("font-size: 17px; font-weight: 700; color: #1C3125;")
+            title_row.addWidget(t)
+            title_row.addStretch(1)
+            inner.addLayout(title_row)
+
             s = label(sub_s, "caption")
             s.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            inner.addWidget(t)
+            s.setStyleSheet("font-size: 14px; color: #5E6F63;")
             inner.addWidget(s)
             self.steps.append(step)
         for _ in range(4):
             arr = QLabel("→")
             arr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            arr.setStyleSheet("color: #7FA388; font-size: 20px; font-weight: 700;")
+            arr.setStyleSheet("color: #6EA580; font-size: 22px; font-weight: 700;")
             self._arrows.append(arr)
         self._place_steps()
         flow_box.addLayout(self.steps_layout)
 
-        self.phase = label("尚未获得设备当前阶段。", "secondary")
+        # Keep self.phase attribute synced (subtle caption, hidden during active normal flow to match A3 minimalism)
+        self.phase = label("尚未获得设备当前阶段。", "caption")
+        self.phase.hide()
         flow_box.addWidget(self.phase)
         layout.addWidget(self.flow_card)
 
-        # ==================== 2. MIDDLE TWO-COLUMN ROW (A3) ====================
+        # ==================== 2. MIDDLE TWO-COLUMN ROW (A3 EXACT) ====================
         self._mid_grid = QGridLayout()
         self._mid_grid.setHorizontalSpacing(16)
         self._mid_grid.setVerticalSpacing(14)
@@ -130,14 +143,14 @@ class CarePage(QWidget):
         self.retry_gauge = RetryRoundGauge()
         self.round = self.retry_gauge.summary  # Backward-compatible alias
 
-        # Right: Today Monitoring Brief (2x2 clean stat tiles)
-        self.stats_card = WarmGlassCard(clickable=False, radius=20)
+        # Right: Today Monitoring Brief (clean 2x2 tiles matching A3!)
+        self.stats_card = WarmGlassCard(clickable=False, radius=22)
         sb = QVBoxLayout(self.stats_card)
         sb.setContentsMargins(20, 16, 20, 16)
         sb.setSpacing(12)
 
         s_hdr = QHBoxLayout()
-        s_hdr.addWidget(_ico("act_motion", 24))
+        s_hdr.addWidget(_ico("step_detect", 26))
         s_hdr.addWidget(label("今日监测简报", "heading"), 1)
         s_hdr.addWidget(label("仅统计已监测时段", "caption"))
         sb.addLayout(s_hdr)
@@ -145,29 +158,30 @@ class CarePage(QWidget):
         tile_grid = QGridLayout()
         tile_grid.setHorizontalSpacing(12)
         tile_grid.setVerticalSpacing(12)
-        self._stat_complete = self._make_stat_tile("stat_watering", "完整补水", "0 次", "#235A40")
-        self._stat_starts = self._make_stat_tile("nav_care", "开泵事件", "0 次", "#1F4F48")
-        self._stat_duration = self._make_stat_tile("stat_absorb", "已监测时长", "0分", "#233329")
-        self._stat_gaps = self._make_stat_tile("act_connect", "通信中断", "0 次", "#526458")
+        self._stat_complete = self._make_stat_tile("nav_care", "完整补水", "0 次", "#1F553B")
+        self._stat_starts = self._make_stat_tile("stat_watering", "开泵事件", "0 次", "#1E4B39")
+        self._stat_duration = self._make_stat_tile("stat_absorb", "已监测时长", "0分", "#1C3226")
+        self._stat_gaps = self._make_stat_tile("act_connect", "通信中断", "0 次", "#1C3226")
         tile_grid.addWidget(self._stat_complete[0], 0, 0)
         tile_grid.addWidget(self._stat_starts[0], 0, 1)
         tile_grid.addWidget(self._stat_duration[0], 1, 0)
         tile_grid.addWidget(self._stat_gaps[0], 1, 1)
-        sb.addLayout(tile_grid)
+        sb.addLayout(tile_grid, 1)
 
-        self.count = label("本软件今日尚无已确认的完整浇水记录。", "caption")
+        # Keep backward-compatible labels cleanly tucked as 1 subtle line
+        self.count = label("今日尚无已确认的完整浇水记录。", "caption")
+        self.count.hide()
         self.coverage = label("监测覆盖：尚无记录", "caption")
-        sb.addWidget(self.count)
         sb.addWidget(self.coverage)
 
         self._place_mid_row()
         layout.addLayout(self._mid_grid)
 
-        # ==================== 3. BOTTOM WATERING DIARY & COLLAPSIBLE CHART (A3) ====================
-        self.diary_card = WarmGlassCard(clickable=False, radius=20)
+        # ==================== 3. BOTTOM WATERING DIARY WITH INLINE HEADER CONTROLS (A3 EXACT!) ====================
+        self.diary_card = WarmGlassCard(clickable=False, radius=22)
         db = QVBoxLayout(self.diary_card)
-        db.setContentsMargins(20, 16, 20, 16)
-        db.setSpacing(12)
+        db.setContentsMargins(20, 14, 20, 16)
+        db.setSpacing(10)
 
         d_hdr = QHBoxLayout()
         d_hdr.setSpacing(10)
@@ -175,38 +189,42 @@ class CarePage(QWidget):
         self.history_heading = label("收到的浇水记录", "heading")
         d_hdr.addWidget(self.history_heading, 1)
 
-        self.toggle = button("展开温度与土壤趋势", role="utilPill")
-        self.toggle.setIcon(glyph_icon("chevron_up", "#2A4033", 15))
-        self.toggle.setIconSize(QSize(15, 15))
+        self.toggle = button("展开趋势图", role="utilPill")
+        self.toggle.setMinimumHeight(38)
+        self.toggle.setIcon(glyph_icon("chevron_up", "#2A4033", 14))
+        self.toggle.setIconSize(QSize(14, 14))
         self.toggle.setCheckable(True)
         self.toggle.toggled.connect(self._toggle_chart)
         d_hdr.addWidget(self.toggle)
+
+        self.pager = Pager(compact=True)
+        d_hdr.addWidget(self.pager)
         db.addLayout(d_hdr)
 
         self.chart = TrendCharts(compact=False)
         self.chart.hide()
         db.addWidget(self.chart)
 
-        self.watering = HistoryList("选定区间内没有收到可显示的浇水记录。这不代表设备全天没有浇水。")
+        self.watering = HistoryList(
+            "选定区间内没有收到可显示的浇水记录。这不代表设备全天没有浇水。",
+            inline_rows=True,
+        )
         db.addWidget(self.watering)
-
-        self.pager = Pager()
-        db.addWidget(self.pager)
         layout.addWidget(self.diary_card)
 
     def _make_stat_tile(self, ico_name: str, title_text: str, value_text: str, val_color: str) -> tuple[QFrame, QLabel]:
         tile = QFrame()
         tile.setProperty("role", "softTile")
         hl = QHBoxLayout(tile)
-        hl.setContentsMargins(14, 12, 14, 12)
-        hl.setSpacing(10)
-        hl.addWidget(_ico(ico_name, 30), 0, Qt.AlignmentFlag.AlignVCenter)
+        hl.setContentsMargins(16, 14, 14, 14)
+        hl.setSpacing(12)
+        hl.addWidget(_ico(ico_name, 34), 0, Qt.AlignmentFlag.AlignVCenter)
         v = QVBoxLayout()
         v.setSpacing(2)
         v.addWidget(label(title_text, "caption"))
         val = label(value_text, "metricNum")
         val.setWordWrap(False)
-        val.setStyleSheet(f"font-size: 23px; font-weight: 700; color: {val_color};")
+        val.setStyleSheet(f"font-size: 26px; font-weight: 700; color: {val_color};")
         v.addWidget(val)
         hl.addLayout(v, 1)
         return tile, val
@@ -263,8 +281,8 @@ class CarePage(QWidget):
 
     def _toggle_chart(self, checked: bool) -> None:
         self.chart.setVisible(checked)
-        self.toggle.setText("收起温度与土壤趋势" if checked else "展开温度与土壤趋势")
-        self.toggle.setIcon(glyph_icon("chevron_down" if checked else "chevron_up", "#1F573D" if checked else "#2A4033", 15))
+        self.toggle.setText("收起趋势图" if checked else "展开趋势图")
+        self.toggle.setIcon(glyph_icon("chevron_down" if checked else "chevron_up", "#1F573D" if checked else "#2A4033", 14))
 
     def set_snapshot(self, view, online: bool) -> None:
         s = view.status if view else None
@@ -276,9 +294,20 @@ class CarePage(QWidget):
             progress=view.progress if view else None,
         )
         for i, step in enumerate(self.steps):
-            step.setProperty("current", bool(online and (not state.paused) and i == state.phase))
-            step.setProperty("done", bool(online and (not state.paused) and state.phase > i))
+            is_cur = bool(online and (not state.paused) and i == state.phase)
+            is_done = bool(online and (not state.paused) and state.phase > i)
+            step.setProperty("current", is_cur)
+            step.setProperty("done", is_done)
             step.setProperty("paused", bool(online and state.paused))
+            self._step_checks[i].setVisible(is_done)
+            if is_cur:
+                glow = QGraphicsDropShadowEffect(step)
+                glow.setBlurRadius(22)
+                glow.setOffset(0, 2)
+                glow.setColor(QColor(53, 197, 193, 95))
+                step.setGraphicsEffect(glow)
+            else:
+                step.setGraphicsEffect(None)
             repolish(step)
         if online and state.paused:
             self.paused_banner_label.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
@@ -344,16 +373,13 @@ class CarePage(QWidget):
         for row in page.rows:
             complete = bool(row["complete"]) and row.get("pulse_seconds") is not None
             src = SOURCE_NAMES.get(row["source"], "来源未知")
-            title = f"{local_time(row['start_utc'] or row['end_utc'])} · {src}"
-            body = f"时长 {row['duration']:g} 秒 · {row['reason']}" if complete else "记录不完整／尚待确认 · " + row["reason"]
+            title = f"{local_time(row['start_utc'] or row['end_utc'], date=False)} · {src}"
+            body = f"时长 {row['duration']:g} 秒 · {row['reason']}" if complete else "记录不完整 · " + row["reason"]
             temp_txt = f"{row['temperature']:g}℃" if row["temperature"] is not None else "温度未知"
             adc_txt = f"ADC {row['adc']}" if row["adc"] is not None else "ADC未知"
-            foot = (
-                f"{temp_txt} · {adc_txt} ｜ tick "
-                f"{row['start_tick'] if row['start_tick'] is not None else '未知'}→"
-                f"{row['end_tick'] if row['end_tick'] is not None else '未知'}"
-            )
-            tone = "normal" if complete else "hot"
+            foot = f"{temp_txt} · {adc_txt}"
+            # Manual watering uses warm amber stripe like A3 row 2, auto complete uses pine jade!
+            tone = "hot" if (not complete or row.get("source") == 1) else "normal"
             badge = "记录完整" if complete else "待确认"
             ico = "stat_watering" if complete else "stat_inspect"
             rows.append((title, body, foot, tone, badge, ico))
@@ -361,7 +387,7 @@ class CarePage(QWidget):
 
 
 class RemindersPage(QWidget):
-    """Gentle Semantic-Stripe Reminders Timeline matching A4 left panel aesthetic."""
+    """Gentle Semantic-Stripe Reminders Timeline matching A4 left panel 1:1."""
 
     def __init__(self):
         super().__init__()
@@ -369,10 +395,10 @@ class RemindersPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(14)
 
-        self.card = WarmGlassCard(clickable=False, radius=22)
+        self.card = WarmGlassCard(clickable=False, radius=24)
         box = QVBoxLayout(self.card)
-        box.setContentsMargins(20, 18, 20, 18)
-        box.setSpacing(12)
+        box.setContentsMargins(22, 18, 22, 18)
+        box.setSpacing(14)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(10)
@@ -402,19 +428,20 @@ class RemindersPage(QWidget):
                 tone = "offline"
                 ico = "act_connect"
             else:
-                state = {1: "持续存在", 0: "已确认解除", -1: "待重新确认"}.get(row["active"], "状态未知")
+                state = {1: "留意通风" if key == "high" else ("需检查装置" if key in ("retry", "temp_fault", "soil_fault") else "持续存在"),
+                         0: "已确认解除", -1: "待重新确认"}.get(row["active"], "状态未知")
                 if row["active"] == 0:
                     tone = "cleared"
-                    ico = "step_recheck"
+                    ico = "stat_cold" if key == "low" else "step_recheck"
                 elif key in ("temp_fault", "soil_fault", "retry"):
                     tone = "fault"
-                    ico = "stat_inspect"
+                    ico = "stat_watering" if key == "retry" else "stat_inspect"
                 elif key == "low":
                     tone = "cold"
                     ico = "stat_cold"
                 elif key == "high":
                     tone = "hot"
-                    ico = "stat_hot"
+                    ico = "stat_temp"
                 else:
                     tone = "offline"
                     ico = "act_connect"
@@ -424,7 +451,7 @@ class RemindersPage(QWidget):
             src_label = REMINDER_SOURCE_LABELS.get(row.get("source") or "", "状态观察")
             gap_cnt = row.get("gap_count") or 0
             title = f"{local_time(first_seen)} · {row['title']}"
-            body = row["explanation"] + (f" ｜ 建议：{row['action']}" if row["action"] else "")
+            body = row["explanation"] + (f" ｜ {row['action']}" if row["action"] else "")
             parts = [f"首次 {local_time(first_seen)}", f"最近确认 {local_time(last_conf)}"]
             if cleared and not is_discrete:
                 parts.append(f"解除 {local_time(cleared)}")
@@ -436,8 +463,8 @@ class RemindersPage(QWidget):
 
 
 class HelpPage(QWidget):
-    """Help & Device Details page matching A4 mockup:
-    Top Interactive S1-S4 Ceramic Key Guide + Bottom 2-column (Accordion FAQ | Modular Parameters + Diagnostics + Export).
+    """Help & Device Details page matching A4 1:1:
+    Top Interactive S1-S4 Ceramic Key Guide + Bottom 2-column (Accordion FAQ | Modular Parameters + 3-Button A4 Row).
     """
 
     def __init__(self):
@@ -446,22 +473,23 @@ class HelpPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
 
-        # ==================== 1. INTERACTIVE S1-S4 CERAMIC KEY GUIDE (A4 TOP) ====================
+        # ==================== 1. INTERACTIVE S1-S4 CERAMIC KEY GUIDE (A4 TOP EXACT) ====================
         self.key_guide = PhysicalKeyGuideWidget()
         layout.addWidget(self.key_guide)
 
-        # ==================== 2. BOTTOM SPLIT: ACCORDION FAQ + MODULAR PARAMETERS & EXPORT ====================
+        # ==================== 2. BOTTOM SPLIT: ACCORDION FAQ + MODULAR PARAMETERS (A4 BOTTOM EXACT) ====================
         self._split = QGridLayout()
         self._split.setHorizontalSpacing(16)
         self._split.setVerticalSpacing(14)
 
-        # Left: Collapsible Accordion FAQ (eliminating text walls!)
-        self.faq_card = WarmGlassCard(clickable=False, radius=20)
+        # Left: Collapsible Accordion FAQ styled with A4's clean card rhythm
+        self.faq_card = WarmGlassCard(clickable=False, radius=22)
         faq_box = QVBoxLayout(self.faq_card)
         faq_box.setContentsMargins(20, 18, 20, 18)
         faq_box.setSpacing(10)
 
         fq_hdr = QHBoxLayout()
+        fq_hdr.setSpacing(10)
         fq_hdr.addWidget(_ico("nav_help", 26))
         fq_hdr.addWidget(label("常见养护问答", "heading"), 1)
         fq_hdr.addWidget(label("点击展开说明", "caption"))
@@ -485,47 +513,53 @@ class HelpPage(QWidget):
             btn = QPushButton(q_title)
             btn.setCheckable(True)
             btn.setProperty("role", "faqToggle")
-            btn.setIcon(glyph_icon("chevron_down" if idx == 0 else "chevron_right", "#1E4F38" if idx == 0 else "#4A5E51", 15))
+            btn.setIcon(glyph_icon("chevron_down" if idx == 0 else "chevron_right", "#1E5139" if idx == 0 else "#4A5E51", 15))
             btn.setIconSize(QSize(15, 15))
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             ans = label(q_text, "secondary")
             ans.setStyleSheet(
-                "background: #FAF6ED; border: 1px solid #EAE2D3; border-radius: 12px; "
-                "padding: 10px 14px; font-size: 15px; color: #364B3E;"
+                "background: #FAF6ED; border: 1px solid #EAE2D3; border-radius: 14px; "
+                "padding: 11px 14px; font-size: 15px; color: #364B3E;"
             )
             ans.setVisible(idx == 0)
             btn.setChecked(idx == 0)
             btn.toggled.connect(
                 lambda checked, b=btn, a=ans: (
                     a.setVisible(checked),
-                    b.setIcon(glyph_icon("chevron_down" if checked else "chevron_right", "#1E4F38" if checked else "#4A5E51", 15)),
+                    b.setIcon(glyph_icon("chevron_down" if checked else "chevron_right", "#1E5139" if checked else "#4A5E51", 15)),
                 )
             )
             faq_box.addWidget(btn)
             faq_box.addWidget(ans)
         faq_box.addStretch(1)
 
-        # Right: Modular Device Parameters (2x2 tiles) + Collapsible Engineering Diagnostics + Export/Maintenance
-        self.param_card = WarmGlassCard(clickable=False, radius=20)
+        # Right: Modular Device Parameters (2x2 tiles) + EXACT A4 3-Button Bottom Row!
+        self.param_card = WarmGlassCard(clickable=False, radius=22)
         p_box = QVBoxLayout(self.param_card)
         p_box.setContentsMargins(20, 18, 20, 18)
         p_box.setSpacing(12)
 
         p_hdr = QHBoxLayout()
+        p_hdr.setSpacing(10)
         p_hdr.addWidget(_ico("stat_archive", 26))
         p_hdr.addWidget(label("当前设备参数 · 只读", "heading"), 1)
-        self.data_button = button("备份与诊断包", role="utilPill")
-        self.data_button.setIcon(asset_icon("stat_archive", 20))
-        self.data_button.setIconSize(QSize(20, 20))
-        p_hdr.addWidget(self.data_button)
+
+        # Compact export-type selector neatly parked in header right (matching A4's top-right pill!)
+        self.export_type = QComboBox()
+        for title_e, key in (("导出：原始采样", "samples"), ("导出：浇水记录", "watering"), ("导出：设备事件", "events"), ("导出：提醒记录", "reminders")):
+            self.export_type.addItem(title_e, key)
+        self.export_type.setAccessibleName("历史导出类型")
+        self.export_type.setMinimumHeight(36)
+        self.export_type.setMaximumWidth(168)
+        p_hdr.addWidget(self.export_type)
         p_box.addLayout(p_hdr)
 
-        # 2x2 neat modular tiles matching A4!
+        # 2x2 neat modular parameter tiles matching A4!
         p_grid = QGridLayout()
-        p_grid.setHorizontalSpacing(10)
-        p_grid.setVerticalSpacing(10)
+        p_grid.setHorizontalSpacing(12)
+        p_grid.setVerticalSpacing(12)
         self._p_temp = self._make_param_tile("stat_temp", "温控保护", "待读取参数")
-        self._p_water = self._make_param_tile("stat_watering", "补水守护", "待读取参数")
+        self._p_water = self._make_param_tile("nav_care", "补水守护", "待读取参数")
         self._p_soil = self._make_param_tile("stat_soil", "干湿阈值", "待读取参数")
         self._p_fw = self._make_param_tile("act_connect", "存储与固件", "RAM断电恢复 · 待读取")
         p_grid.addWidget(self._p_temp[0], 0, 0)
@@ -535,46 +569,49 @@ class HelpPage(QWidget):
         p_box.addLayout(p_grid)
 
         self.parameters = label("尚未读取当前设备参数。可使用顶栏「蓝牙遥控」或设备实体按键调整。", "caption")
-        p_box.addWidget(self.parameters)
         self.profile = label("设备档案尚未选择。", "caption")
+        p_box.addWidget(self.parameters)
         p_box.addWidget(self.profile)
 
-        # Collapsible Engineering Diagnostics
+        # Collapsible Engineering Diagnostics body (hidden by default)
+        self.diagnostics = label("尚无诊断数据。", "caption")
+        self.diagnostics.setStyleSheet(
+            "background: #FAF6ED; border: 1px solid #EAE2D3; border-radius: 14px; padding: 10px 12px; font-size: 13px; color: #4A5D50;"
+        )
+        self.diagnostics.hide()
+        p_box.addWidget(self.diagnostics)
+
+        # EXACT A4 3-Button Bottom Row: [ ⌄ 展开工程诊断 ]  [ ↓ 导出 CSV ]  [ 📁 备份与诊断包 ]
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
         self.advanced = button("展开工程诊断", role="utilPill")
+        self.advanced.setMinimumHeight(48)
         self.advanced.setIcon(glyph_icon("chevron_down", "#2A4033", 15))
         self.advanced.setIconSize(QSize(15, 15))
         self.advanced.setCheckable(True)
-        self.diagnostics = label("尚无诊断数据。", "caption")
-        self.diagnostics.setStyleSheet(
-            "background: #FAF6ED; border: 1px solid #E7DFD1; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #4A5D50;"
-        )
-        self.diagnostics.hide()
         self.advanced.toggled.connect(self._toggle_diagnostics)
-        p_box.addWidget(self.advanced)
-        p_box.addWidget(self.diagnostics)
 
-        # Clean bottom export bar (matches A4 bottom-right!)
-        div = QFrame()
-        div.setFrameShape(QFrame.Shape.HLine)
-        div.setStyleSheet("color: #EAE2D4;")
-        p_box.addWidget(div)
-
-        exports = QHBoxLayout()
-        exports.setSpacing(10)
-        self.export_type = QComboBox()
-        for title_e, key in (("原始采样", "samples"), ("浇水记录", "watering"), ("设备事件", "events"), ("提醒记录", "reminders")):
-            self.export_type.addItem(title_e, key)
-        self.export_type.setAccessibleName("历史导出类型")
         self.export_button = button("导出 CSV", primary=True)
         self.export_button.setMinimumHeight(50)
-        self.export_cancel = button("取消导出", role="utilPill")
-        self.export_cancel.hide()
-        exports.addWidget(self.export_type, 1)
-        exports.addWidget(self.export_button)
-        exports.addWidget(self.export_cancel)
-        p_box.addLayout(exports)
+        self.export_button.setIcon(glyph_icon("download", "#FFFDF9", 17))
+        self.export_button.setIconSize(QSize(17, 17))
 
-        self.export_status = label("导出范围与今日养护／提醒页的记录区间相同，仅存本地绝不上传云端。", "caption")
+        self.export_cancel = button("取消导出", role="utilPill")
+        self.export_cancel.setMinimumHeight(48)
+        self.export_cancel.hide()
+
+        self.data_button = button("备份与诊断包", role="utilPill")
+        self.data_button.setMinimumHeight(48)
+        self.data_button.setIcon(asset_icon("stat_archive", 20))
+        self.data_button.setIconSize(QSize(20, 20))
+
+        btn_row.addWidget(self.advanced, 1)
+        btn_row.addWidget(self.export_button, 1)
+        btn_row.addWidget(self.export_cancel, 0)
+        btn_row.addWidget(self.data_button, 1)
+        p_box.addLayout(btn_row)
+
+        self.export_status = label("导出范围与今日养护／提醒页相同，仅存本地绝不上传云端。", "caption")
         p_box.addWidget(self.export_status)
 
         self._place_split()
@@ -582,17 +619,17 @@ class HelpPage(QWidget):
 
     def _make_param_tile(self, ico_name: str, title_txt: str, val_txt: str) -> tuple[QFrame, QLabel]:
         tile = QFrame()
-        tile.setProperty("role", "softTile")
+        tile.setProperty("role", "paramTile")
         hl = QHBoxLayout(tile)
-        hl.setContentsMargins(12, 10, 12, 10)
-        hl.setSpacing(9)
-        hl.addWidget(_ico(ico_name, 26), 0, Qt.AlignmentFlag.AlignVCenter)
+        hl.setContentsMargins(14, 12, 14, 12)
+        hl.setSpacing(10)
+        hl.addWidget(_ico(ico_name, 30), 0, Qt.AlignmentFlag.AlignVCenter)
         v = QVBoxLayout()
-        v.setSpacing(2)
+        v.setSpacing(3)
         t = label(title_txt)
-        t.setStyleSheet("font-size: 14px; font-weight: 700; color: #1E3227;")
+        t.setStyleSheet("font-size: 16px; font-weight: 700; color: #1C3125;")
         val = label(val_txt, "caption")
-        val.setStyleSheet("font-size: 13px; color: #4A5E51;")
+        val.setStyleSheet("font-size: 14px; color: #4A5E51;")
         v.addWidget(t)
         v.addWidget(val)
         hl.addLayout(v, 1)

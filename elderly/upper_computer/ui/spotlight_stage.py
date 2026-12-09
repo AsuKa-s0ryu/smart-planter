@@ -1,18 +1,16 @@
-"""CareBloom V3.0 Horizon Spotlight Carousel Stage (A1 & A2 implementation).
+"""CareBloom V3.1 Horizon Spotlight Carousel Stage — 1:1 visual replication of A1 & A2.
 
-Architecture (distinct from Office V3.0's left-rail + vertical-right-stack):
-- Upper wide Horizon Spotlight Theater showcasing 1 enlarged board at a time with smooth opacity fade:
-    Board 0: 此刻安康总览 (3D Celadon Potted Plant + Hero Conclusion + Next Step CTA + 3 Pills)
-    Board 1: 温润环境体感 (Warm Sunrise Temp Arc Gauge + Synchronized Plant + Chinese Soil State)
-    Board 2: 自动养护节律 (5-Stage Ceramic Rhythm Stepper with Paused Protection Banner)
-    Board 3: 本轮补水守护 (3 Sculpted Jade Waterdrops + Cooldown Progress + Today Monitored Summary)
-- Middle Horizontal 4-Card Carousel Strip (4 equal-width tactile WarmGlassCards clickable to enlarge)
-- Bottom Collapsible Peek Bar & Drawer (Truthful mini sparkline + latest event + expandable dual TrendCharts)
-
-Safety & Truthfulness:
-- Exception-first auto-lock: any fault/low-temp/retry-limit/offline/setup/watering pauses auto-rotation
-  and focuses Board 0 so seniors never lose sight of alerts.
-- Zero fake curves or fabricated metrics when offline or no recorded data exists.
+Layout proportions matching A1 & A2:
+- Upper Horizon Spotlight Card (~58% vertical height):
+    * Board 0 (A1): Full-bleed sunlit 3D potted plant on left ~40% + right column with frosted carousel pill bar,
+      luminous status pill, 36px bold headline, calm subtitle, olive-cream '下一步' strip with standalone
+      vertical green pill bar, and 3 elevated porcelain stat pills.
+    * Board 1 (A2): Top carousel bar + '温润环境体感' header + big sunrise comfort arc gauge on left +
+      synchronized 3D plant in center + oversized Chinese soil state & warm confirm pill on right.
+    * Board 2: 5-Stage Auto-Care Rhythm preview.
+    * Board 3: 3-Jade-Drop Guard preview.
+- Middle Horizontal 4-Card Carousel Strip (~19% height, 114px tall cards, 52px 3D icons, floating '当前放大' badge).
+- Bottom Collapsible Peek Bar & Unified Dual-Curve Trend Drawer (A1 collapsed -> A2 expanded).
 """
 from __future__ import annotations
 
@@ -22,23 +20,24 @@ from PySide6.QtWidgets import (
     QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from charts.widget import TrendCharts
 from services.care_state import SOIL_NAMES, TEMP_STATUS, interpret
 from ui.assets import asset_pixmap
 from ui.components import duration, glyph_icon, label, local_time
-from ui.gauges import ThreeJadeDropsBar, WarmGlassCard, WarmSparklineWidget, WarmTempArcGauge
+from ui.gauges import (
+    ThreeJadeDropsBar, WarmDualTrendPreview, WarmGlassCard, WarmSparklineWidget, WarmTempArcGauge,
+)
 from ui.plant_scene import BotanicalCareScene
 from ui.theme import repolish
 
 
 class _CarouselDots(QWidget):
-    """4 smooth capsule indicator dots (active dot elongated in Bamboo Pine Jade)."""
+    """4 smooth capsule indicator dots (active elongated in Bamboo Pine Jade)."""
 
     def __init__(self, count: int = 4, parent=None):
         super().__init__(parent)
         self._count = count
         self._active = 0
-        self.setFixedSize(112, 16)
+        self.setFixedSize(118, 16)
 
     def set_active(self, idx: int) -> None:
         self._active = max(0, min(self._count - 1, idx))
@@ -51,11 +50,11 @@ class _CarouselDots(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = 2.0
         for i in range(self._count):
-            w = 34.0 if i == self._active else 16.0
-            col = QColor("#2E6B52") if i == self._active else QColor("#E2DACB")
+            w = 38.0 if i == self._active else 17.0
+            col = QColor("#2E7351") if i == self._active else QColor("#E4DBCB")
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(col)
-            p.drawRoundedRect(QRectF(x, 4.0, w, 8.0), 4.0, 4.0)
+            p.drawRoundedRect(QRectF(x, 3.5, w, 9.0), 4.5, 4.5)
             x += w + 7.0
         p.end()
 
@@ -65,7 +64,7 @@ class _FiveMiniDots(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(68, 14)
+        self.setFixedSize(74, 14)
         self._phase = -1
         self._paused = True
 
@@ -82,15 +81,15 @@ class _FiveMiniDots(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         for i in range(5):
             if self._paused or self._phase < 0:
-                col = QColor("#D2CCC0")
+                col = QColor("#D5CFC3")
             elif i == self._phase:
-                col = QColor("#2E6B52")
+                col = QColor("#2E7351")
             elif i < self._phase:
                 col = QColor("#8BC09A")
             else:
-                col = QColor("#E3DDD0")
+                col = QColor("#E5DFD2")
             p.setBrush(col)
-            p.drawEllipse(QRectF(2.0 + i * 13.0, 3.0, 8.0, 8.0))
+            p.drawEllipse(QRectF(2.0 + i * 14.0, 2.5, 9.0, 9.0))
         p.end()
 
 
@@ -105,7 +104,7 @@ def _icon_label(asset_name: str, size: int = 24) -> QLabel:
 
 
 class HorizonSpotlightHome(QWidget):
-    """CareBloom V3.0 HomePage featuring Horizon Spotlight Theater, 4 horizontal preview cards & collapsible trend bar."""
+    """CareBloom V3.1 HomePage reproducing A1 & A2 1:1 with honest live/empty states."""
 
     remote_drawer_requested = Signal()
 
@@ -123,33 +122,38 @@ class HorizonSpotlightHome(QWidget):
         self._active_board = 0
         self._pinned = False
         self._paused_by_user = False
-        self._locked_by_alert = True  # Starts offline -> locked on Board 0
+        self._locked_by_alert = True
         self._hovered_stage = False
         self._reduce_motion = False
         self._online = False
         self._trend_expanded = False
-        self._today_summary_text = "今日尚无记录"
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(14)
 
-        # ==================== 1. UPPER HORIZON SPOTLIGHT STAGE ====================
-        self.status_panel = WarmGlassCard(clickable=False, radius=22)
+        # ==================== 1. UPPER HORIZON SPOTLIGHT CARD (A1/A2 Hero) ====================
+        self.status_panel = WarmGlassCard(clickable=False, radius=24)
         self.status_panel.setProperty("role", "status")
-        stage_layout = QVBoxLayout(self.status_panel)
-        stage_layout.setContentsMargins(22, 16, 22, 18)
-        stage_layout.setSpacing(12)
+        self.status_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        stage_outer = QVBoxLayout(self.status_panel)
+        stage_outer.setContentsMargins(4, 3, 4, 5)
+        stage_outer.setSpacing(0)
 
-        # Carousel control ribbon (top of spotlight stage — matches A1/A2)
-        ctrl_row = QHBoxLayout()
-        ctrl_row.setSpacing(10)
+        # Shared Carousel Control Bar widget — dynamically placed in Board 0 right-column (A1) OR full-top on Boards 1..3 (A2)!
+        self._carousel_bar = QFrame()
+        self._carousel_bar.setProperty("role", "carouselBar")
+        self._carousel_bar.setFixedHeight(46)
+        cb_row = QHBoxLayout(self._carousel_bar)
+        cb_row.setContentsMargins(16, 4, 8, 4)
+        cb_row.setSpacing(10)
         self._dots = _CarouselDots(4)
-        ctrl_row.addWidget(self._dots)
+        cb_row.addWidget(self._dots)
         self._carousel_lbl = label("养心看板轮播 · 1/4", "secondary")
         self._carousel_lbl.setWordWrap(False)
-        ctrl_row.addWidget(self._carousel_lbl)
-        ctrl_row.addStretch(1)
+        self._carousel_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #4A5E51;")
+        cb_row.addWidget(self._carousel_lbl)
+        cb_row.addStretch(1)
 
         self.pause_carousel_btn = QPushButton("")
         self.pause_carousel_btn.setProperty("role", "iconCircle")
@@ -171,13 +175,19 @@ class HorizonSpotlightHome(QWidget):
         self.pin_carousel_btn.setAccessibleName("钉选当前看板")
         self.pin_carousel_btn.toggled.connect(self._toggle_pin_carousel)
 
-        ctrl_row.addWidget(self.pause_carousel_btn)
-        ctrl_row.addWidget(self.pin_carousel_btn)
-        stage_layout.addLayout(ctrl_row)
+        cb_row.addWidget(self.pause_carousel_btn)
+        cb_row.addWidget(self.pin_carousel_btn)
+
+        # Top carousel host for Boards 1..3 (hidden when Board 0 hosts carousel bar inside its right column!)
+        self._top_bar_host = QWidget()
+        self._top_bar_layout = QVBoxLayout(self._top_bar_host)
+        self._top_bar_layout.setContentsMargins(18, 12, 18, 0)
+        self._top_bar_layout.setSpacing(0)
+        stage_outer.addWidget(self._top_bar_host)
 
         # Stacked Spotlight Boards with gentle opacity crossfade
         self.board_stack = QStackedWidget()
-        self.board_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.board_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._fade_effect = QGraphicsOpacityEffect(self.board_stack)
         self._fade_effect.setOpacity(1.0)
         self.board_stack.setGraphicsEffect(self._fade_effect)
@@ -189,36 +199,38 @@ class HorizonSpotlightHome(QWidget):
         self._build_board_1_climate()
         self._build_board_2_rhythm()
         self._build_board_3_guard()
-        stage_layout.addWidget(self.board_stack)
-        root.addWidget(self.status_panel)
+        stage_outer.addWidget(self.board_stack, 1)
+        root.addWidget(self.status_panel, 6)
 
-        # ==================== 2. MIDDLE HORIZONTAL 4-CARD CAROUSEL STRIP ====================
+        # ==================== 2. MIDDLE HORIZONTAL 4-CARD CAROUSEL STRIP (A1/A2) ====================
         self._strip_grid = QGridLayout()
-        self._strip_grid.setHorizontalSpacing(12)
+        self._strip_grid.setHorizontalSpacing(14)
         self._strip_grid.setVerticalSpacing(10)
         self._preview_cards: list[WarmGlassCard] = []
         self._build_preview_strip()
-        root.addLayout(self._strip_grid)
+        root.addLayout(self._strip_grid, 0)
 
-        # ==================== 3. BOTTOM COLLAPSIBLE PEEK BAR & TREND DRAWER ====================
-        self.peek_card = WarmGlassCard(clickable=False, radius=18)
+        # ==================== 3. BOTTOM COLLAPSIBLE PEEK BAR & A2 DUAL TREND DRAWER ====================
+        self.peek_card = WarmGlassCard(clickable=False, radius=20)
         peek_outer = QVBoxLayout(self.peek_card)
-        peek_outer.setContentsMargins(16, 10, 16, 10)
+        peek_outer.setContentsMargins(20, 12, 18, 14)
         peek_outer.setSpacing(10)
 
-        peek_row = QHBoxLayout()
-        peek_row.setSpacing(12)
+        self._peek_bar_row = QWidget()
+        peek_row = QHBoxLayout(self._peek_bar_row)
+        peek_row.setContentsMargins(0, 0, 0, 0)
+        peek_row.setSpacing(14)
         self.sparkline = WarmSparklineWidget()
         peek_row.addWidget(self.sparkline, 0, Qt.AlignmentFlag.AlignVCenter)
 
         div = QFrame()
         div.setFrameShape(QFrame.Shape.VLine)
         div.setStyleSheet("color: #E2DACB;")
-        div.setFixedHeight(22)
+        div.setFixedHeight(26)
         peek_row.addWidget(div)
 
         self.latest = label("尚未收到可确认的设备事件。", "secondary")
-        self.latest.setStyleSheet("font-size: 15px; color: #364B3E; font-weight: 600;")
+        self.latest.setStyleSheet("font-size: 16px; color: #2D4236; font-weight: 700;")
         peek_row.addWidget(self.latest, 1)
 
         self.peek_toggle_btn = QPushButton("展开趋势与日记")
@@ -230,67 +242,75 @@ class HorizonSpotlightHome(QWidget):
         self.peek_toggle_btn.setAccessibleName("展开或收起首页趋势与养护日记")
         self.peek_toggle_btn.toggled.connect(self._toggle_trend_drawer)
         peek_row.addWidget(self.peek_toggle_btn)
-        peek_outer.addLayout(peek_row)
+        peek_outer.addWidget(self._peek_bar_row)
 
-        # Collapsible inner drawer (hidden by default to keep home airy like A1!)
+        # Collapsible A2-exact unified dual-curve trend drawer!
         self.trend_drawer = QWidget()
         td_layout = QVBoxLayout(self.trend_drawer)
-        td_layout.setContentsMargins(0, 6, 0, 4)
+        td_layout.setContentsMargins(0, 2, 0, 0)
         td_layout.setSpacing(6)
         td_hdr = QHBoxLayout()
-        td_hdr.setSpacing(8)
-        td_hdr.addWidget(_icon_label("act_motion", 20))
-        td_title = label("今日温润趋势", "cardTitle")
+        td_hdr.setSpacing(10)
+        td_hdr.addWidget(_icon_label("act_motion", 24))
+        td_title = label("今日温润趋势", "heading")
         td_title.setWordWrap(False)
+        td_title.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3125;")
         td_hdr.addWidget(td_title)
-        td_pill = label("仅展示已记录时段", "caption")
+        td_pill = label("已记录时段", "caption")
         td_pill.setWordWrap(False)
         td_pill.setProperty("pill", True)
         td_pill.setProperty("compactPill", True)
         td_pill.setProperty("tone", "normal")
         td_hdr.addWidget(td_pill)
         td_hdr.addStretch(1)
-        self.latest_note = label("未连接时段保持断开，不虚构曲线。", "caption")
+        self.latest_note = label("未连接时段保持断开，不虚构曲线", "caption")
         self.latest_note.setWordWrap(False)
         td_hdr.addWidget(self.latest_note)
         td_layout.addLayout(td_hdr)
 
-        self.home_chart = TrendCharts(compact=True)
+        self.home_chart = WarmDualTrendPreview()
         td_layout.addWidget(self.home_chart)
         self.trend_drawer.hide()
         peek_outer.addWidget(self.trend_drawer)
-        root.addWidget(self.peek_card)
+        root.addWidget(self.peek_card, 0)
 
         # Gentle 9-second elder-friendly auto-rotation timer
         self._carousel_timer = QTimer(self)
         self._carousel_timer.setInterval(9000)
         self._carousel_timer.timeout.connect(self._auto_advance)
 
-        # Keep backward-compatible attribute names expected by tests
         self.set_active_board(0, animate=False)
         self._place_preview_strip()
         self.set_snapshot(None, False)
 
-    # ---------- Board 0: 此刻安康总览 (A1 Hero) ----------
+    # ---------- Board 0: 此刻安康总览 (A1 Exact 1:1 Layout!) ----------
     def _build_board_0_wellness(self) -> None:
         w = QWidget()
         self.hero_grid = QGridLayout(w)
-        self.hero_grid.setContentsMargins(0, 0, 0, 0)
+        self.hero_grid.setContentsMargins(0, 0, 24, 0)
         self.hero_grid.setHorizontalSpacing(22)
         self.hero_grid.setVerticalSpacing(12)
 
+        # Left ~41% full-bleed morning sunlit celadon planter!
         self.plant_scene = BotanicalCareScene()
+
+        # Right ~59% structured column: carousel pill -> status pill -> 36px headline -> subtitle -> 下一步 -> 3 tall stat pills
         self.hero_text_box = QWidget()
         ht = QVBoxLayout(self.hero_text_box)
-        ht.setContentsMargins(0, 2, 0, 2)
-        ht.setSpacing(10)
+        ht.setContentsMargins(0, 16, 0, 18)
+        ht.setSpacing(13)
+
+        self._b0_bar_host = QVBoxLayout()
+        self._b0_bar_host.setContentsMargins(0, 0, 0, 4)
+        ht.addLayout(self._b0_bar_host)
 
         badge_row = QHBoxLayout()
-        badge_row.setSpacing(8)
+        badge_row.setSpacing(10)
         self.status_icon = _icon_label("step_recheck", 26)
         self.status_badge = label("当前未知", "secondary")
         self.status_badge.setWordWrap(False)
         self.status_badge.setProperty("pill", True)
+        self.status_badge.setProperty("heroPill", True)
         self.status_badge.setProperty("tone", "offline")
         badge_row.addWidget(self.status_icon)
         badge_row.addWidget(self.status_badge)
@@ -302,59 +322,70 @@ class HorizonSpotlightHome(QWidget):
         ht.addWidget(self.title)
 
         self.explanation = label("请先确认设备与电脑的蓝牙连接。", "secondary")
-        self.explanation.setStyleSheet("font-size: 16px; color: #526458;")
+        self.explanation.setStyleSheet("font-size: 18px; color: #526458;")
         ht.addWidget(self.explanation)
 
+        # A1-exact olive-cream Next Step box with standalone rounded vertical green pill bar!
+        self.action_box = QFrame()
+        self.action_box.setProperty("role", "actionStripBox")
+        ab_row = QHBoxLayout(self.action_box)
+        ab_row.setContentsMargins(14, 12, 16, 12)
+        ab_row.setSpacing(14)
+        self._action_bar = QFrame()
+        self._action_bar.setFixedSize(7, 30)
+        self._action_bar.setStyleSheet("background: #2E7A52; border-radius: 3.5px;")
+        ab_row.addWidget(self._action_bar, 0, Qt.AlignmentFlag.AlignVCenter)
         self.action = label("下一步：检查设备供电与蓝牙连接。", "actionStrip")
-        ht.addWidget(self.action)
+        ab_row.addWidget(self.action, 1)
+        ht.addWidget(self.action_box)
 
         self.details = label("", "secondary")
         self.details.setStyleSheet("font-size: 14px; color: #596A5E;")
         self.details.hide()
         ht.addWidget(self.details)
 
-        # 3 airy translucent stat pills at bottom of Board 0 (matches A1)
+        # 3 Large Elevated Porcelain Stat Pills evenly distributed across right column (exact A1!)
         pills_row = QHBoxLayout()
-        pills_row.setSpacing(10)
+        pills_row.setSpacing(12)
         self._b0_temp_chip, self._b0_temp_lbl = self._make_stat_chip("stat_temp", "—")
         self._b0_soil_chip, self._b0_soil_lbl = self._make_stat_chip("stat_soil", "土壤未知")
         self._b0_water_chip, self._b0_water_lbl = self._make_stat_chip("stat_watering", "本轮补水 —")
-        pills_row.addWidget(self._b0_temp_chip)
-        pills_row.addWidget(self._b0_soil_chip)
-        pills_row.addWidget(self._b0_water_chip)
-        pills_row.addStretch(1)
+        pills_row.addWidget(self._b0_temp_chip, 1)
+        pills_row.addWidget(self._b0_soil_chip, 1)
+        pills_row.addWidget(self._b0_water_chip, 1)
         ht.addLayout(pills_row)
         ht.addStretch(1)
 
         self._place_hero()
         self.board_stack.addWidget(w)
 
-    def _make_stat_chip(self, icon_name: str, initial_text: str) -> tuple[QFrame, QLabel]:
-        chip = QFrame()
-        chip.setProperty("role", "softTile")
-        chip.setStyleSheet(
-            "QFrame[role='softTile'] { background: #FFFDF9; border: 1px solid #E5DCCD; border-radius: 16px; }"
-        )
+    def _make_stat_chip(self, icon_name: str, initial_text: str) -> tuple[WarmGlassCard, QLabel]:
+        chip = WarmGlassCard(clickable=False, radius=18)
+        chip.setMinimumHeight(56)
         hl = QHBoxLayout(chip)
-        hl.setContentsMargins(12, 7, 14, 7)
-        hl.setSpacing(7)
-        hl.addWidget(_icon_label(icon_name, 22))
+        hl.setContentsMargins(14, 8, 14, 10)
+        hl.setSpacing(9)
+        hl.addStretch(1)
+        hl.addWidget(_icon_label(icon_name, 28))
         txt = label(initial_text)
         txt.setWordWrap(False)
-        txt.setStyleSheet("font-size: 15px; font-weight: 700; color: #24382C;")
+        txt.setStyleSheet("font-size: 17px; font-weight: 700; color: #203428;")
         hl.addWidget(txt)
+        hl.addStretch(1)
         return chip, txt
 
-    # ---------- Board 1: 温润环境体感 (A2 Hero) ----------
+    # ---------- Board 1: 温润环境体感 (A2 Exact 1:1 Layout!) ----------
     def _build_board_1_climate(self) -> None:
         w = QWidget()
         layout = QVBoxLayout(w)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setContentsMargins(24, 12, 24, 16)
+        layout.setSpacing(8)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(10)
-        hdr.addWidget(label("温润环境体感", "heading"))
+        hdr.setSpacing(12)
+        hdr_title = label("温润环境体感", "heading")
+        hdr_title.setStyleSheet("font-size: 26px; font-weight: 700; color: #1C3125;")
+        hdr.addWidget(hdr_title)
         self.temp_pill = label("等待数据", "secondary")
         self.temp_pill.setWordWrap(False)
         self.temp_pill.setProperty("pill", True)
@@ -364,38 +395,40 @@ class HorizonSpotlightHome(QWidget):
         layout.addLayout(hdr)
 
         body = QHBoxLayout()
-        body.setSpacing(18)
+        body.setSpacing(14)
 
-        # Left: Sunrise temperature arc gauge
+        # Left: Big Sunrise Temperature Comfort Arc
         self.temp_arc = WarmTempArcGauge()
-        self.temp_arc.setMinimumHeight(186)
         body.addWidget(self.temp_arc, 5)
 
-        # Center: Synchronized mini 3D plant companion
+        # Center: Large Synchronized 3D Potted Plant
         self.mini_plant = BotanicalCareScene(compact=True)
         body.addWidget(self.mini_plant, 3, Qt.AlignmentFlag.AlignCenter)
 
-        # Right: Soil state & crisp Chinese wording (NO moisture %!)
+        # Right: Oversized Chinese Soil State + Warm Confirm Pill + Calm Subtitle (exact A2!)
         soil_box = QVBoxLayout()
-        soil_box.setSpacing(8)
+        soil_box.setSpacing(12)
         soil_box.addStretch(1)
         s_top = QHBoxLayout()
         s_top.setSpacing(10)
-        s_top.addWidget(_icon_label("stat_soil", 36))
-        self.soil = label("暂不可用", "soil")
-        s_top.addWidget(self.soil, 1)
+        s_top.addWidget(_icon_label("stat_soil", 46))
+        self.soil = label("土壤未知", "soil")
+        self.soil.setWordWrap(False)
+        s_top.addWidget(self.soil)
+        s_top.addStretch(1)
         soil_box.addLayout(s_top)
 
         self.soil_pill = label("当前未知", "secondary")
         self.soil_pill.setWordWrap(False)
         self.soil_pill.setProperty("pill", True)
+        self.soil_pill.setProperty("heroPill", True)
         self.soil_pill.setProperty("tone", "offline")
         soil_box.addWidget(self.soil_pill, 0, Qt.AlignmentFlag.AlignLeft)
 
-        self.temp_note = label("等待有效设备数据", "secondary")
-        self.soil_note = label("以设备真实干湿状态为准（无含水率百分比）", "caption")
         self.auto = label("自动养护状态：当前未知", "secondary")
-        self.auto.setStyleSheet("font-size: 15px; font-weight: 600; color: #24392E;")
+        self.auto.setStyleSheet("font-size: 15px; font-weight: 600; color: #364B3E;")
+        self.temp_note = label("等待有效设备数据", "caption")
+        self.soil_note = label("自动确认后将按保护限时补水（非含水率百分比）", "caption")
         soil_box.addWidget(self.auto)
         soil_box.addWidget(self.temp_note)
         soil_box.addWidget(self.soil_note)
@@ -413,11 +446,12 @@ class HorizonSpotlightHome(QWidget):
     def _build_board_2_rhythm(self) -> None:
         w = QWidget()
         layout = QVBoxLayout(w)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(24, 12, 24, 16)
         layout.setSpacing(12)
 
         hdr = QHBoxLayout()
-        hdr.addWidget(_icon_label("step_detect", 24))
+        hdr.setSpacing(10)
+        hdr.addWidget(_icon_label("step_detect", 28))
         hdr.addWidget(label("自动养护五步节律", "heading"))
         hdr.addStretch(1)
         self._b2_phase_pill = label("当前状态未知", "secondary")
@@ -438,18 +472,18 @@ class HorizonSpotlightHome(QWidget):
         layout.addWidget(self._b2_paused_banner)
 
         steps_row = QHBoxLayout()
-        steps_row.setSpacing(6)
+        steps_row.setSpacing(8)
         self._b2_steps: list[QFrame] = []
         for idx, (ico, title_s, sub_s) in enumerate(self.STEP_DEFS):
             card = QFrame()
             card.setProperty("role", "step")
             v = QVBoxLayout(card)
-            v.setContentsMargins(10, 12, 10, 12)
-            v.setSpacing(5)
-            v.addWidget(_icon_label(ico, 42), 0, Qt.AlignmentFlag.AlignHCenter)
+            v.setContentsMargins(12, 16, 12, 16)
+            v.setSpacing(8)
+            v.addWidget(_icon_label(ico, 54), 0, Qt.AlignmentFlag.AlignHCenter)
             t = label(title_s)
             t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            t.setStyleSheet("font-size: 15px; font-weight: 700; color: #1E3227;")
+            t.setStyleSheet("font-size: 16px; font-weight: 700; color: #1C3125;")
             s = label(sub_s, "caption")
             s.setAlignment(Qt.AlignmentFlag.AlignCenter)
             v.addWidget(t)
@@ -458,7 +492,7 @@ class HorizonSpotlightHome(QWidget):
             steps_row.addWidget(card, 1)
             if idx < len(self.STEP_DEFS) - 1:
                 arr = QLabel("→")
-                arr.setStyleSheet("color: #7FA388; font-size: 18px; font-weight: 700;")
+                arr.setStyleSheet("color: #6EA580; font-size: 20px; font-weight: 700;")
                 arr.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 steps_row.addWidget(arr, 0)
         layout.addLayout(steps_row, 1)
@@ -471,11 +505,12 @@ class HorizonSpotlightHome(QWidget):
     def _build_board_3_guard(self) -> None:
         w = QWidget()
         layout = QVBoxLayout(w)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setContentsMargins(24, 12, 24, 16)
+        layout.setSpacing(12)
 
         hdr = QHBoxLayout()
-        hdr.addWidget(_icon_label("stat_watering", 24))
+        hdr.setSpacing(10)
+        hdr.addWidget(_icon_label("nav_care", 28))
         hdr.addWidget(label("本轮补水与吸收守护", "heading"))
         hdr.addStretch(1)
         self._b3_badge = label("当前未知", "secondary")
@@ -485,7 +520,7 @@ class HorizonSpotlightHome(QWidget):
         hdr.addWidget(self._b3_badge)
         layout.addLayout(hdr)
 
-        self._b3_drops = ThreeJadeDropsBar(compact=True)
+        self._b3_drops = ThreeJadeDropsBar(compact=False)
         layout.addWidget(self._b3_drops)
 
         self._b3_cooldown_bar = QProgressBar()
@@ -493,7 +528,7 @@ class HorizonSpotlightHome(QWidget):
         self._b3_cooldown_bar.setRange(0, 600)
         self._b3_cooldown_bar.setValue(0)
         self._b3_cooldown_bar.setTextVisible(False)
-        self._b3_cooldown_bar.setFixedHeight(10)
+        self._b3_cooldown_bar.setFixedHeight(12)
         layout.addWidget(self._b3_cooldown_bar)
 
         foot_row = QHBoxLayout()
@@ -505,57 +540,62 @@ class HorizonSpotlightHome(QWidget):
         self._b3_today_pill.setProperty("tone", "offline")
         foot_row.addWidget(self._b3_today_pill)
         layout.addLayout(foot_row)
+        layout.addStretch(1)
 
         self.board_stack.addWidget(w)
 
-    # ---------- Middle Horizontal 4-Card Carousel Strip (matches A1 & A2) ----------
+    # ---------- Middle Horizontal 4-Card Carousel Strip (A1/A2 exact plush cards!) ----------
     def _build_preview_strip(self) -> None:
         # Card 0: 此刻安康
-        c0 = WarmGlassCard(clickable=True, radius=18)
+        c0 = WarmGlassCard(clickable=True, radius=20)
+        c0.setMinimumHeight(108)
         c0.clicked.connect(lambda: self._on_card_clicked(0))
         l0 = QHBoxLayout(c0)
-        l0.setContentsMargins(14, 12, 14, 12)
-        l0.setSpacing(11)
-        l0.addWidget(_icon_label("nav_home", 40))
+        l0.setContentsMargins(13, 12, 12, 14)
+        l0.setSpacing(10)
+        l0.addWidget(_icon_label("nav_home", 46))
         v0 = QVBoxLayout()
-        v0.setSpacing(2)
+        v0.setSpacing(4)
         t0_row = QHBoxLayout()
-        t0_row.addWidget(label("此刻安康", "caption"))
+        t0_row.addWidget(label("此刻安康", "secondary"))
         t0_row.addStretch(1)
         self._c0_tag = label("当前放大", "caption")
+        self._c0_tag.setWordWrap(False)
         self._c0_tag.setProperty("pill", True)
         self._c0_tag.setProperty("tone", "activeTag")
         t0_row.addWidget(self._c0_tag)
         v0.addLayout(t0_row)
         self._c0_val = label("状态未知")
         self._c0_val.setWordWrap(False)
-        self._c0_val.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3327;")
+        self._c0_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
         v0.addWidget(self._c0_val)
         l0.addLayout(v0, 1)
 
         # Card 1: 温润体感
-        c1 = WarmGlassCard(clickable=True, radius=18)
+        c1 = WarmGlassCard(clickable=True, radius=20)
+        c1.setMinimumHeight(108)
         c1.clicked.connect(lambda: self._on_card_clicked(1))
         l1 = QHBoxLayout(c1)
-        l1.setContentsMargins(14, 12, 14, 12)
-        l1.setSpacing(11)
-        l1.addWidget(_icon_label("stat_temp", 40))
+        l1.setContentsMargins(13, 12, 12, 14)
+        l1.setSpacing(10)
+        l1.addWidget(_icon_label("stat_temp", 46))
         v1 = QVBoxLayout()
-        v1.setSpacing(2)
+        v1.setSpacing(4)
         t1_row = QHBoxLayout()
-        t1_row.addWidget(label("温润体感", "caption"))
+        t1_row.addWidget(label("温润体感", "secondary"))
         t1_row.addStretch(1)
         self._c1_tag = label("当前放大", "caption")
+        self._c1_tag.setWordWrap(False)
         self._c1_tag.setProperty("pill", True)
         self._c1_tag.setProperty("tone", "activeTag")
         self._c1_tag.hide()
         t1_row.addWidget(self._c1_tag)
         v1.addLayout(t1_row)
         val1_row = QHBoxLayout()
-        val1_row.setSpacing(6)
+        val1_row.setSpacing(8)
         self._c1_val = label("—")
         self._c1_val.setWordWrap(False)
-        self._c1_val.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3327;")
+        self._c1_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
         self._c1_soil = label("未知", "caption")
         self._c1_soil.setWordWrap(False)
         self._c1_soil.setProperty("pill", True)
@@ -568,28 +608,30 @@ class HorizonSpotlightHome(QWidget):
         l1.addLayout(v1, 1)
 
         # Card 2: 养护节律
-        c2 = WarmGlassCard(clickable=True, radius=18)
+        c2 = WarmGlassCard(clickable=True, radius=20)
+        c2.setMinimumHeight(108)
         c2.clicked.connect(lambda: self._on_card_clicked(2))
         l2 = QHBoxLayout(c2)
-        l2.setContentsMargins(14, 12, 14, 12)
-        l2.setSpacing(11)
-        l2.addWidget(_icon_label("step_detect", 40))
+        l2.setContentsMargins(13, 12, 12, 14)
+        l2.setSpacing(10)
+        l2.addWidget(_icon_label("step_detect", 46))
         v2 = QVBoxLayout()
-        v2.setSpacing(2)
+        v2.setSpacing(4)
         t2_row = QHBoxLayout()
-        t2_row.addWidget(label("养护节律", "caption"))
+        t2_row.addWidget(label("养护节律", "secondary"))
         t2_row.addStretch(1)
         self._c2_tag = label("当前放大", "caption")
+        self._c2_tag.setWordWrap(False)
         self._c2_tag.setProperty("pill", True)
         self._c2_tag.setProperty("tone", "activeTag")
         self._c2_tag.hide()
         t2_row.addWidget(self._c2_tag)
         v2.addLayout(t2_row)
         val2_row = QHBoxLayout()
-        val2_row.setSpacing(6)
+        val2_row.setSpacing(8)
         self._c2_val = label("待连接")
         self._c2_val.setWordWrap(False)
-        self._c2_val.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3327;")
+        self._c2_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
         self._c2_dots = _FiveMiniDots()
         val2_row.addWidget(self._c2_val)
         val2_row.addWidget(self._c2_dots)
@@ -598,28 +640,30 @@ class HorizonSpotlightHome(QWidget):
         l2.addLayout(v2, 1)
 
         # Card 3: 补水守护
-        c3 = WarmGlassCard(clickable=True, radius=18)
+        c3 = WarmGlassCard(clickable=True, radius=20)
+        c3.setMinimumHeight(108)
         c3.clicked.connect(lambda: self._on_card_clicked(3))
         l3 = QHBoxLayout(c3)
-        l3.setContentsMargins(14, 12, 14, 12)
-        l3.setSpacing(11)
-        l3.addWidget(_icon_label("nav_care", 40))
+        l3.setContentsMargins(13, 12, 12, 14)
+        l3.setSpacing(10)
+        l3.addWidget(_icon_label("nav_care", 46))
         v3 = QVBoxLayout()
-        v3.setSpacing(2)
+        v3.setSpacing(4)
         t3_row = QHBoxLayout()
-        t3_row.addWidget(label("补水守护", "caption"))
+        t3_row.addWidget(label("补水守护", "secondary"))
         t3_row.addStretch(1)
         self._c3_tag = label("当前放大", "caption")
+        self._c3_tag.setWordWrap(False)
         self._c3_tag.setProperty("pill", True)
         self._c3_tag.setProperty("tone", "activeTag")
         self._c3_tag.hide()
         t3_row.addWidget(self._c3_tag)
         v3.addLayout(t3_row)
         val3_row = QHBoxLayout()
-        val3_row.setSpacing(6)
+        val3_row.setSpacing(8)
         self._c3_val = label("本轮 —")
         self._c3_val.setWordWrap(False)
-        self._c3_val.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3327;")
+        self._c3_val.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3226;")
         self._c3_pill = label("未知", "caption")
         self._c3_pill.setWordWrap(False)
         self._c3_pill.setProperty("pill", True)
@@ -635,22 +679,24 @@ class HorizonSpotlightHome(QWidget):
         self._active_tags = [self._c0_tag, self._c1_tag, self._c2_tag, self._c3_tag]
 
     def _place_hero(self) -> None:
-        narrow = bool(self.width() and self.width() < 780)
+        narrow = bool(self.width() and self.width() < 820)
         self.hero_grid.removeWidget(self.plant_scene)
         self.hero_grid.removeWidget(self.hero_text_box)
         if narrow:
-            self.hero_grid.addWidget(self.plant_scene, 0, 0, Qt.AlignmentFlag.AlignHCenter)
+            self.hero_grid.setContentsMargins(16, 10, 16, 10)
+            self.hero_grid.addWidget(self.plant_scene, 0, 0)
             self.hero_grid.addWidget(self.hero_text_box, 1, 0)
             self.hero_grid.setColumnStretch(0, 1)
             self.hero_grid.setColumnStretch(1, 0)
         else:
-            self.hero_grid.addWidget(self.plant_scene, 0, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.hero_grid.setContentsMargins(0, 0, 26, 0)
+            self.hero_grid.addWidget(self.plant_scene, 0, 0)
             self.hero_grid.addWidget(self.hero_text_box, 0, 1)
-            self.hero_grid.setColumnStretch(0, 0)
-            self.hero_grid.setColumnStretch(1, 1)
+            self.hero_grid.setColumnStretch(0, 42)
+            self.hero_grid.setColumnStretch(1, 58)
 
     def _place_preview_strip(self) -> None:
-        cols = 2 if (self.width() and self.width() < 860) else 4
+        cols = 2 if (self.width() and self.width() < 880) else 4
         for c in range(4):
             self._strip_grid.setColumnStretch(c, 1 if c < cols else 0)
         for i, card in enumerate(self._preview_cards):
@@ -662,6 +708,15 @@ class HorizonSpotlightHome(QWidget):
             self._place_hero()
         if hasattr(self, "_strip_grid"):
             self._place_preview_strip()
+
+    def set_target_stage_height(self, target_h: int) -> None:
+        """Keep Spotlight Hero proportionally scaled to fill viewport cleanly like A1/A2 without dead space."""
+        h = max(310, min(520, int(target_h)))
+        if self._trend_expanded:
+            h = min(h, 360)
+        if self.status_panel.minimumHeight() != h:
+            self.status_panel.setMinimumHeight(h)
+            self.updateGeometry()
 
     def enterEvent(self, event) -> None:
         self._hovered_stage = True
@@ -690,6 +745,8 @@ class HorizonSpotlightHome(QWidget):
         self.peek_card.set_reduce_motion(self._reduce_motion)
         for card in self._preview_cards:
             card.set_reduce_motion(self._reduce_motion)
+        for chip in (self._b0_temp_chip, self._b0_soil_chip, self._b0_water_chip):
+            chip.set_reduce_motion(self._reduce_motion)
         self._sync_carousel_timer()
 
     def _toggle_pause_carousel(self, checked: bool) -> None:
@@ -707,20 +764,38 @@ class HorizonSpotlightHome(QWidget):
     def _toggle_trend_drawer(self, checked: bool) -> None:
         self._trend_expanded = bool(checked)
         self.trend_drawer.setVisible(self._trend_expanded)
-        self.peek_toggle_btn.setText("收起趋势与日记" if self._trend_expanded else "展开趋势与日记")
-        self.peek_toggle_btn.setIcon(glyph_icon("chevron_down" if self._trend_expanded else "chevron_up", "#1F573D" if self._trend_expanded else "#2A4033", 15))
+        self.peek_toggle_btn.setText("收起" if self._trend_expanded else "展开趋势与日记")
+        self.peek_toggle_btn.setIcon(
+            glyph_icon("chevron_down" if self._trend_expanded else "chevron_up", "#1F573D" if self._trend_expanded else "#2A4033", 15)
+        )
+        # Slightly tighten preview card min height when trend drawer expands (matches A2!)
+        card_h = 92 if self._trend_expanded else 108
+        for c in self._preview_cards:
+            c.setMinimumHeight(card_h)
         self.updateGeometry()
 
     def _on_card_clicked(self, index: int) -> None:
         self.set_active_board(index, animate=True)
-        # Restart timer cleanly so user gets full reading time on chosen board
         if self._carousel_timer.isActive():
             self._carousel_timer.start()
+
+    def _mount_carousel_bar(self, index: int) -> None:
+        """Mount carousel control bar on right column for Board 0 (A1) or top span for Boards 1..3 (A2)."""
+        self._b0_bar_host.removeWidget(self._carousel_bar)
+        self._top_bar_layout.removeWidget(self._carousel_bar)
+        if index == 0:
+            self._top_bar_host.hide()
+            self._b0_bar_host.addWidget(self._carousel_bar)
+        else:
+            self._top_bar_host.show()
+            self._top_bar_layout.addWidget(self._carousel_bar)
+        self._carousel_bar.show()
 
     def set_active_board(self, index: int, *, animate: bool = True) -> None:
         index = max(0, min(3, int(index)))
         changed = index != self._active_board
         self._active_board = index
+        self._mount_carousel_bar(index)
         self.board_stack.setCurrentIndex(index)
         self._dots.set_active(index)
         for i, card in enumerate(self._preview_cards):
@@ -768,7 +843,7 @@ class HorizonSpotlightHome(QWidget):
         self.set_active_board((self._active_board + 1) % 4, animate=True)
 
     def set_history_preview(self, series, *, parameters=None, events=(), today_stats=None, latest_today=None) -> None:
-        """Update home collapsible trend chart & truthful sparkline strictly from recorded history."""
+        """Update home collapsible dual-curve preview & truthful sparkline strictly from recorded history."""
         if series is not None:
             self.home_chart.show_series(series, parameters=parameters, events=events)
             self.sparkline.set_values(list(series.temperature))
@@ -779,14 +854,13 @@ class HorizonSpotlightHome(QWidget):
         if today_stats is not None:
             comp = today_stats.get("complete_watering", 0)
             secs = today_stats.get("today_monitored_seconds", 0)
-            self._today_summary_text = f"今日完整补水 {comp} 次 · 已监测 {secs // 3600}时{(secs % 3600) // 60}分"
-            self._b3_today_pill.setText(self._today_summary_text)
+            self._b3_today_pill.setText(f"今日完整补水 {comp} 次 · 已监测 {secs // 3600}时{(secs % 3600) // 60}分")
             self._b3_today_pill.setProperty("tone", "normal" if comp > 0 else "offline")
             repolish(self._b3_today_pill)
 
         if latest_today:
             e = latest_today[0]
-            self.latest.setText(f"{local_time(e['utc'])} 收到：{e['title']}")
+            self.latest.setText(f"今日养护 · {local_time(e['utc'], date=False)} · {e['title']}")
         elif latest_today is not None:
             self.latest.setText("今天已监测期间尚未收到可确认的设备事件。")
 
@@ -809,12 +883,17 @@ class HorizonSpotlightHome(QWidget):
             progress=view.progress if view else None,
         )
 
-        # Tone & glass styling on main spotlight card
+        # Tone & glass styling on main spotlight card & action box
         self.status_panel.setProperty("tone", state.tone)
         self.status_panel.set_tone(state.tone)
         repolish(self.status_panel)
-        self.action.setProperty("tone", state.tone)
-        repolish(self.action)
+        self.action_box.setProperty("tone", state.tone)
+        repolish(self.action_box)
+        bar_col = {
+            "normal": "#2E7A52", "cold": "#2A6699", "hot": "#D6822A",
+            "fault": "#B8452E", "offline": "#78847B",
+        }.get(state.tone, "#2E7A52")
+        self._action_bar.setStyleSheet(f"background: {bar_col}; border-radius: 3.5px;")
 
         # Board 0: Wellness Hero Conclusion
         badge_map = {
@@ -866,26 +945,26 @@ class HorizonSpotlightHome(QWidget):
         self.plant_scene.set_care_state(**scene_kw)
         self.mini_plant.set_care_state(**scene_kw)
 
-        # Board 1 (Climate) & Preview Tiles 0..3
         low_lim = float(p.low) if p else 15.0
         high_lim = float(p.high) if p else 32.0
         retry_max = p.retry_max if p else 3
 
         if online and s:
             temp_str = f"{s.temp_c:.1f} ℃" if s.temp_c is not None else "—"
-            soil_str = SOIL_NAMES[s.soil] if s.soil_ok else "暂不可用"
+            soil_word = {1: "土壤偏干", 2: "土壤适中", 3: "土壤湿润"}.get(s.soil, "暂不可用") if s.soil_ok else "暂不可用"
             self.temperature.setText(temp_str)
-            self.soil.setText(soil_str)
+            self.soil.setText(soil_word)
 
             if s.temp_ok:
                 t_pill_txt, t_pill_tone = (
                     ("低温保护", "cold") if s.temp_mode == 1 else
                     ("温度偏高", "hot") if s.temp_mode == 2 else
-                    ("温度舒爽", "normal")
+                    ("实时检测正常", "normal")
                 )
+                arc_pill = "低温保护" if s.temp_mode == 1 else ("温度偏高" if s.temp_mode == 2 else "温度舒爽")
                 self.temp_note.setText(TEMP_STATUS.get(s.temp_status, "温度采样正常"))
             else:
-                t_pill_txt, t_pill_tone = ("温度异常", "fault")
+                t_pill_txt, t_pill_tone, arc_pill = ("温度异常", "fault", "温度异常")
                 self.temp_note.setText(
                     "温度采样超过2.5秒未更新（已过期）" if (s.meta & 8)
                     else TEMP_STATUS.get(s.temp_status, "设备控制器判定温度无效")
@@ -898,7 +977,7 @@ class HorizonSpotlightHome(QWidget):
                 low_limit=low_lim,
                 high_limit=high_lim,
                 tone=t_pill_tone,
-                pill_text=t_pill_txt,
+                pill_text=arc_pill,
             )
 
             if s.soil_ok:
@@ -907,15 +986,23 @@ class HorizonSpotlightHome(QWidget):
                     ("土壤湿润", "normal") if s.soil == 3 else
                     ("土壤适中", "normal")
                 )
-                self.soil_note.setText("原始ADC与阈值见「使用帮助」；非含水率百分比。")
+                if s.dry_pending and not s.demand and view.progress and view.progress.dry_remaining != 0xFFFF:
+                    hero_soil_pill = f"持续确认中 · {view.progress.dry_remaining / 100:g}s"
+                    hero_soil_tone = "hot"
+                elif s.dry_pending and not s.demand:
+                    hero_soil_pill, hero_soil_tone = ("持续确认中", "hot")
+                else:
+                    hero_soil_pill, hero_soil_tone = (s_pill_txt, s_pill_tone)
+                self.soil_note.setText("自动确认后将按保护限时补水（非含水率百分比）")
             else:
                 s_pill_txt, s_pill_tone = ("检测异常", "fault")
+                hero_soil_pill, hero_soil_tone = ("检测异常", "fault")
                 self.soil_note.setText(
                     "土壤采样超过2.5秒未更新（已过期）" if (s.meta & 16)
                     else "土壤ADC读取无效，请检查探头连接。"
                 )
-            self.soil_pill.setText(s_pill_txt)
-            self.soil_pill.setProperty("tone", s_pill_tone)
+            self.soil_pill.setText(hero_soil_pill)
+            self.soil_pill.setProperty("tone", hero_soil_tone)
             repolish(self.soil_pill)
 
             auto_desc = (
@@ -930,7 +1017,7 @@ class HorizonSpotlightHome(QWidget):
             self.auto.setText("自动养护状态：" + auto_desc)
 
             # Board 0 pills
-            self._b0_temp_lbl.setText(f"{temp_str} · {t_pill_txt}" if s.temp_c is not None else t_pill_txt)
+            self._b0_temp_lbl.setText(f"{temp_str} · {arc_pill}" if s.temp_c is not None else arc_pill)
             self._b0_soil_lbl.setText(s_pill_txt)
             self._b0_water_lbl.setText(f"本轮补水 {s.attempts}/{retry_max}")
 
@@ -1043,7 +1130,7 @@ class HorizonSpotlightHome(QWidget):
             self._b3_summary.setText("本轮补水次数：未知；吸收等待：未知")
         repolish(self._b3_badge)
 
-        # Exception-first carousel lock: urgent/fault/offline alerts lock cleanly on Board 0!
+        # Exception-first carousel lock
         urgent = (not online) or state.key in ("fault", "low", "retry", "setup", "offline")
         was_locked = self._locked_by_alert
         self._locked_by_alert = urgent

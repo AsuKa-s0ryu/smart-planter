@@ -1,4 +1,4 @@
-"""CareBloom V3.0 tactile elder-friendly visual widgets: 3-Jade-Drop Gauge (A3) & S1-S4 Ceramic Key Guide (A4)."""
+"""CareBloom V3.1 tactile widgets: A3 3-Jade-Drop Guard & A4 Interactive S1-S4 Ceramic Key Guide with Pot Diagram."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
@@ -10,14 +10,15 @@ from PySide6.QtWidgets import (
 from ui.assets import asset_icon, asset_pixmap
 from ui.components import duration, label, panel
 from ui.gauges import ThreeJadeDropsBar, WarmGlassCard
+from ui.plant_scene import BotanicalCareScene
 from ui.theme import repolish
 
 
 class RetryRoundGauge(WarmGlassCard):
-    """Visual 3-attempt watering round gauge (A3 style) distinguishing '3/3 cooldown' from actual retry_lock."""
+    """Visual 3-attempt watering round gauge (A3 exact 1:1) distinguishing '3/3 cooldown' from actual retry_lock."""
 
     def __init__(self, parent=None):
-        super().__init__(parent, clickable=False, radius=20)
+        super().__init__(parent, clickable=False, radius=22)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
@@ -31,7 +32,7 @@ class RetryRoundGauge(WarmGlassCard):
             ico.setPixmap(px)
         top.addWidget(ico)
         self.heading = label("本轮补水与吸收守护", "heading")
-        self.heading.setStyleSheet("font-size: 20px; font-weight: 700; color: #1E3227;")
+        self.heading.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3125;")
         top.addWidget(self.heading, 1)
         self.badge = label("状态未知", "secondary")
         self.badge.setWordWrap(False)
@@ -48,11 +49,12 @@ class RetryRoundGauge(WarmGlassCard):
         self.cooldown_bar.setRange(0, 600)
         self.cooldown_bar.setValue(0)
         self.cooldown_bar.setTextVisible(False)
-        self.cooldown_bar.setFixedHeight(12)
+        self.cooldown_bar.setFixedHeight(14)
         layout.addWidget(self.cooldown_bar)
 
         self.summary = label("本轮补水次数：未知；等待时间：未知", "secondary")
-        self.summary.setStyleSheet("font-size: 15px; color: #3D5245;")
+        self.summary.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.summary.setStyleSheet("font-size: 15px; font-weight: 600; color: #3D5245;")
         layout.addWidget(self.summary)
 
     def set_round_state(
@@ -84,94 +86,81 @@ class RetryRoundGauge(WarmGlassCard):
             self.badge.setText("已达本轮上限 · 需按S2确认")
             self.badge.setProperty("tone", "fault")
             self.summary.setText(
-                f"本轮已补水 {attempts}/{retry_max} 次（含手动），触发次数限制。请检查水箱、水管与土壤探头后，长按设备 S2 键 2 秒恢复（不取消剩余等待：{duration(cooldown)}）。"
+                f"本轮已补水 {attempts}/{retry_max} 次（含手动），触发次数限制。检查水箱水管与探头后，长按设备 S2 键 2 秒恢复（剩余等待：{duration(cooldown)}）。"
             )
         elif attempts >= retry_max and cooldown > 0:
             self.badge.setText(f"{attempts}/{retry_max} · 等待吸收结果")
             self.badge.setProperty("tone", "hot")
             self.summary.setText(
-                f"本轮已完成 {attempts}/{retry_max} 次补水（含手动），目前正在等待土壤吸收（剩余 {duration(cooldown)}），尚未触发次数限制。"
+                f"本轮已完成 {attempts}/{retry_max} 次补水（含手动），等待土壤吸收 · 剩余 {duration(cooldown)}（尚未触发次数限制）"
             )
         elif cooldown > 0:
             self.badge.setText("保护暂停 · 冷却继续" if paused else f"{attempts}/{retry_max} · 吸收等待中")
             self.badge.setProperty("tone", "cold" if paused else "normal")
-            extra = "（保护暂停中，冷却结束不会直接浇水）" if paused else ""
-            self.summary.setText(f"本轮补水次数：{attempts}/{retry_max}（含手动）　等待吸收剩余：{duration(cooldown)}{extra}")
+            extra = "（保护暂停中）" if paused else "（尚未达上限）"
+            self.summary.setText(f"等待土壤吸收 · 剩余 {duration(cooldown)} {extra}")
         else:
             self.badge.setText(f"已补水 {attempts}/{retry_max} 次")
             self.badge.setProperty("tone", "cold" if paused else "normal")
-            self.summary.setText(f"本轮补水次数：{attempts}/{retry_max}（含手动）　当前无吸收倒计时")
+            self.summary.setText(f"本轮补水次数：{attempts}/{retry_max}（含手动） · 当前无吸收倒计时")
         repolish(self.badge)
 
 
 class PhysicalKeyGuideWidget(WarmGlassCard):
-    """Interactive S1-S4 ceramic button guide on HelpPage matching A4 mockup (educational only)."""
+    """Interactive S1-S4 ceramic button guide on HelpPage matching A4 top card 1:1."""
 
     KEYS = [
         (
             "S1",
             "浇水 / 停止",
             "stat_watering",
-            "日常短按：立即开始一次手动浇水（最长按设备设定秒数，受全部保护约束）；正在浇水时按下可立刻停泵。\n设置菜单中：切换到下一参数项，或在编辑状态下增加数值。",
+            "日常短按：按保护限时补水，浇水中再按立即停泵 ｜ 设置中：切换下一项或增加数值",
         ),
         (
             "S2",
             "详情 / 长按恢复",
             "stat_inspect",
-            "日常短按：在设备 LCD 上查看土壤原始 ADC 与干湿详情。\n日常长按 2 秒：检查水箱、水管和土壤探头后确认恢复补水（解除 3 次补水限制，保留尚未结束的吸收等待）。\n设置菜单中：切换到上一参数项，或在编辑状态下减少数值。",
+            "日常短按：查看土壤 ADC 与干湿详情；长按 2 秒：检查装置后恢复补水（保留剩余等待） ｜ 设置中：上一项或减少数值",
         ),
         (
             "S3",
             "静音 5 分钟",
             "stat_mute",
-            "日常短按：暂时关闭蜂鸣器声音 5 分钟，所有保护逻辑与指示灯仍继续正常工作。\n设置菜单中：进入参数编辑或确认保存当前修改（参数保存在 RAM 中，断电恢复默认）。",
+            "日常短按：暂时关闭蜂鸣器 5 分钟，全部保护继续工作 ｜ 设置中：进入编辑或确认保存（存 RAM，断电恢复默认）",
         ),
         (
             "S4",
             "长按进设置",
             "act_carousel",
-            "日常长按 2 秒：进入设备本地参数设置界面，设置期间自动暂停浇水以防误触发。\n设置菜单中：取消当前修改或退出设置界面恢复自动养护。",
+            "日常长按 2 秒：进入设备本地参数设置，设置期间自动暂停浇水 ｜ 设置中：取消修改或退出恢复养护",
         ),
     ]
 
     def __init__(self, parent=None):
-        super().__init__(parent, clickable=False, radius=22)
+        super().__init__(parent, clickable=False, radius=24)
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(20, 18, 20, 18)
+        outer.setContentsMargins(4, 3, 22, 5)
         outer.setSpacing(18)
 
-        # Left charming miniature celadon planter visual (matches A4!)
-        self._art_box = QWidget()
-        art_v = QVBoxLayout(self._art_box)
-        art_v.setContentsMargins(0, 0, 0, 0)
-        art_v.setSpacing(6)
-        art_lbl = QLabel()
-        art_lbl.setFixedSize(148, 148)
-        art_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        px = asset_pixmap("plant_calm", 148)
-        if not px.isNull():
-            art_lbl.setPixmap(px)
-        art_v.addWidget(art_lbl, 0, Qt.AlignmentFlag.AlignCenter)
-        cap = label("S1 · S2 · S3 · S4", "caption")
-        cap.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cap.setStyleSheet("font-size: 12px; font-weight: 700; color: #52685B; background: #EFE9DC; border-radius: 10px; padding: 3px 10px;")
-        art_v.addWidget(cap, 0, Qt.AlignmentFlag.AlignHCenter)
-        outer.addWidget(self._art_box, 0, Qt.AlignmentFlag.AlignVCenter)
+        # Left full-height sunlit celadon planter with S1-S4 buttons right on the pot belly (A4 exact!)
+        self.pot_diagram = BotanicalCareScene(pot_buttons=True)
+        outer.addWidget(self.pot_diagram, 0)
 
-        # Right interactive 4-keycap strip + explanation banner
+        # Right interactive 4-keycap row + sleek sage explanation strip
         right = QVBoxLayout()
-        right.setSpacing(12)
+        right.setContentsMargins(0, 14, 0, 14)
+        right.setSpacing(14)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(8)
+        hdr.setSpacing(10)
         leaf_ico = QLabel()
-        leaf_ico.setFixedSize(24, 24)
-        lpx = asset_pixmap("step_detect", 24)
+        leaf_ico.setFixedSize(26, 26)
+        lpx = asset_pixmap("step_detect", 26)
         if not lpx.isNull():
             leaf_ico.setPixmap(lpx)
         hdr.addWidget(leaf_ico)
         title = label("花盆实体按键图解", "heading")
-        title.setStyleSheet("font-size: 21px; font-weight: 700; color: #1E3227;")
+        title.setStyleSheet("font-size: 24px; font-weight: 700; color: #1C3125;")
         hdr.addWidget(title, 1)
         note_pill = label("仅操作图解 · 遥控请点顶栏蓝牙", "caption")
         note_pill.setWordWrap(False)
@@ -181,35 +170,43 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         right.addLayout(hdr)
 
         self._grid = QGridLayout()
-        self._grid.setSpacing(10)
+        self._grid.setHorizontalSpacing(14)
+        self._grid.setVerticalSpacing(10)
         self._buttons: list[QPushButton] = []
         for idx, (code, short_name, ico_name, _desc) in enumerate(self.KEYS):
-            btn = QPushButton(f"{code}\n{short_name}")
+            btn = QPushButton(f"  {code}\n{short_name}")
             btn.setCheckable(True)
-            btn.setMinimumHeight(74)
+            btn.setMinimumHeight(92)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setAccessibleName(f"查看实体按键 {code} {short_name} 说明")
             btn.setProperty("role", "keycap")
-            btn.setIcon(asset_icon(ico_name, 26))
-            btn.setIconSize(QSize(26, 26))
+            btn.setIcon(asset_icon(ico_name, 30))
+            btn.setIconSize(QSize(30, 30))
             btn.clicked.connect(lambda checked=False, i=idx: self.select_key(i))
             self._buttons.append(btn)
         self._place_keys()
         right.addLayout(self._grid)
 
         detail_box, detail_inner = panel("keyDetail")
-        detail_inner.setContentsMargins(16, 12, 16, 12)
-        detail_inner.setSpacing(5)
+        detail_inner.setContentsMargins(18, 13, 18, 13)
+        detail_inner.setSpacing(0)
         d_row = QHBoxLayout()
-        d_row.setSpacing(12)
+        d_row.setSpacing(14)
         self._detail_ico = QLabel()
-        self._detail_ico.setFixedSize(36, 36)
+        self._detail_ico.setFixedSize(44, 44)
         self._detail_ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
         d_row.addWidget(self._detail_ico, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        vdiv = QFrame()
+        vdiv.setFrameShape(QFrame.Shape.VLine)
+        vdiv.setFixedHeight(38)
+        vdiv.setStyleSheet("color: #CADAC4;")
+        d_row.addWidget(vdiv)
+
         d_txt = QVBoxLayout()
-        d_txt.setSpacing(3)
+        d_txt.setSpacing(4)
         self.detail_title = label("")
-        self.detail_title.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3629;")
+        self.detail_title.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3426;")
         self.detail_body = label("", "secondary")
         self.detail_body.setStyleSheet("font-size: 15px; color: #364B3E;")
         d_txt.addWidget(self.detail_title)
@@ -223,7 +220,7 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
 
     def _place_keys(self) -> None:
         narrow = bool(self.width() and self.width() < 860)
-        self._art_box.setVisible(not narrow)
+        self.pot_diagram.setVisible(not narrow)
         cols = 2 if narrow else 4
         for c in range(4):
             self._grid.setColumnStretch(c, 1 if c < cols else 0)
@@ -238,8 +235,9 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         index = max(0, min(len(self.KEYS) - 1, index))
         for i, btn in enumerate(self._buttons):
             btn.setChecked(i == index)
+        self.pot_diagram.set_highlight_key(index)
         code, short_name, ico_name, desc = self.KEYS[index]
-        px = asset_pixmap(ico_name, 34)
+        px = asset_pixmap(ico_name, 40)
         if not px.isNull():
             self._detail_ico.setPixmap(px)
         self.detail_title.setText(f"实体键 {code} · {short_name}")
