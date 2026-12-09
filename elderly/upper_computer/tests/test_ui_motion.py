@@ -148,3 +148,66 @@ def test_elderly_v3_assets_spotlight_carousel_drawer_and_truthful_sparkline(qapp
 
     w.close()
     qapp.processEvents()
+
+
+def test_elderly_v32_layered_glass_motion_and_micro_interactions_respect_reduce_motion(qapp, tmp_path):
+    """V3.2 Douyin-inspired polish: spring toggle, swimming dots, tide bar, step border beam & pot-key click."""
+    from protocol.control import Context
+
+    w = MainWindow(tmp_path, auto_start=False)
+    w.resize(1440, 900)
+    w.show()
+    qapp.processEvents()
+
+    # 1. Active CarePage step border beam & TideProgressBar shimmer run while live, halt immediately on reduce_motion
+    w.navigate(1)
+    v_water = View(
+        Status(outputs=3, source=2, pump_left=320, pulse_seconds=5, attempts=2, cooldown=240, health=7),
+        Parameters(), None, Quality("live", "正常接收", True), time.monotonic(), time.time(), "s",
+    )
+    w.show_snapshot(v_water)
+    w.care_page.retry_gauge.set_round_state(
+        online=True, attempts=2, retry_max=3, retry_lock=False, cooldown=240, gap_minutes=10, paused=False
+    )
+    qapp.processEvents()
+    assert w.care_page.steps[2].property("current") is True
+    assert w.care_page.steps[2].is_animating()
+    assert w.care_page.retry_gauge.cooldown_bar.is_animating()
+
+    w.motion_button.setChecked(True)
+    qapp.processEvents()
+    assert not w.care_page.steps[2].is_animating()
+    assert not w.care_page.retry_gauge.cooldown_bar.is_animating()
+    assert not any(c.is_beam_animating() for c in w.home._preview_cards)
+
+    # 2. Spring toggle switch snaps immediately when reduce_motion is enabled
+    w.remote_drawer_btn.setChecked(True)
+    w.remote_panel.set_state(
+        dict(enabled=True, supported=True, ready=True, can_enable=True,
+             context=Context(0, 0).as_dict(), message="就绪")
+    )
+    qapp.processEvents()
+    assert w.remote_panel.enable._knob_pos == 1.0
+
+    # 3. Swimming pagination dots signal switches active Spotlight board cleanly
+    w.navigate(0)
+    w.motion_button.setChecked(False)
+    v_ok = View(
+        Status(temp_raw=int(24.6 * 16), raw=142, soil=2, attempts=1, health=7),
+        Parameters(), None, Quality("live", "正常接收", True), time.monotonic(), time.time(), "s",
+    )
+    w.show_snapshot(v_ok)
+    qapp.processEvents()
+    w.home._dots.dot_clicked.emit(3)
+    qapp.processEvents()
+    assert w.home.board_stack.currentIndex() == 3
+
+    # 4. Clicking pot-belly S1..S4 signal directly syncs HelpPage PhysicalKeyGuideWidget
+    w.navigate(3)
+    qapp.processEvents()
+    w.help_page.key_guide.pot_diagram.key_clicked.emit(2)
+    qapp.processEvents()
+    assert "S3" in w.help_page.key_guide.detail_title.text()
+
+    w.close()
+    qapp.processEvents()

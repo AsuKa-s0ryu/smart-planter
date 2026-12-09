@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
 )
@@ -23,11 +23,15 @@ from ui.assets import asset_pixmap, raw_pixmap
 class BotanicalCareScene(QWidget):
     """Serene Oriental wellness 3D planter stage reflecting real controller state."""
 
+    key_clicked = Signal(int)
+
     def __init__(self, parent=None, *, compact: bool = False, pot_buttons: bool = False):
         super().__init__(parent)
         self._compact = bool(compact)
         self._pot_buttons = bool(pot_buttons)
         self._highlight_key = 0
+        self._pot_btn_rects: list[QRectF] = []
+        self._hover_pot_key: int = -1
         self.setMouseTracking(True)
         if pot_buttons:
             self.setMinimumSize(210, 215)
@@ -150,7 +154,18 @@ class BotanicalCareScene(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event) -> None:
-        if not self._pot_buttons and not self._reduce_motion and self._online and not self._paused and self.width() > 0 and self.height() > 0:
+        if self._pot_buttons:
+            hit = -1
+            pt = event.position()
+            for i, r in enumerate(self._pot_btn_rects):
+                if r.adjusted(-3, -4, 3, 4).contains(pt):
+                    hit = i
+                    break
+            if hit != self._hover_pot_key:
+                self._hover_pot_key = hit
+                self.setCursor(Qt.CursorShape.PointingHandCursor if hit >= 0 else Qt.CursorShape.ArrowCursor)
+                self.update()
+        elif not self._reduce_motion and self._online and not self._paused and self.width() > 0 and self.height() > 0:
             nx = (event.position().x() / self.width() - 0.5) * 2.0
             ny = (event.position().y() / self.height() - 0.5) * 2.0
             self._tilt_x = max(-1.0, min(1.0, nx)) * 4.2
@@ -158,9 +173,21 @@ class BotanicalCareScene(QWidget):
             self.update()
         super().mouseMoveEvent(event)
 
+    def mouseReleaseEvent(self, event) -> None:
+        if self._pot_buttons and event.button() == Qt.MouseButton.LeftButton:
+            pt = event.position()
+            for i, r in enumerate(self._pot_btn_rects):
+                if r.adjusted(-3, -4, 3, 4).contains(pt):
+                    self.key_clicked.emit(i)
+                    break
+        super().mouseReleaseEvent(event)
+
     def leaveEvent(self, event) -> None:
         self._tilt_x = 0.0
         self._tilt_y = 0.0
+        if self._pot_buttons and self._hover_pot_key != -1:
+            self._hover_pot_key = -1
+            self.setCursor(Qt.CursorShape.ArrowCursor)
         self.update()
         super().leaveEvent(event)
 
@@ -328,9 +355,14 @@ class BotanicalCareScene(QWidget):
             bar_h = max(19.0, img_side * 0.095)
             bar_x = cx - bar_w * 0.5
             bar_y = dst.top() + img_side * 0.64
-            # Tiny glowing LED above buttons
+            # Soft emerald luminous glow behind tiny hardware LED above buttons
+            led_glow = QRadialGradient(cx, bar_y - 8.0, 14.0)
+            led_glow.setColorAt(0.0, QColor(145, 240, 188, 175))
+            led_glow.setColorAt(1.0, QColor(145, 240, 188, 0))
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(255, 255, 255, 215))
+            p.setBrush(led_glow)
+            p.drawEllipse(QPointF(cx, bar_y - 8.0), 14.0, 8.0)
+            p.setBrush(QColor(255, 255, 255, 235))
             p.drawRoundedRect(QRectF(cx - 7.0, bar_y - 10.0, 14.0, 4.0), 2.0, 2.0)
             # Soft recessed celadon bezel
             p.setPen(QPen(QColor("#8AA384"), 1.0))
@@ -341,15 +373,19 @@ class BotanicalCareScene(QWidget):
             bf = QFont("Segoe UI", 7)
             bf.setWeight(QFont.Weight.Bold)
             p.setFont(bf)
+            self._pot_btn_rects = []
             for i in range(4):
                 bx = bar_x + gap + i * (btn_d + gap)
                 by = bar_y + (bar_h - btn_d) * 0.5
+                brect = QRectF(bx, by, btn_d, btn_d)
+                self._pot_btn_rects.append(brect)
                 sel = i == self._highlight_key
-                p.setPen(QPen(QColor("#236B49") if sel else QColor("#9BB095"), 1.1))
-                p.setBrush(QColor("#2F855A") if sel else QColor("#EDF2E2"))
-                p.drawEllipse(QRectF(bx, by, btn_d, btn_d))
-                p.setPen(QColor("#FFFFFF") if sel else QColor("#354A3E"))
-                p.drawText(QRectF(bx, by, btn_d, btn_d), Qt.AlignmentFlag.AlignCenter, f"S{i + 1}")
+                hov = i == self._hover_pot_key
+                p.setPen(QPen(QColor("#1F6544") if sel else (QColor("#4F956B") if hov else QColor("#9BB095")), 1.25 if (sel or hov) else 1.1))
+                p.setBrush(QColor("#2F855A") if sel else (QColor("#DEF0DA") if hov else QColor("#EDF2E2")))
+                p.drawEllipse(brect)
+                p.setPen(QColor("#FFFFFF") if sel else QColor("#2A4134"))
+                p.drawText(brect, Qt.AlignmentFlag.AlignCenter, f"S{i + 1}")
 
         # Real Physical Pump Water Droplets & Countdown Ring (STRICTLY pump == True!)
         if not self._pot_buttons and self._pump:

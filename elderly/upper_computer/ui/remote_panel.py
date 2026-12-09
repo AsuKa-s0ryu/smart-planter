@@ -1,12 +1,12 @@
-"""CareBloom V3.1 tactile slide-out Bluetooth physical remote drawer — exact 1:1 A2 visual match.
+"""CareBloom V3.2 tactile slide-out Bluetooth physical remote drawer — layered glass + P.p #07 spring toggle & #19 click ripple.
 
 Preserves 100% of V2.1 RemoteSession safety gating, 6 physical key actions, menu/draft feedback,
 and S2 long-press confirmation dialog, with plush ceramic 2x3 keycaps and monitor LCD mirror card.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QVBoxLayout, QWidget,
@@ -14,50 +14,160 @@ from PySide6.QtWidgets import (
 
 from protocol.control import Context
 from ui.assets import asset_icon, asset_pixmap
-from ui.components import glyph_icon, icon_pixmap, label
+from ui.components import TactileCeramicButton, glyph_icon, icon_pixmap, label
 from ui.gauges import WarmGlassCard
 from ui.theme import repolish
 
 
 class _CeramicToggleButton(QPushButton):
-    """Plush pill toggle switch matching A2 (subclass of QPushButton for 100% test compatibility)."""
+    """P.p #07 Spring Toggle Switch (subclass of QPushButton for 100% test compatibility).
+
+    Features:
+    - OutBack gentle spring slide on knob position (handles mid-flight interruption cleanly!).
+    - Smooth RGB track color interpolation (warm stone <-> bamboo jade).
+    - Tactile press knob stretch + layered porcelain specular sheen + subtle state glyph.
+    - Instant snap when reduce_motion=True or hidden.
+    """
 
     def __init__(self, parent=None):
         super().__init__("", parent)
         self.setCheckable(True)
         self.setFixedSize(68, 36)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._reduce_motion = False
+        self._knob_pos = 0.0
+        self._pressed = False
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(250)
+        curve = QEasingCurve(QEasingCurve.Type.OutBack)
+        curve.setOvershoot(1.15)
+        self._anim.setEasingCurve(curve)
+        self._anim.valueChanged.connect(self._on_anim)
+        self.toggled.connect(self._on_toggled)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion and self._anim.state() == QVariantAnimation.State.Running:
+            self._anim.stop()
+            self._knob_pos = 1.0 if self.isChecked() else 0.0
+            self.update()
+
+    def _is_motion_reduced(self) -> bool:
+        if self._reduce_motion:
+            return True
+        win = self.window()
+        return bool(win is not None and getattr(win, "reduce_motion", False))
+
+    def _on_anim(self, val) -> None:
+        self._knob_pos = float(val)
+        self.update()
+
+    def _on_toggled(self, checked: bool) -> None:
+        target = 1.0 if checked else 0.0
+        if self._is_motion_reduced() or not self.isVisible():
+            self._anim.stop()
+            self._knob_pos = target
+            self.update()
+            return
+        # Cleanly handles rapid mid-flight toggle reversal ("中途打断怎么办")
+        self._anim.stop()
+        self._anim.setStartValue(self._knob_pos)
+        self._anim.setEndValue(target)
+        self._anim.start()
+
+    def mousePressEvent(self, event) -> None:
+        if self.isEnabled() and event.button() == Qt.MouseButton.LeftButton:
+            self._pressed = True
+            self.update()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._pressed = False
+        self.update()
+        super().mouseReleaseEvent(event)
+
+    def hideEvent(self, event) -> None:
+        self._anim.stop()
+        self._knob_pos = 1.0 if self.isChecked() else 0.0
+        self._pressed = False
+        super().hideEvent(event)
+
+    @staticmethod
+    def _lerp_color(c0: QColor, c1: QColor, t: float) -> QColor:
+        t = max(0.0, min(1.0, t))
+        return QColor(
+            int(c0.red() + (c1.red() - c0.red()) * t),
+            int(c0.green() + (c1.green() - c0.green()) * t),
+            int(c0.blue() + (c1.blue() - c0.blue()) * t),
+        )
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = float(self.width()), float(self.height())
-        checked = self.isChecked()
         enabled = self.isEnabled()
+        t = max(0.0, min(1.0, self._knob_pos))
 
         if not enabled:
-            track = QColor("#E4DFD4")
-            border = QColor("#D5CFC3")
-            knob = QColor("#FFFDF9")
-        elif checked:
-            track = QColor("#378B59")
-            border = QColor("#296C44")
-            knob = QColor("#FFFDF9")
+            track = self._lerp_color(QColor("#E4DFD4"), QColor("#B9D4BE"), t)
+            border = self._lerp_color(QColor("#D5CFC3"), QColor("#9EC0A6"), t)
         else:
-            track = QColor("#DCD5C7")
-            border = QColor("#C4BCAE")
-            knob = QColor("#FFFDF9")
+            track = self._lerp_color(QColor("#DBD4C6"), QColor("#348A58"), t)
+            border = self._lerp_color(QColor("#C3BBAE"), QColor("#256A42"), t)
 
+        track_rect = QRectF(1.0, 1.0, w - 2.0, h - 2.0)
+        tr = (h - 2.0) / 2.0
+        tgrad = QLinearGradient(0, 1.0, 0, h - 1.0)
+        tgrad.setColorAt(0.0, track.darker(105))
+        tgrad.setColorAt(0.45, track)
+        tgrad.setColorAt(1.0, track.lighter(106))
         p.setPen(QPen(border, 1.2))
-        p.setBrush(track)
-        p.drawRoundedRect(QRectF(1.0, 1.0, w - 2.0, h - 2.0), (h - 2.0) / 2.0, (h - 2.0) / 2.0)
+        p.setBrush(tgrad)
+        p.drawRoundedRect(track_rect, tr, tr)
 
+        # Subtle inner bottom rim highlight on track
+        p.setPen(QPen(QColor(255, 255, 255, 78), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(track_rect.adjusted(1.2, 1.2, -1.2, -1.2), tr - 1.2, tr - 1.2)
+
+        # Porcelain thumb with subtle press squish & smooth spring travel
         r = h * 0.39
-        kx = (w - h * 0.5) if checked else (h * 0.5)
+        stretch = 4.2 if (self._pressed and enabled and not self._is_motion_reduced()) else 0.0
+        travel_min = h * 0.5
+        travel_max = w - h * 0.5
+        kx = travel_min + (travel_max - travel_min) * self._knob_pos
+        kx = max(r + 3.0, min(w - r - 3.0, kx))
         ky = h * 0.5
-        p.setPen(QPen(QColor(80, 60, 40, 40), 1.0))
-        p.setBrush(knob)
-        p.drawEllipse(QRectF(kx - r, ky - r, r * 2, r * 2))
+
+        knob_w = r * 2.0 + stretch
+        knob_x = kx - knob_w * 0.5
+        knob_x = max(3.0, min(w - knob_w - 3.0, knob_x))
+        krect = QRectF(knob_x, ky - r, knob_w, r * 2.0)
+
+        # Soft drop shadow under knob
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(52, 42, 30, 42))
+        p.drawRoundedRect(krect.translated(0.0, 1.6), r, r)
+
+        # Porcelain glaze knob fill
+        kgrad = QLinearGradient(krect.left(), krect.top(), krect.left(), krect.bottom())
+        kgrad.setColorAt(0.0, QColor("#FFFFFF"))
+        kgrad.setColorAt(1.0, QColor("#F5F1E8"))
+        p.setPen(QPen(QColor(95, 78, 56, 42), 1.0))
+        p.setBrush(kgrad)
+        p.drawRoundedRect(krect, r, r)
+
+        # Crisp micro-cue inside knob (soft jade checkmark when ON, quiet ring when OFF)
+        cx_k = krect.center().x()
+        if t > 0.62:
+            chk_pen = QPen(QColor(46, 122, 80, int(210 * min(1.0, (t - 0.55) / 0.45))), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            p.setPen(chk_pen)
+            p.drawLine(QPointF(cx_k - 4.0, ky + 0.3), QPointF(cx_k - 1.1, ky + 3.2))
+            p.drawLine(QPointF(cx_k - 1.1, ky + 3.2), QPointF(cx_k + 4.4, ky - 2.8))
+        elif t < 0.38:
+            p.setPen(QPen(QColor(156, 148, 134, int(175 * (1.0 - t / 0.45))), 1.5))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(QPointF(cx_k, ky), 3.3, 3.3)
         p.end()
 
 
@@ -74,9 +184,9 @@ class RemotePanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
-        card = WarmGlassCard(clickable=False, radius=24)
-        outer.addWidget(card)
-        box = QVBoxLayout(card)
+        self._card = WarmGlassCard(clickable=False, radius=24, glass_level="drawer")
+        outer.addWidget(self._card)
+        box = QVBoxLayout(self._card)
         box.setContentsMargins(20, 18, 20, 18)
         box.setSpacing(14)
 
@@ -92,7 +202,7 @@ class RemotePanel(QWidget):
         title = label("蓝牙实体遥控", "heading")
         title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1C3125;")
         hdr.addWidget(title, 1)
-        self.close_btn = QPushButton("×")
+        self.close_btn = TactileCeramicButton("×")
         self.close_btn.setProperty("role", "iconCircle")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setAccessibleName("收起蓝牙遥控浮板")
@@ -101,8 +211,8 @@ class RemotePanel(QWidget):
         box.addLayout(hdr)
 
         # 2. Floating Porcelain Safety Toggle Card (matches A2!)
-        toggle_card = WarmGlassCard(clickable=False, radius=18)
-        t_row = QHBoxLayout(toggle_card)
+        self._toggle_card = WarmGlassCard(clickable=False, radius=18, glass_level="chip")
+        t_row = QHBoxLayout(self._toggle_card)
         t_row.setContentsMargins(16, 14, 16, 16)
         t_row.setSpacing(10)
         t_txt = QVBoxLayout()
@@ -118,7 +228,7 @@ class RemotePanel(QWidget):
         self.enable.setAccessibleName("启用或关闭蓝牙实体按键")
         self.enable.clicked.connect(self.enable_requested.emit)
         t_row.addWidget(self.enable, 0, Qt.AlignmentFlag.AlignVCenter)
-        box.addWidget(toggle_card)
+        box.addWidget(self._toggle_card)
 
         # 3. Frosted Sage-Jade LCD Mirror Card with Monitor Glyph + 2 White Inner Pills (matches A2!)
         lcd = QFrame()
@@ -142,11 +252,11 @@ class RemotePanel(QWidget):
         self._pump_pill = label("水泵待机", "caption")
         self._pump_pill.setWordWrap(False)
         self._pump_pill.setProperty("pill", True)
-        self._pump_pill.setStyleSheet("background: #FFFDF9; border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
+        self._pump_pill.setStyleSheet("background: rgba(255, 253, 249, 240); border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
         self._mute_pill = label("需连接 V1.0.5", "caption")
         self._mute_pill.setWordWrap(False)
         self._mute_pill.setProperty("pill", True)
-        self._mute_pill.setStyleSheet("background: #FFFDF9; border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
+        self._mute_pill.setStyleSheet("background: rgba(255, 253, 249, 240); border: 1px solid #D5E5D0; border-radius: 11px; min-height: 22px; padding: 1px 11px; font-size: 13px; font-weight: 700; color: #244735;")
         pills.addWidget(self._pump_pill)
         pills.addWidget(self._mute_pill)
         pills.addStretch(1)
@@ -159,7 +269,7 @@ class RemotePanel(QWidget):
         self.status.setStyleSheet("font-size: 13px; color: #56685C; padding: 0 2px;")
         box.addWidget(self.status)
 
-        # 4. 2x3 Plush Ceramic Big Keycaps (70px tall, exact A2!)
+        # 4. 2x3 Plush Ceramic Big Keycaps with click ripple (70px tall, exact A2!)
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
@@ -173,7 +283,7 @@ class RemotePanel(QWidget):
             (4, "S4 返回 / 退出", "act_connect", ""),
         )
         for i, (key, text, ico_name, accent) in enumerate(key_specs):
-            b = QPushButton(text)
+            b = TactileCeramicButton(text)
             b.setMinimumHeight(70)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setProperty("role", "remoteKey")
@@ -200,6 +310,15 @@ class RemotePanel(QWidget):
 
         self._state = {}
         self.set_state({})
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._card.set_reduce_motion(enabled)
+        self._toggle_card.set_reduce_motion(enabled)
+        self.enable.set_reduce_motion(enabled)
+        self.close_btn.set_reduce_motion(enabled)
+        for b in self.keys.values():
+            if hasattr(b, "set_reduce_motion"):
+                b.set_reduce_motion(enabled)
 
     def set_state(self, state):
         self._state = state

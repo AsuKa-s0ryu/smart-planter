@@ -1,4 +1,4 @@
-"""CareBloom V3.1 MainWindow: Exact 1:1 A1–A4 Floating Tea-Courtyard Top Navbar, Full-Viewport Spotlight & Slide-out Remote Drawer."""
+"""CareBloom V3.2 MainWindow: Layered Sunlit Courtyard Backdrop, Floating Tea Navbar, Spotlight & Fluid Slide-out Remote Drawer."""
 from datetime import datetime
 import logging
 import math
@@ -6,10 +6,10 @@ from pathlib import Path
 import time
 import uuid
 
-from PySide6.QtCore import QDateTime, QLockFile, QRectF, QSize, QTimer, Qt, Slot
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtCore import QDateTime, QEasingCurve, QLockFile, QPointF, QPropertyAnimation, QRectF, QSize, QTimer, Qt, Slot
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import (
-    QComboBox, QDateTimeEdit, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+    QComboBox, QDateTimeEdit, QFileDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout,
     QLabel, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -21,7 +21,7 @@ from services.care_state import interpret
 from services.remote import RemoteSession
 from tools.simulator import SCENARIOS
 from ui.assets import asset_icon, asset_pixmap
-from ui.components import app_icon, button, glyph_icon, label, local_time
+from ui.components import TactileCeramicButton, app_icon, button, glyph_icon, label, local_time
 from ui.connection import ConnectionDialog
 from ui.dialogs import DataManagementDialog
 from ui.pages import CarePage, HelpPage, HomePage, RemindersPage
@@ -30,6 +30,51 @@ from ui.theme import STYLESHEET
 
 LOGGER = logging.getLogger("smart_planter.elderly.ui")
 APP_BASE_TITLE = "安心养护｜CareBloom — Elderly Plant Care"
+
+
+class _AmbientCourtyardShell(QWidget):
+    """Serene sunlit Morning Tea Courtyard ambient backdrop (费纸张 '选对背景' + 汤圆十里 soft pastel airiness).
+
+    Uses large, ultra-smooth luminous botanical daylight blooms over warm rice-paper — zero fragmented noise,
+    zero muddy grays, zero neon AI-purple — so every frosted WarmGlassCard floats with natural depth.
+    """
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        if w <= 1.0 or h <= 1.0:
+            p.end()
+            return
+
+        # 60% dominant warm rice-paper canvas
+        base = QLinearGradient(0.0, 0.0, w, h)
+        base.setColorAt(0.0, QColor("#FDFBF3"))
+        base.setColorAt(0.48, QColor("#F8F1E3"))
+        base.setColorAt(1.0, QColor("#F2E7D5"))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(base)
+        p.drawRect(QRectF(0.0, 0.0, w, h))
+
+        # Large smooth sunlit botanical light blooms (softly visible behind frosted glass cards & remote drawer)
+        blooms = (
+            # Top-left: warm cream-buff morning sunlight (汤圆十里 Slide 6 Cream Buff adapted)
+            (w * 0.14, h * 0.12, max(w, h) * 0.44, QColor(255, 241, 206, 118)),
+            # Top-right: serene spring-celadon morning mist (汤圆十里 Slide 5 Spring Green adapted)
+            (w * 0.86, h * 0.16, max(w, h) * 0.42, QColor(214, 238, 224, 96)),
+            # Bottom-left: delicate apricot-peach daylight warmth (汤圆十里 Slide 8 Blush Nude adapted)
+            (w * 0.18, h * 0.88, max(w, h) * 0.40, QColor(250, 231, 204, 82)),
+            # Bottom-right: airy celadon-aqua calm reflection behind Bluetooth drawer
+            (w * 0.84, h * 0.82, max(w, h) * 0.44, QColor(216, 239, 234, 88)),
+        )
+        for cx, cy, rad, col in blooms:
+            g = QRadialGradient(QPointF(cx, cy), rad)
+            g.setColorAt(0.0, col)
+            g.setColorAt(0.55, QColor(col.red(), col.green(), col.blue(), int(col.alpha() * 0.38)))
+            g.setColorAt(1.0, QColor(col.red(), col.green(), col.blue(), 0))
+            p.setBrush(g)
+            p.drawEllipse(QPointF(cx, cy), rad, rad)
+        p.end()
 
 
 class _LiveConnectPill(QPushButton):
@@ -230,7 +275,7 @@ class MainWindow(QMainWindow):
         self.resize(1366, 768)
         self.setStyleSheet(STYLESHEET)
 
-        shell = QWidget()
+        shell = _AmbientCourtyardShell()
         shell.setObjectName("shell")
         self._shell_layout = QVBoxLayout(shell)
         layout = self._shell_layout
@@ -374,7 +419,7 @@ class MainWindow(QMainWindow):
         self.range_combo.setAccessibleName("历史记录时间区间")
         for idx, (r_txt, hours) in enumerate(self._range_specs):
             self.range_combo.addItem(r_txt, hours)
-            chip = QPushButton(r_txt)
+            chip = TactileCeramicButton(r_txt)
             chip.setCheckable(True)
             chip.setProperty("role", "chipPill")
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -439,8 +484,14 @@ class MainWindow(QMainWindow):
         self.scroll.setWidget(canvas)
         workspace_row.addWidget(self.scroll, 1)
 
-        # Collapsible right slide-out Bluetooth Physical Remote Drawer
+        # Collapsible right slide-out Bluetooth Physical Remote Drawer with OutQuart reveal
         self.remote_panel = RemotePanel()
+        self._remote_opacity = QGraphicsOpacityEffect(self.remote_panel)
+        self._remote_opacity.setOpacity(1.0)
+        self.remote_panel.setGraphicsEffect(self._remote_opacity)
+        self._remote_anim = QPropertyAnimation(self._remote_opacity, b"opacity", self)
+        self._remote_anim.setDuration(210)
+        self._remote_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
         self.remote_panel.enable_requested.connect(self._remote_enable)
         self.remote_panel.key_requested.connect(self._remote_key)
         self.remote_panel.close_requested.connect(lambda: self.remote_drawer_btn.setChecked(False))
@@ -509,8 +560,16 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._request_history)
 
     def _toggle_remote_drawer(self, checked: bool) -> None:
+        self._remote_anim.stop()
         self.remote_panel.setVisible(bool(checked))
         self.remote_panel.set_state(self.remote.snapshot())
+        if checked and not self.reduce_motion and self.isVisible():
+            self._remote_opacity.setOpacity(0.45)
+            self._remote_anim.setStartValue(0.45)
+            self._remote_anim.setEndValue(1.0)
+            self._remote_anim.start()
+        else:
+            self._remote_opacity.setOpacity(1.0)
         self._sync_home_stage_height()
         self.pages.updateGeometry()
 
@@ -634,6 +693,10 @@ class MainWindow(QMainWindow):
         self.reduce_motion = bool(enabled)
         self.motion_button.setText("静止显示" if self.reduce_motion else "柔和动效")
         self.connect_button.set_reduce_motion(self.reduce_motion)
+        self.remote_panel.set_reduce_motion(self.reduce_motion)
+        if self.reduce_motion:
+            self._remote_anim.stop()
+            self._remote_opacity.setOpacity(1.0)
         self.home.set_reduce_motion(self.reduce_motion)
         self.care_page.set_reduce_motion(self.reduce_motion)
         self.reminders_page.set_reduce_motion(self.reduce_motion)

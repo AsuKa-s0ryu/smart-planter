@@ -1,60 +1,115 @@
-"""CareBloom V3.1 Horizon Spotlight Carousel Stage — 1:1 visual replication of A1 & A2.
-
-Layout proportions matching A1 & A2:
-- Upper Horizon Spotlight Card (~58% vertical height):
-    * Board 0 (A1): Full-bleed sunlit 3D potted plant on left ~40% + right column with frosted carousel pill bar,
-      luminous status pill, 36px bold headline, calm subtitle, olive-cream '下一步' strip with standalone
-      vertical green pill bar, and 3 elevated porcelain stat pills.
-    * Board 1 (A2): Top carousel bar + '温润环境体感' header + big sunrise comfort arc gauge on left +
-      synchronized 3D plant in center + oversized Chinese soil state & warm confirm pill on right.
-    * Board 2: 5-Stage Auto-Care Rhythm preview.
-    * Board 3: 3-Jade-Drop Guard preview.
-- Middle Horizontal 4-Card Carousel Strip (~19% height, 114px tall cards, 52px 3D icons, floating '当前放大' badge).
-- Bottom Collapsible Peek Bar & Unified Dual-Curve Trend Drawer (A1 collapsed -> A2 expanded).
-"""
+"""CareBloom V3.2 Horizon Spotlight Carousel Stage — 1:1 A1 & A2 match + layered glass & fluid micro-interactions."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
     QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
-    QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from services.care_state import SOIL_NAMES, TEMP_STATUS, interpret
 from ui.assets import asset_pixmap
-from ui.components import duration, glyph_icon, label, local_time
+from ui.components import TactileCeramicButton, duration, glyph_icon, icon_pixmap, label, local_time
 from ui.gauges import (
-    ThreeJadeDropsBar, WarmDualTrendPreview, WarmGlassCard, WarmSparklineWidget, WarmTempArcGauge,
+    StepGlassCard, ThreeJadeDropsBar, TideProgressBar, WarmDualTrendPreview, WarmGlassCard,
+    WarmSparklineWidget, WarmTempArcGauge,
 )
 from ui.plant_scene import BotanicalCareScene
 from ui.theme import repolish
 
 
 class _CarouselDots(QWidget):
-    """4 smooth capsule indicator dots (active elongated in Bamboo Pine Jade)."""
+    """P.p #20 Swimming Pill Pagination — active Bamboo Jade capsule glides & morphs smoothly, clickable."""
+
+    dot_clicked = Signal(int)
 
     def __init__(self, count: int = 4, parent=None):
         super().__init__(parent)
         self._count = count
         self._active = 0
-        self.setFixedSize(118, 16)
+        self._reduce_motion = False
+        self._weights = [1.0 if i == 0 else 0.0 for i in range(count)]
+        self._start_weights = list(self._weights)
+        self._target_weights = list(self._weights)
+        self._rects: list[QRectF] = []
+        self.setFixedSize(122, 18)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-    def set_active(self, idx: int) -> None:
-        self._active = max(0, min(self._count - 1, idx))
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(260)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.valueChanged.connect(self._on_anim)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion and self._anim.state() == QVariantAnimation.State.Running:
+            self._anim.stop()
+            self._weights = list(self._target_weights)
+            self.update()
+
+    def set_active(self, idx: int, *, animate: bool = True) -> None:
+        idx = max(0, min(self._count - 1, idx))
+        self._active = idx
+        self._target_weights = [1.0 if i == idx else 0.0 for i in range(self._count)]
+        if not animate or self._reduce_motion or not self.isVisible():
+            self._anim.stop()
+            self._weights = list(self._target_weights)
+            self.update()
+            return
+        self._start_weights = list(self._weights)
+        self._anim.stop()
+        self._anim.start()
+
+    def _on_anim(self, val) -> None:
+        t = float(val)
+        self._weights = [
+            s + (e - s) * t for s, e in zip(self._start_weights, self._target_weights)
+        ]
         self.update()
 
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            pt = event.position()
+            for i, r in enumerate(self._rects):
+                if r.adjusted(-3, -4, 3, 4).contains(pt):
+                    self.dot_clicked.emit(i)
+                    break
+        super().mouseReleaseEvent(event)
+
+    def hideEvent(self, event) -> None:
+        self._anim.stop()
+        self._weights = list(self._target_weights)
+        super().hideEvent(event)
+
     def paintEvent(self, _event) -> None:
-        from PySide6.QtCore import QRectF
-        from PySide6.QtGui import QColor, QPainter
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = 2.0
+        self._rects = []
+        c_off = QColor("#E3DAC9")
+        c_on = QColor("#2D7350")
         for i in range(self._count):
-            w = 38.0 if i == self._active else 17.0
-            col = QColor("#2E7351") if i == self._active else QColor("#E4DBCB")
+            wt = max(0.0, min(1.0, self._weights[i]))
+            w = 17.0 + 22.0 * wt
+            col = QColor(
+                int(c_off.red() + (c_on.red() - c_off.red()) * wt),
+                int(c_off.green() + (c_on.green() - c_off.green()) * wt),
+                int(c_off.blue() + (c_on.blue() - c_off.blue()) * wt),
+            )
+            rect = QRectF(x, 4.5, w, 9.0)
+            self._rects.append(rect)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(col)
-            p.drawRoundedRect(QRectF(x, 3.5, w, 9.0), 4.5, 4.5)
+            p.drawRoundedRect(rect, 4.5, 4.5)
+            if wt > 0.35:
+                sheen = QLinearGradient(rect.left(), rect.top(), rect.left(), rect.center().y())
+                sheen.setColorAt(0.0, QColor(255, 255, 255, int(92 * wt)))
+                sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.setBrush(sheen)
+                p.drawRoundedRect(rect.adjusted(1.0, 0.5, -1.0, -4.5), 2.5, 2.5)
             x += w + 7.0
         p.end()
 
@@ -133,7 +188,7 @@ class HorizonSpotlightHome(QWidget):
         root.setSpacing(14)
 
         # ==================== 1. UPPER HORIZON SPOTLIGHT CARD (A1/A2 Hero) ====================
-        self.status_panel = WarmGlassCard(clickable=False, radius=24)
+        self.status_panel = WarmGlassCard(clickable=False, radius=24, glass_level="hero")
         self.status_panel.setProperty("role", "status")
         self.status_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         stage_outer = QVBoxLayout(self.status_panel)
@@ -141,13 +196,13 @@ class HorizonSpotlightHome(QWidget):
         stage_outer.setSpacing(0)
 
         # Shared Carousel Control Bar widget — dynamically placed in Board 0 right-column (A1) OR full-top on Boards 1..3 (A2)!
-        self._carousel_bar = QFrame()
-        self._carousel_bar.setProperty("role", "carouselBar")
-        self._carousel_bar.setFixedHeight(46)
+        self._carousel_bar = WarmGlassCard(clickable=False, radius=22, glass_level="chip")
+        self._carousel_bar.setFixedHeight(48)
         cb_row = QHBoxLayout(self._carousel_bar)
-        cb_row.setContentsMargins(16, 4, 8, 4)
+        cb_row.setContentsMargins(16, 4, 9, 5)
         cb_row.setSpacing(10)
         self._dots = _CarouselDots(4)
+        self._dots.dot_clicked.connect(self._on_card_clicked)
         cb_row.addWidget(self._dots)
         self._carousel_lbl = label("养心看板轮播 · 1/4", "secondary")
         self._carousel_lbl.setWordWrap(False)
@@ -155,7 +210,7 @@ class HorizonSpotlightHome(QWidget):
         cb_row.addWidget(self._carousel_lbl)
         cb_row.addStretch(1)
 
-        self.pause_carousel_btn = QPushButton("")
+        self.pause_carousel_btn = TactileCeramicButton("")
         self.pause_carousel_btn.setProperty("role", "iconCircle")
         self.pause_carousel_btn.setIcon(glyph_icon("pause", "#2A4336", 15))
         self.pause_carousel_btn.setIconSize(QSize(15, 15))
@@ -165,7 +220,7 @@ class HorizonSpotlightHome(QWidget):
         self.pause_carousel_btn.setAccessibleName("暂停或恢复养心看板轮播")
         self.pause_carousel_btn.toggled.connect(self._toggle_pause_carousel)
 
-        self.pin_carousel_btn = QPushButton("")
+        self.pin_carousel_btn = TactileCeramicButton("")
         self.pin_carousel_btn.setProperty("role", "iconCircle")
         self.pin_carousel_btn.setIcon(glyph_icon("pin", "#2A4336", 15))
         self.pin_carousel_btn.setIconSize(QSize(15, 15))
@@ -185,15 +240,15 @@ class HorizonSpotlightHome(QWidget):
         self._top_bar_layout.setSpacing(0)
         stage_outer.addWidget(self._top_bar_host)
 
-        # Stacked Spotlight Boards with gentle opacity crossfade
+        # Stacked Spotlight Boards with OutQuart fluid crossfade
         self.board_stack = QStackedWidget()
         self.board_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._fade_effect = QGraphicsOpacityEffect(self.board_stack)
         self._fade_effect.setOpacity(1.0)
         self.board_stack.setGraphicsEffect(self._fade_effect)
         self._fade_anim = QPropertyAnimation(self._fade_effect, b"opacity", self)
-        self._fade_anim.setDuration(240)
-        self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade_anim.setDuration(260)
+        self._fade_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
 
         self._build_board_0_wellness()
         self._build_board_1_climate()
@@ -233,7 +288,7 @@ class HorizonSpotlightHome(QWidget):
         self.latest.setStyleSheet("font-size: 16px; color: #2D4236; font-weight: 700;")
         peek_row.addWidget(self.latest, 1)
 
-        self.peek_toggle_btn = QPushButton("展开趋势与日记")
+        self.peek_toggle_btn = TactileCeramicButton("展开趋势与日记")
         self.peek_toggle_btn.setProperty("role", "utilPill")
         self.peek_toggle_btn.setIcon(glyph_icon("chevron_up", "#2A4033", 15))
         self.peek_toggle_btn.setIconSize(QSize(15, 15))
@@ -244,8 +299,14 @@ class HorizonSpotlightHome(QWidget):
         peek_row.addWidget(self.peek_toggle_btn)
         peek_outer.addWidget(self._peek_bar_row)
 
-        # Collapsible A2-exact unified dual-curve trend drawer!
+        # Collapsible A2-exact unified dual-curve trend drawer with smooth OutQuart reveal!
         self.trend_drawer = QWidget()
+        self._trend_opacity = QGraphicsOpacityEffect(self.trend_drawer)
+        self._trend_opacity.setOpacity(1.0)
+        self.trend_drawer.setGraphicsEffect(self._trend_opacity)
+        self._trend_anim = QPropertyAnimation(self._trend_opacity, b"opacity", self)
+        self._trend_anim.setDuration(220)
+        self._trend_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
         td_layout = QVBoxLayout(self.trend_drawer)
         td_layout.setContentsMargins(0, 2, 0, 0)
         td_layout.setSpacing(6)
@@ -304,16 +365,24 @@ class HorizonSpotlightHome(QWidget):
         self._b0_bar_host.setContentsMargins(0, 0, 0, 4)
         ht.addLayout(self._b0_bar_host)
 
+        # Unified A1 hero status capsule hosting check/state icon INSIDE the sage glass pill!
         badge_row = QHBoxLayout()
-        badge_row.setSpacing(10)
-        self.status_icon = _icon_label("step_recheck", 26)
+        badge_row.setSpacing(0)
+        self._hero_pill_frame = QFrame()
+        self._hero_pill_frame.setProperty("role", "heroStatusPill")
+        self._hero_pill_frame.setProperty("tone", "offline")
+        hp_row = QHBoxLayout(self._hero_pill_frame)
+        hp_row.setContentsMargins(12, 4, 15, 4)
+        hp_row.setSpacing(8)
+        self.status_icon = QLabel()
+        self.status_icon.setFixedSize(20, 20)
+        self.status_icon.setPixmap(icon_pixmap("check_filled", color="#3A8E5F", size=20))
         self.status_badge = label("当前未知", "secondary")
         self.status_badge.setWordWrap(False)
-        self.status_badge.setProperty("pill", True)
-        self.status_badge.setProperty("heroPill", True)
-        self.status_badge.setProperty("tone", "offline")
-        badge_row.addWidget(self.status_icon)
-        badge_row.addWidget(self.status_badge)
+        self.status_badge.setStyleSheet("font-size: 16px; font-weight: 700; color: #4E5E53;")
+        hp_row.addWidget(self.status_icon, 0, Qt.AlignmentFlag.AlignVCenter)
+        hp_row.addWidget(self.status_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        badge_row.addWidget(self._hero_pill_frame)
         badge_row.addStretch(1)
         ht.addLayout(badge_row)
 
@@ -360,7 +429,7 @@ class HorizonSpotlightHome(QWidget):
         self.board_stack.addWidget(w)
 
     def _make_stat_chip(self, icon_name: str, initial_text: str) -> tuple[WarmGlassCard, QLabel]:
-        chip = WarmGlassCard(clickable=False, radius=18)
+        chip = WarmGlassCard(clickable=False, radius=18, glass_level="chip")
         chip.setMinimumHeight(56)
         hl = QHBoxLayout(chip)
         hl.setContentsMargins(14, 8, 14, 10)
@@ -472,22 +541,35 @@ class HorizonSpotlightHome(QWidget):
         layout.addWidget(self._b2_paused_banner)
 
         steps_row = QHBoxLayout()
-        steps_row.setSpacing(8)
-        self._b2_steps: list[QFrame] = []
+        steps_row.setSpacing(6)
+        self._b2_steps: list[StepGlassCard] = []
+        self._b2_checks: list[QLabel] = []
         for idx, (ico, title_s, sub_s) in enumerate(self.STEP_DEFS):
-            card = QFrame()
-            card.setProperty("role", "step")
+            card = StepGlassCard(radius=20)
             v = QVBoxLayout(card)
             v.setContentsMargins(12, 16, 12, 16)
-            v.setSpacing(8)
-            v.addWidget(_icon_label(ico, 54), 0, Qt.AlignmentFlag.AlignHCenter)
+            v.setSpacing(10)
+            v.addStretch(1)
+            v.addWidget(_icon_label(ico, 58), 0, Qt.AlignmentFlag.AlignHCenter)
+            trow = QHBoxLayout()
+            trow.setSpacing(5)
+            trow.addStretch(1)
+            chk = QLabel()
+            chk.setFixedSize(16, 16)
+            chk.setPixmap(icon_pixmap("check_filled", color="#489E68", size=16))
+            chk.hide()
+            self._b2_checks.append(chk)
+            trow.addWidget(chk, 0, Qt.AlignmentFlag.AlignVCenter)
             t = label(title_s)
-            t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            t.setStyleSheet("font-size: 16px; font-weight: 700; color: #1C3125;")
+            t.setWordWrap(False)
+            t.setStyleSheet("font-size: 17px; font-weight: 700; color: #1C3125;")
+            trow.addWidget(t)
+            trow.addStretch(1)
+            v.addLayout(trow)
             s = label(sub_s, "caption")
             s.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            v.addWidget(t)
             v.addWidget(s)
+            v.addStretch(1)
             self._b2_steps.append(card)
             steps_row.addWidget(card, 1)
             if idx < len(self.STEP_DEFS) - 1:
@@ -523,12 +605,10 @@ class HorizonSpotlightHome(QWidget):
         self._b3_drops = ThreeJadeDropsBar(compact=False)
         layout.addWidget(self._b3_drops)
 
-        self._b3_cooldown_bar = QProgressBar()
-        self._b3_cooldown_bar.setObjectName("cooldownBar")
+        self._b3_cooldown_bar = TideProgressBar()
         self._b3_cooldown_bar.setRange(0, 600)
         self._b3_cooldown_bar.setValue(0)
-        self._b3_cooldown_bar.setTextVisible(False)
-        self._b3_cooldown_bar.setFixedHeight(12)
+        self._b3_cooldown_bar.setFixedHeight(13)
         layout.addWidget(self._b3_cooldown_bar)
 
         foot_row = QHBoxLayout()
@@ -742,11 +822,19 @@ class HorizonSpotlightHome(QWidget):
         self.mini_plant.set_reduce_motion(self._reduce_motion)
         self.temp_arc.set_reduce_motion(self._reduce_motion)
         self.status_panel.set_reduce_motion(self._reduce_motion)
+        self._carousel_bar.set_reduce_motion(self._reduce_motion)
+        self._dots.set_reduce_motion(self._reduce_motion)
         self.peek_card.set_reduce_motion(self._reduce_motion)
+        self._b3_cooldown_bar.set_reduce_motion(self._reduce_motion)
+        for step in self._b2_steps:
+            step.set_reduce_motion(self._reduce_motion)
         for card in self._preview_cards:
             card.set_reduce_motion(self._reduce_motion)
         for chip in (self._b0_temp_chip, self._b0_soil_chip, self._b0_water_chip):
             chip.set_reduce_motion(self._reduce_motion)
+        if self._reduce_motion:
+            self._trend_anim.stop()
+            self._trend_opacity.setOpacity(1.0)
         self._sync_carousel_timer()
 
     def _toggle_pause_carousel(self, checked: bool) -> None:
@@ -763,7 +851,15 @@ class HorizonSpotlightHome(QWidget):
 
     def _toggle_trend_drawer(self, checked: bool) -> None:
         self._trend_expanded = bool(checked)
+        self._trend_anim.stop()
         self.trend_drawer.setVisible(self._trend_expanded)
+        if self._trend_expanded and not self._reduce_motion and self.isVisible():
+            self._trend_opacity.setOpacity(0.35)
+            self._trend_anim.setStartValue(0.35)
+            self._trend_anim.setEndValue(1.0)
+            self._trend_anim.start()
+        else:
+            self._trend_opacity.setOpacity(1.0)
         self.peek_toggle_btn.setText("收起" if self._trend_expanded else "展开趋势与日记")
         self.peek_toggle_btn.setIcon(
             glyph_icon("chevron_down" if self._trend_expanded else "chevron_up", "#1F573D" if self._trend_expanded else "#2A4033", 15)
@@ -797,15 +893,17 @@ class HorizonSpotlightHome(QWidget):
         self._active_board = index
         self._mount_carousel_bar(index)
         self.board_stack.setCurrentIndex(index)
-        self._dots.set_active(index)
+        self._dots.set_active(index, animate=animate and changed)
+        beam_allowed = self._online and not self._locked_by_alert and not self._reduce_motion
         for i, card in enumerate(self._preview_cards):
             card.set_active(i == index)
+            card.set_border_beam(i == index and beam_allowed, "#46B383")
             self._active_tags[i].setVisible(i == index)
         self._update_carousel_caption()
         if changed and animate and not self._reduce_motion and self.isVisible():
             self._fade_anim.stop()
-            self._fade_effect.setOpacity(0.28)
-            self._fade_anim.setStartValue(0.28)
+            self._fade_effect.setOpacity(0.32)
+            self._fade_anim.setStartValue(0.32)
             self._fade_anim.setEndValue(1.0)
             self._fade_anim.start()
         else:
@@ -895,28 +993,27 @@ class HorizonSpotlightHome(QWidget):
         }.get(state.tone, "#2E7A52")
         self._action_bar.setStyleSheet(f"background: {bar_col}; border-radius: 3.5px;")
 
-        # Board 0: Wellness Hero Conclusion
+        # Board 0: Wellness Hero Conclusion (unified A1 capsule with inner check/state glyph!)
         badge_map = {
-            "normal": ("养护安稳", "step_recheck", "normal"),
-            "watering": ("正在润泽补水", "stat_watering", "aqua"),
-            "cooldown": ("等待土壤吸收", "stat_absorb", "normal"),
-            "dry": ("正在确认偏干", "stat_soil", "hot"),
-            "high": ("温度偏高提醒", "stat_hot", "hot"),
-            "confirm": ("温度变化确认中", "stat_temp", "hot"),
-            "low": ("低温已停水保护", "stat_cold", "cold"),
-            "warming": ("冷启动检查中", "stat_cold", "cold"),
-            "setup": ("本地设置暂停", "act_carousel", "hot"),
-            "retry": ("已达本轮上限", "stat_inspect", "fault"),
-            "fault": ("传感器待检查", "stat_inspect", "fault"),
-            "offline": ("当前状态未知", "act_connect", "offline"),
+            "normal": ("养护安稳", "check_filled", "#3B9160", "normal", "#1F5B3E"),
+            "watering": ("正在润泽补水", "watering", "#258999", "aqua", "#1A6272"),
+            "cooldown": ("等待土壤吸收", "clock", "#2D7A52", "normal", "#1F5B3E"),
+            "dry": ("正在确认偏干", "hot", "#C97A22", "hot", "#8F4F0E"),
+            "high": ("温度偏高提醒", "hot", "#C97A22", "hot", "#8F4F0E"),
+            "confirm": ("温度变化确认中", "clock", "#C97A22", "hot", "#8F4F0E"),
+            "low": ("低温已停水保护", "cold", "#266294", "cold", "#225582"),
+            "warming": ("冷启动检查中", "cold", "#266294", "cold", "#225582"),
+            "setup": ("本地设置暂停", "clock", "#C97A22", "hot", "#8F4F0E"),
+            "retry": ("已达本轮上限", "fault", "#B8452E", "fault", "#AE3B26"),
+            "fault": ("传感器待检查", "fault", "#B8452E", "fault", "#AE3B26"),
+            "offline": ("当前状态未知", "offline", "#66766B", "offline", "#4E5E53"),
         }
-        b_txt, b_ico, b_tone = badge_map.get(state.key, badge_map["offline"])
-        px = asset_pixmap(b_ico, 26)
-        if not px.isNull():
-            self.status_icon.setPixmap(px)
+        b_txt, b_glyph, b_gcol, b_tone, b_fg = badge_map.get(state.key, badge_map["offline"])
+        self.status_icon.setPixmap(icon_pixmap(b_glyph, color=b_gcol, size=20))
         self.status_badge.setText(b_txt)
-        self.status_badge.setProperty("tone", b_tone)
-        repolish(self.status_badge)
+        self.status_badge.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {b_fg};")
+        self._hero_pill_frame.setProperty("tone", b_tone)
+        repolish(self._hero_pill_frame)
 
         self.title.setText(state.title)
         self.explanation.setText(state.explanation)
@@ -1077,10 +1174,10 @@ class HorizonSpotlightHome(QWidget):
 
         # Board 2 (5-Stage Rhythm) sync
         for i, step in enumerate(self._b2_steps):
-            step.setProperty("current", bool(online and (not state.paused) and i == state.phase))
-            step.setProperty("done", bool(online and (not state.paused) and state.phase > i))
-            step.setProperty("paused", bool(online and state.paused))
-            repolish(step)
+            is_cur = bool(online and (not state.paused) and i == state.phase)
+            is_done = bool(online and (not state.paused) and state.phase > i)
+            step.set_step_state(current=is_cur, done=is_done, paused=bool(online and state.paused))
+            self._b2_checks[i].setVisible(is_done)
         if online and state.paused:
             self._b2_paused_lbl.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
             self._b2_paused_banner.show()
@@ -1136,5 +1233,8 @@ class HorizonSpotlightHome(QWidget):
         self._locked_by_alert = urgent
         if urgent and not was_locked:
             self.set_active_board(0, animate=False)
+        beam_allowed = self._online and not self._locked_by_alert and not self._reduce_motion
+        for i, card in enumerate(self._preview_cards):
+            card.set_border_beam(i == self._active_board and beam_allowed, "#46B383")
         self._update_carousel_caption()
         self._sync_carousel_timer()

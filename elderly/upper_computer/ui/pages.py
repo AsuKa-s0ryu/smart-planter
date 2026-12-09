@@ -1,10 +1,9 @@
-"""CareBloom V3.1 four Morning Tea Courtyard pages — 1:1 visual replication of A1, A2, A3 & A4."""
+"""CareBloom V3.2 four Morning Tea Courtyard pages — 1:1 A1–A4 fidelity + layered glass & fluid micro-interactions."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QGraphicsDropShadowEffect, QGridLayout, QHBoxLayout,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -13,8 +12,8 @@ from protocol.frame import SOURCE_NAMES
 from services.care_state import TEMP_STATUS, interpret
 from ui.assets import asset_icon, asset_pixmap
 from ui.care_widgets import PhysicalKeyGuideWidget, RetryRoundGauge
-from ui.components import HistoryList, Pager, button, glyph_icon, icon_pixmap, label, local_time
-from ui.gauges import WarmGlassCard
+from ui.components import HistoryList, Pager, TactileCeramicButton, button, glyph_icon, icon_pixmap, label, local_time
+from ui.gauges import StepGlassCard, WarmGlassCard
 from ui.spotlight_stage import HorizonSpotlightHome
 from ui.theme import repolish
 
@@ -84,18 +83,17 @@ class CarePage(QWidget):
         self.paused_banner.hide()
         flow_box.addWidget(self.paused_banner)
 
-        self.steps: list[QFrame] = []
+        self.steps: list[StepGlassCard] = []
         self._step_checks: list[QLabel] = []
         self._arrows: list[QLabel] = []
         self.steps_layout = QGridLayout()
-        self.steps_layout.setHorizontalSpacing(10)
-        self.steps_layout.setVerticalSpacing(10)
+        self.steps_layout.setHorizontalSpacing(6)
+        self.steps_layout.setVerticalSpacing(8)
         for ico_name, title_s, sub_s in self.STEP_DEFS:
-            step = QFrame()
-            step.setProperty("role", "step")
-            step.setMinimumHeight(134)
+            step = StepGlassCard(radius=20)
+            step.setMinimumHeight(140)
             inner = QVBoxLayout(step)
-            inner.setContentsMargins(12, 14, 12, 14)
+            inner.setContentsMargins(14, 16, 14, 16)
             inner.setSpacing(7)
             inner.addWidget(_ico(ico_name, 56), 0, Qt.AlignmentFlag.AlignHCenter)
 
@@ -278,6 +276,8 @@ class CarePage(QWidget):
     def set_reduce_motion(self, enabled: bool) -> None:
         for card in (self.flow_card, self.retry_gauge, self.stats_card, self.diary_card):
             card.set_reduce_motion(enabled)
+        for step in self.steps:
+            step.set_reduce_motion(enabled)
 
     def _toggle_chart(self, checked: bool) -> None:
         self.chart.setVisible(checked)
@@ -296,19 +296,8 @@ class CarePage(QWidget):
         for i, step in enumerate(self.steps):
             is_cur = bool(online and (not state.paused) and i == state.phase)
             is_done = bool(online and (not state.paused) and state.phase > i)
-            step.setProperty("current", is_cur)
-            step.setProperty("done", is_done)
-            step.setProperty("paused", bool(online and state.paused))
+            step.set_step_state(current=is_cur, done=is_done, paused=bool(online and state.paused))
             self._step_checks[i].setVisible(is_done)
-            if is_cur:
-                glow = QGraphicsDropShadowEffect(step)
-                glow.setBlurRadius(22)
-                glow.setOffset(0, 2)
-                glow.setColor(QColor(53, 197, 193, 95))
-                step.setGraphicsEffect(glow)
-            else:
-                step.setGraphicsEffect(None)
-            repolish(step)
         if online and state.paused:
             self.paused_banner_label.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
             self.paused_banner.show()
@@ -510,7 +499,7 @@ class HelpPage(QWidget):
             ),
         ]
         for idx, (q_title, q_text) in enumerate(sections):
-            btn = QPushButton(q_title)
+            btn = TactileCeramicButton(q_title)
             btn.setCheckable(True)
             btn.setProperty("role", "faqToggle")
             btn.setIcon(glyph_icon("chevron_down" if idx == 0 else "chevron_right", "#1E5139" if idx == 0 else "#4A5E51", 15))

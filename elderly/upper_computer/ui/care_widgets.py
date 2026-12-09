@@ -1,15 +1,15 @@
-"""CareBloom V3.1 tactile widgets: A3 3-Jade-Drop Guard & A4 Interactive S1-S4 Ceramic Key Guide with Pot Diagram."""
+"""CareBloom V3.2 tactile widgets: A3 3-Jade-Drop Guard with Tide Progress & A4 Interactive S1-S4 Key Guide."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
+    QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QVBoxLayout, QWidget,
 )
 
 from ui.assets import asset_icon, asset_pixmap
-from ui.components import duration, label, panel
-from ui.gauges import ThreeJadeDropsBar, WarmGlassCard
+from ui.components import TactileCeramicButton, duration, label, panel
+from ui.gauges import ThreeJadeDropsBar, TideProgressBar, WarmGlassCard
 from ui.plant_scene import BotanicalCareScene
 from ui.theme import repolish
 
@@ -44,11 +44,9 @@ class RetryRoundGauge(WarmGlassCard):
         self._dots = ThreeJadeDropsBar(compact=False)
         layout.addWidget(self._dots)
 
-        self.cooldown_bar = QProgressBar()
-        self.cooldown_bar.setObjectName("cooldownBar")
+        self.cooldown_bar = TideProgressBar()
         self.cooldown_bar.setRange(0, 600)
         self.cooldown_bar.setValue(0)
-        self.cooldown_bar.setTextVisible(False)
         self.cooldown_bar.setFixedHeight(14)
         layout.addWidget(self.cooldown_bar)
 
@@ -56,6 +54,10 @@ class RetryRoundGauge(WarmGlassCard):
         self.summary.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.summary.setStyleSheet("font-size: 15px; font-weight: 600; color: #3D5245;")
         layout.addWidget(self.summary)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        super().set_reduce_motion(enabled)
+        self.cooldown_bar.set_reduce_motion(enabled)
 
     def set_round_state(
         self,
@@ -142,8 +144,9 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         outer.setContentsMargins(4, 3, 22, 5)
         outer.setSpacing(18)
 
-        # Left full-height sunlit celadon planter with S1-S4 buttons right on the pot belly (A4 exact!)
+        # Left full-height sunlit celadon planter with clickable S1-S4 buttons right on the pot belly (A4 exact!)
         self.pot_diagram = BotanicalCareScene(pot_buttons=True)
+        self.pot_diagram.key_clicked.connect(self.select_key)
         outer.addWidget(self.pot_diagram, 0)
 
         # Right interactive 4-keycap row + sleek sage explanation strip
@@ -174,7 +177,7 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         self._grid.setVerticalSpacing(10)
         self._buttons: list[QPushButton] = []
         for idx, (code, short_name, ico_name, _desc) in enumerate(self.KEYS):
-            btn = QPushButton(f"  {code}\n{short_name}")
+            btn = TactileCeramicButton(f"  {code}\n{short_name}")
             btn.setCheckable(True)
             btn.setMinimumHeight(92)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -187,7 +190,13 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         self._place_keys()
         right.addLayout(self._grid)
 
-        detail_box, detail_inner = panel("keyDetail")
+        self._detail_box, detail_inner = panel("keyDetail")
+        self._detail_opacity = QGraphicsOpacityEffect(self._detail_box)
+        self._detail_opacity.setOpacity(1.0)
+        self._detail_box.setGraphicsEffect(self._detail_opacity)
+        self._detail_anim = QPropertyAnimation(self._detail_opacity, b"opacity", self)
+        self._detail_anim.setDuration(190)
+        self._detail_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
         detail_inner.setContentsMargins(18, 13, 18, 13)
         detail_inner.setSpacing(0)
         d_row = QHBoxLayout()
@@ -213,10 +222,20 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         d_txt.addWidget(self.detail_body)
         d_row.addLayout(d_txt, 1)
         detail_inner.addLayout(d_row)
-        right.addWidget(detail_box)
+        right.addWidget(self._detail_box)
 
         outer.addLayout(right, 1)
+        self._selected_idx = -1
         self.select_key(0)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        super().set_reduce_motion(enabled)
+        if enabled:
+            self._detail_anim.stop()
+            self._detail_opacity.setOpacity(1.0)
+        for btn in self._buttons:
+            if hasattr(btn, "set_reduce_motion"):
+                btn.set_reduce_motion(enabled)
 
     def _place_keys(self) -> None:
         narrow = bool(self.width() and self.width() < 860)
@@ -233,6 +252,8 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
 
     def select_key(self, index: int) -> None:
         index = max(0, min(len(self.KEYS) - 1, index))
+        changed = index != self._selected_idx and self._selected_idx >= 0
+        self._selected_idx = index
         for i, btn in enumerate(self._buttons):
             btn.setChecked(i == index)
         self.pot_diagram.set_highlight_key(index)
@@ -242,3 +263,11 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
             self._detail_ico.setPixmap(px)
         self.detail_title.setText(f"实体键 {code} · {short_name}")
         self.detail_body.setText(desc)
+        if changed and not self._reduce_motion and self.isVisible():
+            self._detail_anim.stop()
+            self._detail_opacity.setOpacity(0.45)
+            self._detail_anim.setStartValue(0.45)
+            self._detail_anim.setEndValue(1.0)
+            self._detail_anim.start()
+        else:
+            self._detail_opacity.setOpacity(1.0)

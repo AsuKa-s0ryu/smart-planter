@@ -1,7 +1,10 @@
-"""CareBloom V3.1 plush warm-glass cards, A2 sunrise temperature arc, A2 dual-curve preview & A3 3-jade-drop bar.
+"""CareBloom V3.2 layered 5-step warm glass cards, step cards, tide progress bar, sunrise arc & crystal jade drops.
 
-Strictly data-honest: renders quiet empty states with ZERO fabricated curves or numbers when offline/empty,
-and matches A1–A4 visual aesthetics 1:1 once real/demo data arrives.
+Incorporates:
+- 5-step layered glass depth (soft ambient shadow, translucent tinted veil, satin frost, top-left specular rim, bottom-right edge refraction).
+- Calm elder-friendly motion: OutQuart hover lift, pointer spotlight, slow gentle border beam (active step / focus only),
+  eased number counter, and P.p #30 tide progress shimmer — all strictly halted under reduce_motion, pause, or offline states.
+- Strictly data-honest: renders quiet empty states with ZERO fabricated curves or numbers when offline/empty.
 """
 from __future__ import annotations
 
@@ -9,35 +12,118 @@ import math
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
+    QColor, QConicalGradient, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
 )
-from PySide6.QtWidgets import QFrame, QWidget
+from PySide6.QtWidgets import QFrame, QProgressBar, QWidget
 
 from ui.assets import asset_pixmap
 
 
 class WarmGlassCard(QFrame):
-    """Porcelain liquid-glass card with multi-pass warm sunlit elevation shadow & pointer sheen."""
+    """5-step layered porcelain-glass card with OutQuart hover lift, pointer spotlight & opt-in calm border beam."""
 
     clicked = Signal()
 
-    def __init__(self, parent=None, *, clickable: bool = False, radius: int = 22):
+    def __init__(self, parent=None, *, clickable: bool = False, radius: int = 22, glass_level: str = "card"):
         super().__init__(parent)
         self._clickable = clickable
         self._radius = radius
+        self._glass_level = glass_level  # "hero" | "card" | "drawer" | "chip"
         self._hovered = False
         self._active = False
         self._tone = "normal"
         self._mouse_pos = QPointF(-999, -999)
         self._reduce_motion = False
         self._accent = QColor("#2E7351")
+
+        # Smooth OutQuart hover lift & tactile press (小刷AI全栈 Hover Lift)
+        self._hover_t = 0.0
+        self._hover_anim = QVariantAnimation(self)
+        self._hover_anim.setDuration(190)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._hover_anim.valueChanged.connect(self._on_hover_t)
+
+        self._press_t = 0.0
+        self._press_anim = QVariantAnimation(self)
+        self._press_anim.setDuration(110)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim.valueChanged.connect(self._on_press_t)
+
+        # Opt-in calm slow Border Beam (strictly disabled under reduce_motion / hidden / minimized)
+        self._beam_enabled = False
+        self._beam_color = QColor("#45B688")
+        self._beam_angle = 0.0
+        self._beam_timer = QTimer(self)
+        self._beam_timer.setInterval(50)
+        self._beam_timer.timeout.connect(self._step_beam)
+
         self.setMouseTracking(True)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         if clickable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def _on_hover_t(self, val) -> None:
+        self._hover_t = float(val)
+        self.update()
+
+    def _on_press_t(self, val) -> None:
+        self._press_t = float(val)
+        self.update()
+
+    def _animate_hover(self, target: float) -> None:
+        if self._reduce_motion or not self.isVisible():
+            self._hover_anim.stop()
+            self._hover_t = target
+            self.update()
+            return
+        self._hover_anim.stop()
+        self._hover_anim.setStartValue(self._hover_t)
+        self._hover_anim.setEndValue(target)
+        self._hover_anim.start()
+
+    def _animate_press(self, target: float) -> None:
+        if self._reduce_motion or not self.isVisible():
+            self._press_anim.stop()
+            self._press_t = target
+            self.update()
+            return
+        self._press_anim.stop()
+        self._press_anim.setStartValue(self._press_t)
+        self._press_anim.setEndValue(target)
+        self._press_anim.start()
+
+    def set_border_beam(self, enabled: bool, color: str | None = None) -> None:
+        self._beam_enabled = bool(enabled)
+        if color:
+            self._beam_color = QColor(color)
+        self._sync_beam_timer()
+        self.update()
+
+    def is_beam_animating(self) -> bool:
+        return self._beam_timer.isActive()
+
+    def _sync_beam_timer(self) -> None:
+        win = self.window()
+        visible = self.isVisible() and (win is None or not win.isMinimized())
+        should_run = self._beam_enabled and not self._reduce_motion and visible
+        if should_run and not self._beam_timer.isActive():
+            self._beam_timer.start()
+        elif not should_run and self._beam_timer.isActive():
+            self._beam_timer.stop()
+
+    def _step_beam(self) -> None:
+        # Calm 4.8-second rotation (zero harsh strobe, ultra-gentle specular glint)
+        self._beam_angle = (self._beam_angle - 3.75) % 360.0
+        self.update()
+
     def set_reduce_motion(self, enabled: bool) -> None:
         self._reduce_motion = bool(enabled)
+        if self._reduce_motion:
+            self._hover_anim.stop()
+            self._press_anim.stop()
+            self._hover_t = 1.0 if self._hovered else 0.0
+            self._press_t = 0.0
+        self._sync_beam_timer()
         self.update()
 
     def set_active(self, active: bool) -> None:
@@ -58,15 +144,26 @@ class WarmGlassCard(QFrame):
             self._accent = QColor(accent_map.get(tone, "#2E7351"))
             self.update()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._sync_beam_timer()
+
+    def hideEvent(self, event) -> None:
+        self._beam_timer.stop()
+        self._hover_anim.stop()
+        self._press_anim.stop()
+        super().hideEvent(event)
+
     def enterEvent(self, event) -> None:
         self._hovered = True
-        self.update()
+        self._animate_hover(1.0)
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:
         self._hovered = False
         self._mouse_pos = QPointF(-999, -999)
-        self.update()
+        self._animate_hover(0.0)
+        self._animate_press(0.0)
         super().leaveEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
@@ -75,75 +172,151 @@ class WarmGlassCard(QFrame):
             self.update()
         super().mouseMoveEvent(event)
 
+    def mousePressEvent(self, event) -> None:
+        if self._clickable and event.button() == Qt.MouseButton.LeftButton:
+            self._animate_press(1.0)
+        super().mousePressEvent(event)
+
     def mouseReleaseEvent(self, event) -> None:
-        if self._clickable and event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
-            self.clicked.emit()
+        if self._clickable:
+            self._animate_press(0.0)
+            if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+                self.clicked.emit()
         super().mouseReleaseEvent(event)
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = float(self._radius)
-        # Inset slightly at bottom/sides so soft diffused warm shadow breathes naturally like A1–A4
-        rect = QRectF(2.0, 1.5, self.width() - 4.0, self.height() - 5.5)
 
-        # Multi-pass soft warm ambient shadow (matches A1–A4 elevated porcelain cards!)
+        # Hover lift strictly inside card's padded shadow envelope (layout never jitters!)
+        lift_px = (2.1 if self._clickable else 0.7) * self._hover_t - 1.3 * self._press_t
+        rect = QRectF(2.5, 2.5 - lift_px, self.width() - 5.0, self.height() - 7.0)
+
+        # Step ①: 3-pass diffused warm tea-umber elevation shadow (deepens subtly on Hover Lift)
         p.setPen(Qt.PenStyle.NoPen)
-        base_a = 16 if self._active else (14 if self._hovered else 9)
-        for dy, expand, alpha in ((3.8, 0.5, base_a), (2.2, 0.0, base_a + 6)):
+        lift_boost = int(round(5 * self._hover_t))
+        base_a = (14 if self._active else 9) + lift_boost
+        shadow_layers = (
+            (5.2 + self._hover_t * 1.4, 1.0, max(5, base_a - 4)),
+            (3.4 + self._hover_t * 0.9, 0.4, base_a),
+            (1.9 + self._hover_t * 0.4, 0.0, base_a + 6),
+        )
+        for dy, expand, alpha in shadow_layers:
             srect = rect.adjusted(-expand, dy, expand, dy)
-            p.setBrush(QColor(115, 86, 48, alpha))
+            p.setBrush(QColor(108, 82, 46, min(32, alpha)))
             p.drawRoundedRect(srect, r, r)
 
-        # Warm rice-paper porcelain fill
-        bg_grad = QLinearGradient(0, 0, self.width(), self.height())
+        # Step ② & ③: Layered translucent frosted glass (tinted saturation + white veil so ambient courtyard blooms breathe softly through!)
+        alpha_top, alpha_bot = {
+            "hero": (238, 228),
+            "drawer": (234, 222),
+            "chip": (236, 224),
+        }.get(self._glass_level, (238, 226))
         if self._active:
-            bg_grad.setColorAt(0.0, QColor(246, 252, 243, 255))
-            bg_grad.setColorAt(1.0, QColor(238, 248, 235, 252))
+            alpha_top, alpha_bot = 246, 236
+
+        bg_grad = QLinearGradient(rect.left(), rect.top(), rect.right(), rect.bottom())
+        if self._active:
+            bg_grad.setColorAt(0.0, QColor(244, 252, 241, alpha_top))
+            bg_grad.setColorAt(0.55, QColor(239, 250, 237, alpha_top - 4))
+            bg_grad.setColorAt(1.0, QColor(232, 246, 231, alpha_bot))
         elif self._tone == "cold":
-            bg_grad.setColorAt(0.0, QColor(247, 251, 255, 254))
-            bg_grad.setColorAt(1.0, QColor(238, 246, 253, 250))
+            bg_grad.setColorAt(0.0, QColor(245, 250, 255, alpha_top))
+            bg_grad.setColorAt(1.0, QColor(234, 244, 253, alpha_bot))
         elif self._tone == "hot":
-            bg_grad.setColorAt(0.0, QColor(255, 252, 244, 254))
-            bg_grad.setColorAt(1.0, QColor(253, 244, 226, 250))
+            bg_grad.setColorAt(0.0, QColor(255, 252, 243, alpha_top))
+            bg_grad.setColorAt(1.0, QColor(253, 243, 223, alpha_bot))
         elif self._tone == "fault":
-            bg_grad.setColorAt(0.0, QColor(255, 249, 247, 254))
-            bg_grad.setColorAt(1.0, QColor(252, 238, 233, 250))
-        elif self._hovered and self._clickable:
-            bg_grad.setColorAt(0.0, QColor(255, 254, 251, 255))
-            bg_grad.setColorAt(1.0, QColor(251, 247, 238, 252))
+            bg_grad.setColorAt(0.0, QColor(255, 249, 246, alpha_top))
+            bg_grad.setColorAt(1.0, QColor(252, 236, 231, alpha_bot))
+        elif self._hover_t > 0.02 and self._clickable:
+            bg_grad.setColorAt(0.0, QColor(255, 254, 251, min(252, alpha_top + int(10 * self._hover_t))))
+            bg_grad.setColorAt(1.0, QColor(249, 247, 238, min(244, alpha_bot + int(10 * self._hover_t))))
         else:
-            bg_grad.setColorAt(0.0, QColor(255, 253, 249, 254))
-            bg_grad.setColorAt(1.0, QColor(252, 248, 240, 248))
+            bg_grad.setColorAt(0.0, QColor(255, 253, 249, alpha_top))
+            bg_grad.setColorAt(1.0, QColor(251, 246, 237, alpha_bot))
         p.setBrush(bg_grad)
 
         if self._active:
-            border_pen = QPen(QColor("#317B57"), 2.2)
+            border_pen = QPen(QColor("#2F7B56"), 2.15)
         elif self._tone == "fault":
             border_pen = QPen(QColor("#C4533B"), 2.0)
         elif self._tone == "cold":
-            border_pen = QPen(QColor("#AECBE4"), 1.3)
+            border_pen = QPen(QColor("#AAC8E3"), 1.3)
         elif self._tone == "hot":
-            border_pen = QPen(QColor("#E6C48B"), 1.3)
-        elif self._hovered and self._clickable:
-            border_pen = QPen(QColor("#8EB99A"), 1.5)
+            border_pen = QPen(QColor("#E5C287"), 1.3)
+        elif self._hover_t > 0.02 and self._clickable:
+            c_rest = QColor("#E9DFCE")
+            c_hov = QColor("#7FB38F")
+            t = self._hover_t
+            mix = QColor(
+                int(c_rest.red() + (c_hov.red() - c_rest.red()) * t),
+                int(c_rest.green() + (c_hov.green() - c_rest.green()) * t),
+                int(c_rest.blue() + (c_hov.blue() - c_rest.blue()) * t),
+            )
+            border_pen = QPen(mix, 1.15 + 0.45 * t)
         else:
-            border_pen = QPen(QColor("#EDE3D3"), 1.15)
+            border_pen = QPen(QColor("#E9DFCE"), 1.15)
         p.setPen(border_pen)
         p.drawRoundedRect(rect, r, r)
 
-        # Liquid-glass top specular rim highlight
-        lip = QPainterPath()
-        lip.moveTo(rect.left() + r, rect.top() + 1.1)
-        lip.lineTo(rect.right() - r, rect.top() + 1.1)
-        p.setPen(QPen(QColor(255, 255, 255, 230), 1.6))
-        p.drawPath(lip)
+        # Diagonal frosted white glass veil (费纸张 step ③ 叠白质感)
+        clip = QPainterPath()
+        clip.addRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(4.0, r - 0.8), max(4.0, r - 0.8))
+        p.save()
+        p.setClipPath(clip)
+        frost = QLinearGradient(rect.left(), rect.top(), rect.left() + rect.width() * 0.45, rect.top() + rect.height() * 0.55)
+        frost.setColorAt(0.0, QColor(255, 255, 255, 86))
+        frost.setColorAt(0.45, QColor(255, 255, 255, 24))
+        frost.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(frost)
+        p.drawRect(rect)
+        p.restore()
 
-        # Pointer-tracking specular rim glow (glass.samasante.com)
-        if self._hovered and not self._reduce_motion and self._mouse_pos.x() >= 0:
-            spot = QRadialGradient(self._mouse_pos, max(120.0, min(220.0, self.width() * 0.45)))
+        # Step ④: Crisp Top-Left Inset Specular Bright Rim (费纸张 `box-shadow: inset 1px 1px #fff8`)
+        inset = rect.adjusted(1.1, 1.1, -1.1, -1.1)
+        ri = max(4.0, r - 1.1)
+        tl_grad = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.72, inset.bottom() * 0.65)
+        tl_grad.setColorAt(0.0, QColor(255, 255, 255, 242))
+        tl_grad.setColorAt(0.52, QColor(255, 255, 255, 115))
+        tl_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(tl_grad, 1.5))
+        p.drawRoundedRect(inset, ri, ri)
+
+        # Step ⑤: Subtle Bottom-Right Edge Refraction Rim (费纸张 折射层次)
+        refract_rgb = {
+            "cold": (118, 174, 224),
+            "hot": (228, 166, 86),
+            "fault": (212, 112, 92),
+        }.get(self._tone, (108, 176, 138) if self._active else (196, 178, 146))
+        br_grad = QLinearGradient(inset.left() + inset.width() * 0.35, inset.top() + inset.height() * 0.4, inset.right(), inset.bottom())
+        br_grad.setColorAt(0.0, QColor(*refract_rgb, 0))
+        br_grad.setColorAt(0.68, QColor(*refract_rgb, 26))
+        br_grad.setColorAt(1.0, QColor(*refract_rgb, 68 if self._active else 46))
+        p.setPen(QPen(br_grad, 1.35))
+        p.drawRoundedRect(inset, ri, ri)
+
+        # Calm slow Border Beam (小刷AI全栈 边框流光 — strictly gentle, never harsh/strobing)
+        if self._beam_enabled and not self._reduce_motion:
+            beam = QConicalGradient(rect.center(), self._beam_angle)
+            bc = QColor(self._beam_color)
+            beam.setColorAt(0.00, QColor(bc.red(), bc.green(), bc.blue(), 138))
+            beam.setColorAt(0.11, QColor(255, 255, 255, 165))
+            beam.setColorAt(0.24, QColor(bc.red(), bc.green(), bc.blue(), 42))
+            beam.setColorAt(0.45, QColor(bc.red(), bc.green(), bc.blue(), 0))
+            beam.setColorAt(1.00, QColor(bc.red(), bc.green(), bc.blue(), 138))
+            p.setPen(QPen(beam, 2.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(rect, r, r)
+
+        # Pointer-tracking Spotlight rim & warm mist glow (小刷AI全栈 Spotlight)
+        if self._hover_t > 0.02 and not self._reduce_motion and self._mouse_pos.x() >= 0:
+            spot = QRadialGradient(self._mouse_pos, max(125.0, min(230.0, self.width() * 0.48)))
             c0 = QColor(self._accent)
-            c0.setAlpha(140 if self._clickable else 70)
+            c0.setAlpha(int((148 if self._clickable else 72) * self._hover_t))
             c1 = QColor(self._accent)
             c1.setAlpha(0)
             spot.setColorAt(0.0, c0)
@@ -152,14 +325,314 @@ class WarmGlassCard(QFrame):
             p.setPen(QPen(spot, 1.9))
             p.drawRoundedRect(rect, r, r)
 
-            mist = QRadialGradient(self._mouse_pos, 155.0)
+            mist = QRadialGradient(self._mouse_pos, 160.0)
             m0 = QColor(self._accent)
-            m0.setAlpha(15 if self._clickable else 8)
+            m0.setAlpha(int((17 if self._clickable else 9) * self._hover_t))
             mist.setColorAt(0.0, m0)
             mist.setColorAt(1.0, QColor(255, 255, 255, 0))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(mist)
             p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), max(4.0, r - 1), max(4.0, r - 1))
+        p.end()
+
+
+class StepGlassCard(QFrame):
+    """Layered-glass 5-Stage Auto-Care Rhythm card with soft aqua halo & calm Border Beam on active step (A3)."""
+
+    def __init__(self, parent=None, *, radius: int = 20):
+        super().__init__(parent)
+        self._radius = float(radius)
+        self._current = False
+        self._done = False
+        self._paused = False
+        self._reduce_motion = False
+        self._hovered = False
+        self._hover_t = 0.0
+        self._beam_angle = 35.0
+        self.setProperty("role", "step")
+        self.setProperty("current", False)
+        self.setProperty("done", False)
+        self.setProperty("paused", False)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+
+        self._hover_anim = QVariantAnimation(self)
+        self._hover_anim.setDuration(180)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._hover_anim.valueChanged.connect(self._on_hover_t)
+
+        self._beam_timer = QTimer(self)
+        self._beam_timer.setInterval(50)
+        self._beam_timer.timeout.connect(self._step_beam)
+
+    def _on_hover_t(self, val) -> None:
+        self._hover_t = float(val)
+        self.update()
+
+    def set_step_state(self, *, current: bool, done: bool, paused: bool) -> None:
+        self._current = bool(current)
+        self._done = bool(done)
+        self._paused = bool(paused)
+        self.setProperty("current", self._current)
+        self.setProperty("done", self._done)
+        self.setProperty("paused", self._paused)
+        self._sync_timer()
+        self.update()
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion:
+            self._hover_anim.stop()
+            self._hover_t = 1.0 if self._hovered else 0.0
+        self._sync_timer()
+        self.update()
+
+    def is_animating(self) -> bool:
+        return self._beam_timer.isActive()
+
+    def _sync_timer(self) -> None:
+        win = self.window()
+        visible = self.isVisible() and (win is None or not win.isMinimized())
+        should_run = self._current and not self._paused and not self._reduce_motion and visible
+        if should_run and not self._beam_timer.isActive():
+            self._beam_timer.start()
+        elif not should_run and self._beam_timer.isActive():
+            self._beam_timer.stop()
+
+    def _step_beam(self) -> None:
+        self._beam_angle = (self._beam_angle - 4.0) % 360.0
+        self.update()
+
+    def enterEvent(self, event) -> None:
+        self._hovered = True
+        if self._reduce_motion or not self.isVisible():
+            self._hover_t = 1.0
+            self.update()
+        else:
+            self._hover_anim.stop()
+            self._hover_anim.setStartValue(self._hover_t)
+            self._hover_anim.setEndValue(1.0)
+            self._hover_anim.start()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hovered = False
+        if self._reduce_motion or not self.isVisible():
+            self._hover_t = 0.0
+            self.update()
+        else:
+            self._hover_anim.stop()
+            self._hover_anim.setStartValue(self._hover_t)
+            self._hover_anim.setEndValue(0.0)
+            self._hover_anim.start()
+        super().leaveEvent(event)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._sync_timer()
+
+    def hideEvent(self, event) -> None:
+        self._beam_timer.stop()
+        self._hover_anim.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = self._radius
+        lift = 1.6 * self._hover_t
+        rect = QRectF(5.0, 5.0 - lift, self.width() - 10.0, self.height() - 10.0)
+
+        # Multi-pass soft outer glow halo on active step (replaces QGraphicsDropShadowEffect without clipping!)
+        p.setPen(Qt.PenStyle.NoPen)
+        if self._current and not self._paused:
+            for exp, alpha in ((4.5, 22), (3.0, 34), (1.6, 52)):
+                p.setBrush(QColor(53, 197, 193, alpha))
+                p.drawRoundedRect(rect.adjusted(-exp, -exp + 1.0, exp, exp + 1.2), r + exp * 0.5, r + exp * 0.5)
+        else:
+            shadow_a = int(10 + 5 * self._hover_t)
+            p.setBrush(QColor(115, 88, 50, shadow_a))
+            p.drawRoundedRect(rect.adjusted(0.0, 2.5 + self._hover_t, 0.0, 2.5 + self._hover_t), r, r)
+
+        # Translucent 2-stop glass fill (inspired by 汤圆十里 Aqua-Spring pastel clarity)
+        fill = QLinearGradient(rect.left(), rect.top(), rect.left(), rect.bottom())
+        if self._paused:
+            fill.setColorAt(0.0, QColor(245, 243, 237, 230))
+            fill.setColorAt(1.0, QColor(238, 235, 228, 222))
+            border = QPen(QColor("#BBB6AA"), 1.3, Qt.PenStyle.DashLine)
+        elif self._current:
+            fill.setColorAt(0.0, QColor(244, 254, 253, 246))
+            fill.setColorAt(1.0, QColor(225, 250, 247, 238))
+            border = QPen(QColor("#32C2BE"), 2.5)
+        elif self._done:
+            fill.setColorAt(0.0, QColor(243, 250, 238, 240))
+            fill.setColorAt(1.0, QColor(232, 245, 225, 232))
+            border = QPen(QColor("#C6DFBE"), 1.3)
+        else:
+            fill.setColorAt(0.0, QColor(255, 253, 249, 238))
+            fill.setColorAt(1.0, QColor(250, 244, 233, 228))
+            border = QPen(QColor("#E7DEC9") if self._hover_t < 0.1 else QColor("#B9D3B8"), 1.25)
+
+        p.setBrush(fill)
+        p.setPen(border)
+        p.drawRoundedRect(rect, r, r)
+
+        # Top-left bright glass rim (费纸张 step ④)
+        inset = rect.adjusted(1.3, 1.3, -1.3, -1.3)
+        rim = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.7, inset.bottom() * 0.6)
+        rim.setColorAt(0.0, QColor(255, 255, 255, 235))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(rim, 1.4))
+        p.drawRoundedRect(inset, max(4.0, r - 1.3), max(4.0, r - 1.3))
+
+        # Calm slow Border Beam around active step when live & not reduced-motion
+        if self._current and not self._paused and not self._reduce_motion:
+            beam = QConicalGradient(rect.center(), self._beam_angle)
+            beam.setColorAt(0.00, QColor(145, 246, 240, 215))
+            beam.setColorAt(0.12, QColor(255, 255, 255, 230))
+            beam.setColorAt(0.25, QColor(50, 194, 190, 60))
+            beam.setColorAt(0.55, QColor(50, 194, 190, 0))
+            beam.setColorAt(1.00, QColor(145, 246, 240, 215))
+            p.setPen(QPen(beam, 2.7))
+            p.drawRoundedRect(rect, r, r)
+        p.end()
+
+
+class TideProgressBar(QProgressBar):
+    """P.p #30 Tide Progress bar — frosted porcelain trough, eased jade-aqua fill & gentle tide sheen."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("cooldownBar")
+        self.setTextVisible(False)
+        self._reduce_motion = False
+        self._display_ratio = 0.0
+        self._shimmer_phase = 0.0
+
+        self._val_anim = QVariantAnimation(self)
+        self._val_anim.setDuration(240)
+        self._val_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._val_anim.valueChanged.connect(self._on_val_anim)
+
+        self._shimmer_timer = QTimer(self)
+        self._shimmer_timer.setInterval(55)
+        self._shimmer_timer.timeout.connect(self._step_shimmer)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion:
+            self._val_anim.stop()
+            self._display_ratio = self._target_ratio()
+        self._sync_shimmer()
+        self.update()
+
+    def is_animating(self) -> bool:
+        return self._shimmer_timer.isActive()
+
+    def _target_ratio(self) -> float:
+        span = self.maximum() - self.minimum()
+        if span <= 0:
+            return 0.0
+        return max(0.0, min(1.0, (self.value() - self.minimum()) / float(span)))
+
+    def setRange(self, minimum: int, maximum: int) -> None:
+        super().setRange(minimum, maximum)
+        self._val_anim.stop()
+        self._display_ratio = self._target_ratio()
+        self._sync_shimmer()
+        self.update()
+
+    def setValue(self, value: int) -> None:
+        old = self.value()
+        super().setValue(value)
+        target = self._target_ratio()
+        if self._reduce_motion or not self.isVisible() or old == value or abs(target - self._display_ratio) < 0.002:
+            self._val_anim.stop()
+            self._display_ratio = target
+            self.update()
+        else:
+            self._val_anim.stop()
+            self._val_anim.setStartValue(self._display_ratio)
+            self._val_anim.setEndValue(target)
+            self._val_anim.start()
+        self._sync_shimmer()
+
+    def _on_val_anim(self, val) -> None:
+        self._display_ratio = float(val)
+        self.update()
+
+    def _sync_shimmer(self) -> None:
+        win = self.window()
+        visible = self.isVisible() and (win is None or not win.isMinimized())
+        ratio = self._target_ratio()
+        should_run = (0.01 < ratio < 0.999) and not self._reduce_motion and visible
+        if should_run and not self._shimmer_timer.isActive():
+            self._shimmer_timer.start()
+        elif not should_run and self._shimmer_timer.isActive():
+            self._shimmer_timer.stop()
+
+    def _step_shimmer(self) -> None:
+        self._shimmer_phase = (self._shimmer_phase + 0.016) % 1.0
+        self.update()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._sync_shimmer()
+
+    def hideEvent(self, event) -> None:
+        self._shimmer_timer.stop()
+        self._val_anim.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        r = h * 0.5
+        track = QRectF(0.5, 0.5, w - 1.0, h - 1.0)
+
+        # Warm recessed frosted porcelain trough
+        tgrad = QLinearGradient(0, 0, 0, h)
+        tgrad.setColorAt(0.0, QColor("#E9E0CE"))
+        tgrad.setColorAt(1.0, QColor("#F3ECE0"))
+        p.setPen(QPen(QColor("#E0D6C4"), 0.9))
+        p.setBrush(tgrad)
+        p.drawRoundedRect(track, r, r)
+
+        if self._display_ratio > 0.004:
+            fw = max(h, (w - 1.0) * self._display_ratio)
+            frect = QRectF(0.5, 0.5, fw, h - 1.0)
+            clip = QPainterPath()
+            clip.addRoundedRect(frect, r, r)
+            p.save()
+            p.setClipPath(clip)
+
+            # 3-stop bamboo-jade to celadon-aqua tide fill
+            fgrad = QLinearGradient(0, 0, fw, 0)
+            fgrad.setColorAt(0.0, QColor("#2D7F58"))
+            fgrad.setColorAt(0.55, QColor("#45AA82"))
+            fgrad.setColorAt(1.0, QColor("#64C6B7"))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(fgrad)
+            p.drawRect(frect)
+
+            # Top glass specular strip
+            top_sheen = QLinearGradient(0, 0, 0, h * 0.55)
+            top_sheen.setColorAt(0.0, QColor(255, 255, 255, 118))
+            top_sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setBrush(top_sheen)
+            p.drawRect(QRectF(frect.left(), frect.top(), frect.width(), h * 0.52))
+
+            # Gentle calm tide sheen gliding along the filled bar (halted under reduce_motion)
+            if not self._reduce_motion and self._shimmer_timer.isActive():
+                sx = -fw * 0.25 + (fw * 1.50) * self._shimmer_phase
+                sgrad = QLinearGradient(sx - 38.0, 0, sx + 38.0, 0)
+                sgrad.setColorAt(0.0, QColor(255, 255, 255, 0))
+                sgrad.setColorAt(0.5, QColor(255, 255, 255, 86))
+                sgrad.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.setBrush(sgrad)
+                p.drawRect(frect)
+            p.restore()
         p.end()
 
 
@@ -302,8 +775,8 @@ class WarmTempArcGauge(QWidget):
         self._reduce_motion: bool = False
 
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(280)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.setDuration(320)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutQuart)
         self._anim.valueChanged.connect(self._on_anim)
 
     def set_reduce_motion(self, enabled: bool) -> None:
@@ -576,8 +1049,8 @@ class WarmDualTrendPreview(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(148)
-        self.setMaximumHeight(178)
+        self.setMinimumHeight(138)
+        self.setMaximumHeight(164)
         self._series = None
         self._parameters = None
 
@@ -610,15 +1083,15 @@ class WarmDualTrendPreview(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = float(self.width()), float(self.height())
 
-        # Left legend area (~118px) + right smooth chart canvas (exact A2 composition!)
+        # Left legend area (~114px) + right smooth chart canvas (exact A2 composition!)
         leg_w = 114.0
         axis_w = 34.0
         x0 = leg_w + axis_w
         x1 = w - 12.0
-        y0 = 14.0
-        y1 = h - 14.0
+        y0 = 12.0
+        y1 = h - 12.0
         cw = max(80.0, x1 - x0)
-        ch = max(60.0, y1 - y0)
+        ch = max(56.0, y1 - y0)
 
         # Left legend column (matching A2!)
         f_leg = QFont("Microsoft YaHei UI", 10)
@@ -728,6 +1201,23 @@ class WarmDualTrendPreview(QWidget):
 
         temp_segs = self._split_segments(xs, list(self._series.temperature))
         draw_smooth_segments(temp_segs, y_min, y_max, "#358B5B", (53, 139, 91, 48))
+
+        # Luminous endpoint beacon on latest finite temperature sample (strictly real recorded point!)
+        if temp_segs and temp_segs[-1]:
+            lx, ly = temp_segs[-1][-1]
+            lp = QPointF(
+                map_x(lx),
+                max(y0 + 3, min(y1 - 3, y1 - ((ly - y_min) / max(1.0, y_max - y_min)) * ch)),
+            )
+            beacon = QRadialGradient(lp, 9.0)
+            beacon.setColorAt(0.0, QColor(53, 139, 91, 135))
+            beacon.setColorAt(1.0, QColor(53, 139, 91, 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(beacon)
+            p.drawEllipse(lp, 9.0, 9.0)
+            p.setPen(QPen(QColor("#FFFDF9"), 1.6))
+            p.setBrush(QColor("#2F8558"))
+            p.drawEllipse(lp, 3.6, 3.6)
         p.end()
 
 
@@ -836,10 +1326,16 @@ class ThreeJadeDropsBar(QWidget):
             p.setBrush(grad)
             p.drawPath(drop)
 
-            # Glossy translucent specular highlight droplet inside top-left
+            # Glossy translucent specular highlight droplet inside top-left + bottom caustic refraction (费纸张 step ⑤)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(255, 255, 255, 145 if active else 190))
+            p.setBrush(QColor(255, 255, 255, 152 if active else 196))
             p.drawEllipse(QRectF(cx - rx * 0.44, cy - ry * 0.28, rx * 0.30, ry * 0.38))
+            if active:
+                caustic = QRadialGradient(cx + rx * 0.14, cy + ry * 0.44, rx * 0.72)
+                caustic.setColorAt(0.0, QColor(220, 255, 240, 92 if not self._retry_lock else 62))
+                caustic.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.setBrush(caustic)
+                p.drawEllipse(QRectF(cx - rx * 0.42, cy + ry * 0.26, rx * 0.88, ry * 0.36))
 
             # Crisp label inside teardrop
             p.setFont(font)

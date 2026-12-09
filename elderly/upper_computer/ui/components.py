@@ -1,13 +1,114 @@
-"""Reusable CareBloom V3.1 UI components with standalone rounded accent pills, vector glyphs & A3/A4 timeline cards."""
+"""Reusable CareBloom V3.2 UI components with tactile ripple buttons, rounded accent pills, vector glyphs & A3/A4 timeline cards."""
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QByteArray, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation
+from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui.assets import asset_pixmap, raw_pixmap
 from ui.theme import repolish
+
+
+class TactileCeramicButton(QPushButton):
+    """QPushButton with layered glass top specular rim and gentle click ripple (P.p #19 触点涟漪).
+
+    Automatically honors MainWindow.reduce_motion or explicit set_reduce_motion(True) with zero timers at rest.
+    """
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self._reduce_motion = False
+        self._ripple_center = QPointF(-1.0, -1.0)
+        self._ripple_progress = 1.0
+        self._ripple_anim = QVariantAnimation(self)
+        self._ripple_anim.setDuration(290)
+        self._ripple_anim.setStartValue(0.0)
+        self._ripple_anim.setEndValue(1.0)
+        self._ripple_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._ripple_anim.valueChanged.connect(self._on_ripple)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion and self._ripple_anim.state() == QVariantAnimation.State.Running:
+            self._ripple_anim.stop()
+            self._ripple_progress = 1.0
+            self.update()
+
+    def _is_motion_reduced(self) -> bool:
+        if self._reduce_motion:
+            return True
+        win = self.window()
+        return bool(win is not None and getattr(win, "reduce_motion", False))
+
+    def _on_ripple(self, val) -> None:
+        self._ripple_progress = float(val)
+        self.update()
+
+    def mousePressEvent(self, event) -> None:
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self.isEnabled()
+            and not self._is_motion_reduced()
+            and self.isVisible()
+        ):
+            self._ripple_center = event.position()
+            self._ripple_progress = 0.0
+            self._ripple_anim.stop()
+            self._ripple_anim.start()
+        super().mousePressEvent(event)
+
+    def hideEvent(self, event) -> None:
+        self._ripple_anim.stop()
+        self._ripple_progress = 1.0
+        super().hideEvent(event)
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        w, h = float(self.width()), float(self.height())
+        if w <= 8.0 or h <= 8.0:
+            return
+        role = self.property("role") or ""
+        radius = min(h * 0.5, 23.0 if role in ("navPill", "utilPill", "primary", "") else (20.0 if role == "keycap" else 18.0))
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(1.0, 1.0, w - 2.0, h - 2.0), max(4.0, radius - 1.0), max(4.0, radius - 1.0))
+        p.setClipPath(clip)
+
+        # Subtle layered-glass top specular bevel (费纸张 step ④ 亮边)
+        if self.isEnabled():
+            dark_fill = self.isChecked() and role in ("navPill", "chipPill", "keycap", "iconCircle") or role == "primary"
+            lip_alpha = 72 if dark_fill else 185
+            lip = QLinearGradient(0, 1.0, 0, min(14.0, h * 0.35))
+            lip.setColorAt(0.0, QColor(255, 255, 255, lip_alpha))
+            lip.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(lip)
+            p.drawRect(QRectF(0.0, 0.0, w, min(14.0, h * 0.35)))
+
+        # Calm expanding tactile click ripple (P.p #19 触点涟漪)
+        if self._ripple_progress < 1.0 and self._ripple_center.x() >= 0.0:
+            max_r = max(w, h) * 0.85
+            cur_r = 6.0 + self._ripple_progress * max_r
+            alpha = int(56 * (1.0 - self._ripple_progress))
+            accent = self.property("accent") or ""
+            dark_fill = (self.isChecked() and role in ("navPill", "chipPill", "keycap")) or role == "primary"
+            if dark_fill:
+                rc = QColor(255, 255, 255, alpha)
+            elif accent == "amber":
+                rc = QColor(223, 141, 56, alpha)
+            else:
+                rc = QColor(46, 115, 81, alpha)
+            grad = QRadialGradient(self._ripple_center, cur_r)
+            grad.setColorAt(0.0, QColor(rc.red(), rc.green(), rc.blue(), int(alpha * 0.35)))
+            grad.setColorAt(0.75, rc)
+            grad.setColorAt(1.0, QColor(rc.red(), rc.green(), rc.blue(), 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(grad)
+            p.drawEllipse(self._ripple_center, cur_r, cur_r)
+        p.end()
 
 
 def label(text="", role=None):
@@ -21,7 +122,7 @@ def label(text="", role=None):
 
 
 def button(text, *, primary=False, role=None):
-    item = QPushButton(text)
+    item = TactileCeramicButton(text)
     item.setMinimumHeight(48)
     item.setCursor(Qt.PointingHandCursor)
     item.setAccessibleName(text)

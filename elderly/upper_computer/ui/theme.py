@@ -1,14 +1,14 @@
-"""CareBloom V3.1 Morning Tea Courtyard Theme — 1:1 precision match to A1–A4 reference mockups."""
+"""CareBloom V3.2 Morning Tea Courtyard Theme — 1:1 A1–A4 fidelity + 5-step layered glass & eye-comfort color harmony."""
 
 COLORS = {
-    "background": "#FDF9F0",
-    "background_end": "#F2E7D4",
+    "background": "#FDFBF3",
+    "background_end": "#F2E8D6",
     "paper": "#FFFDF9",
-    "paper_soft": "#FBF6EC",
-    "ink": "#203328",
-    "primary": "#2C7351",
+    "paper_soft": "#FAF5EA",
+    "ink": "#1B3124",
+    "primary": "#2B7250",
     "primary_light": "#3E9269",
-    "secondary": "#5E6F63",
+    "secondary": "#55685B",
     "amber": "#DF8D38",
     "aqua": "#35B0B4",
     "normal": "#EAF5E6",
@@ -24,26 +24,28 @@ COLORS = {
 
 STYLESHEET = """
 QWidget {
-    color: #203328;
+    color: #1B3124;
     font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI';
     font-size: 17px;
 }
-QMainWindow, QWidget#shell {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-        stop:0 #FDF9F0, stop:0.45 #F8F1E3, stop:1 #F2E7D4);
+QMainWindow {
+    background: #FDFBF3;
+}
+QWidget#shell {
+    background: transparent;
 }
 QWidget#canvas, QStackedWidget { background: transparent; }
 QLabel { background: transparent; }
-QLabel[role='secondary'] { color: #5B6C60; font-size: 16px; }
-QLabel[role='caption'] { color: #6D7D72; font-size: 13px; }
-QLabel[role='heading'] { font-size: 22px; font-weight: 700; color: #1C3125; }
-QLabel[role='brand'] { font-size: 24px; font-weight: 700; color: #1C3427; }
-QLabel[role='brandSub'] { font-size: 12px; font-weight: 600; color: #6B7B70; }
-QLabel[role='stateTitle'] { font-size: 36px; font-weight: 700; color: #1C3226; }
-QLabel[role='temperature'] { font-size: 48px; font-weight: 700; color: #1B3326; }
-QLabel[role='soil'] { font-size: 36px; font-weight: 700; color: #1C3226; }
-QLabel[role='metricNum'] { font-size: 27px; font-weight: 700; color: #1E3729; }
-QLabel[role='cardTitle'] { font-size: 18px; font-weight: 700; color: #1C3125; }
+QLabel[role='secondary'] { color: #54665A; font-size: 16px; }
+QLabel[role='caption'] { color: #66776C; font-size: 13px; }
+QLabel[role='heading'] { font-size: 22px; font-weight: 700; color: #1A3024; }
+QLabel[role='brand'] { font-size: 24px; font-weight: 700; color: #1A3325; }
+QLabel[role='brandSub'] { font-size: 12px; font-weight: 600; color: #67786C; }
+QLabel[role='stateTitle'] { font-size: 36px; font-weight: 700; color: #1A3124; }
+QLabel[role='temperature'] { font-size: 48px; font-weight: 700; color: #193124; }
+QLabel[role='soil'] { font-size: 36px; font-weight: 700; color: #1A3124; }
+QLabel[role='metricNum'] { font-size: 27px; font-weight: 700; color: #1C3527; }
+QLabel[role='cardTitle'] { font-size: 18px; font-weight: 700; color: #1A3024; }
 
 QLabel[role='demo'] {
     color: #7D460D;
@@ -55,16 +57,32 @@ QLabel[role='demo'] {
     border: 1px solid #E5C28B;
 }
 
-/* Action Strip container (standalone inner rounded vertical pill bar, matching A1!) */
+/* Action Strip container (layered spring-olive glass box with standalone rounded vertical pill bar, matching A1!) */
 QFrame[role='actionStripBox'] {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #F3F5DC, stop:1 #F6F5E0);
-    border: 1px solid #E2E5C6;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(240, 246, 224, 228), stop:1 rgba(246, 245, 226, 218));
+    border: 1px solid #DCE2C2;
     border-radius: 16px;
 }
-QFrame[role='actionStripBox'][tone='cold'] { background: #ECF4FC; border-color: #C4DBF0; }
-QFrame[role='actionStripBox'][tone='hot'] { background: #FDF3DF; border-color: #EBD09F; }
-QFrame[role='actionStripBox'][tone='fault'] { background: #FDEFE9; border-color: #E9B9AD; }
-QFrame[role='actionStripBox'][tone='offline'] { background: #F2EFE7; border-color: #DCD7CC; }
+QFrame[role='actionStripBox'][tone='cold'] { background: rgba(235, 245, 253, 232); border-color: #C2DAF0; }
+QFrame[role='actionStripBox'][tone='hot'] { background: rgba(253, 243, 221, 232); border-color: #EBD09F; }
+QFrame[role='actionStripBox'][tone='fault'] { background: rgba(253, 239, 233, 232); border-color: #E9B9AD; }
+QFrame[role='actionStripBox'][tone='offline'] { background: rgba(242, 239, 231, 228); border-color: #DCD7CC; }
+
+/* Unified A1 hero status capsule hosting inner icon + text cleanly */
+QFrame[role='heroStatusPill'] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(230, 245, 226, 238), stop:1 rgba(239, 247, 234, 228));
+    border: 1px solid #C6DEC0;
+    border-radius: 17px;
+    min-height: 34px;
+}
+QFrame[role='heroStatusPill'][tone='aqua'] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(221, 246, 250, 240), stop:1 rgba(212, 242, 248, 232));
+    border-color: #9DD8E6;
+}
+QFrame[role='heroStatusPill'][tone='cold'] { background: rgba(227, 240, 251, 238); border-color: #B7D4EC; }
+QFrame[role='heroStatusPill'][tone='hot'] { background: rgba(252, 239, 215, 238); border-color: #E8C991; }
+QFrame[role='heroStatusPill'][tone='fault'] { background: rgba(251, 233, 227, 238); border-color: #E5AEA2; }
+QFrame[role='heroStatusPill'][tone='offline'] { background: rgba(239, 236, 229, 236); border-color: #D6D1C6; }
 
 QLabel[role='actionStrip'] {
     background: transparent;
@@ -99,121 +117,101 @@ QLabel[pill='true'][tone='activeTag'] {
 }
 
 QFrame[role='panel'] {
-    background: #FFFDF9;
+    background: rgba(255, 253, 249, 238);
     border: 1px solid #EAE0CE;
     border-radius: 20px;
 }
 QFrame[role='softTile'] {
-    background: #F6F7EC;
-    border: 1px solid #E6EAD9;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(244, 249, 238, 234), stop:1 rgba(247, 246, 235, 224));
+    border: 1px solid #E2E8D6;
     border-radius: 16px;
 }
 QFrame[role='paramTile'] {
-    background: #FAF8F1;
-    border: 1px solid #EAE2D3;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(252, 250, 244, 238), stop:1 rgba(248, 244, 235, 226));
+    border: 1px solid #E8E0D1;
     border-radius: 16px;
 }
 QFrame[role='keyDetail'] {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #EFF6E8, stop:1 #F5F6E9);
-    border: 1px solid #D3E3CA;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(238, 247, 231, 235), stop:1 rgba(244, 247, 235, 226));
+    border: 1px solid #CFE1C6;
     border-radius: 18px;
 }
 QFrame[role='status'] {
     border: 1px solid #E8DEC9;
     border-radius: 24px;
-    background: #FFFDF9;
+    background: transparent;
 }
 QFrame[role='pausedBanner'] {
-    background: #FDF3E1;
+    background: rgba(253, 243, 225, 236);
     border: 1px solid #E5C48F;
     border-radius: 14px;
 }
 
-/* 5-Stage Care Rhythm Step Cards (matching A3!) */
-QFrame[role='step'] {
-    border: 1.2px solid #EAE1D2;
-    border-radius: 20px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFDF9, stop:1 #F9F4E8);
-}
-QFrame[role='step'][done='true'] {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F3F9EE, stop:1 #EBF5E4);
-    border: 1.2px solid #CDE2C5;
-}
-QFrame[role='step'][current='true'] {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F4FDFD, stop:1 #E6FBF9);
-    border: 2.8px solid #35C5C1;
-}
-QFrame[role='step'][paused='true'] {
-    background: #F3F1EC;
-    border: 1.2px dashed #BBB6AA;
-    color: #5D6E62;
-}
-
 /* Timeline Row Cards (standalone inner rounded vertical bar, matching A3 & A4!) */
 QFrame[role='timelineCard'] {
-    background: #FFFDF9;
-    border: 1px solid #ECE3D4;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(255, 253, 249, 238), stop:1 rgba(252, 249, 242, 228));
+    border: 1px solid #EAE1D2;
     border-radius: 16px;
 }
 
 QFrame[role='remoteDrawer'] {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFDF9, stop:1 #F9F2E4);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 253, 249, 236), stop:1 rgba(249, 242, 228, 228));
     border: 1px solid #EAE0CE;
     border-radius: 24px;
 }
 QFrame[role='remoteLcd'] {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #EEF7E9, stop:1 #E6F3E3);
-    border: 1px solid #CBE1C4;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(236, 247, 232, 236), stop:1 rgba(226, 243, 232, 228));
+    border: 1px solid #C7DFC1;
     border-radius: 18px;
 }
 QFrame[role='carouselBar'] {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #FFFDF9, stop:1 #FBF6EC);
-    border: 1px solid #EDE4D5;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(255, 253, 249, 234), stop:1 rgba(251, 246, 236, 224));
+    border: 1px solid #EAE0D0;
     border-radius: 22px;
 }
 
-/* Floating Top Navbar Pill Tabs (A1-A4 exact match) */
+/* Floating Top Navbar Pill Tabs (layered frosted porcelain + lush bamboo jade active pill) */
 QPushButton[role='navPill'] {
     min-height: 46px;
-    border: 1px solid #EBE2D2;
+    border: 1px solid #E7DEC9;
     border-radius: 23px;
     padding: 0 20px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFDF9, stop:1 #F9F4EA);
-    color: #23382C;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 253, 249, 242), stop:1 rgba(248, 242, 231, 228));
+    color: #21372A;
     font-size: 16px;
     font-weight: 700;
 }
 QPushButton[role='navPill']:hover {
-    background: #F4F9F0;
-    border-color: #B9D4BA;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F6FBF3, stop:1 #EBF6E8);
+    border-color: #AACBAE;
 }
 QPushButton[role='navPill']:checked {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2B6D4E, stop:1 #3B8864);
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #296C4D, stop:1 #3C8C66);
     color: #FFFDF9;
-    border: 1.5px solid #21573D;
+    border: 1.5px solid #1F543B;
 }
 QPushButton[role='navPill']:checked:hover {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #235D42, stop:1 #317857);
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #225B40, stop:1 #327B58);
 }
 
 /* Header Utility Pills */
 QPushButton[role='utilPill'] {
     min-height: 42px;
-    border: 1px solid #E9DFCE;
+    border: 1px solid #E6DCC9;
     border-radius: 21px;
     padding: 0 15px;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #FFFDF9, stop:1 #F9F4EA);
-    color: #273D30;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 253, 249, 242), stop:1 rgba(248, 243, 233, 228));
+    color: #253C2E;
     font-size: 14px;
     font-weight: 700;
 }
 QPushButton[role='utilPill']:hover {
-    background: #F1F8EC;
-    border-color: #A9CCA9;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F4FAF0, stop:1 #E8F4E4);
+    border-color: #9EC6A2;
 }
 QPushButton[role='utilPill']:checked {
-    background: #E4F2DE;
-    color: #1D573B;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #E3F3DD, stop:1 #ECF7E6);
+    color: #1B553A;
     border: 1.5px solid #4A9468;
 }
 
