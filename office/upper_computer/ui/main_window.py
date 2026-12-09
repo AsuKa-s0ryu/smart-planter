@@ -101,7 +101,8 @@ class MainWindow(QMainWindow):
         self.profiles = DeviceProfiles(self.data_root)
 
         self.setWindowTitle('Office · 智能花盆监测台')
-        self.setWindowIcon(asset_icon('nav_overview', 32) if not asset_icon('nav_overview', 32).isNull() else icon('leaf', '#1c9c6b', 32))
+        brand_ic = asset_icon('brand_leaf', 32)
+        self.setWindowIcon(brand_ic if not brand_ic.isNull() else icon('leaf', '#1c9c6b', 32))
         self.resize(1440, 880)
         self.setMinimumSize(1120, 690)
         self.setStyleSheet(STYLESHEET)
@@ -223,11 +224,22 @@ class MainWindow(QMainWindow):
         layout.setSpacing(6)
 
         logo = QLabel()
+        logo.setObjectName('brandLogo')
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        logo.setFixedHeight(38)
-        logo.setPixmap(icon('leaf', '#1ca870', 30).pixmap(30, 30))
-        layout.addWidget(logo)
-        layout.addSpacing(6)
+        logo.setFixedSize(52, 52)
+        logo.setStyleSheet(
+            'background: qradialgradient(cx:0.5, cy:0.5, radius:0.55, '
+            'stop:0 rgba(255,255,255,220), stop:0.75 rgba(232,247,238,140), stop:1 rgba(235,244,238,0)); '
+            'border-radius: 26px;'
+        )
+        leaf_pm = asset_pixmap('brand_leaf', 46, dpr=2)
+        if not leaf_pm.isNull():
+            logo.setPixmap(leaf_pm)
+        else:
+            logo.setPixmap(icon('leaf', '#1ca870', 30).pixmap(30, 30))
+        logo.setToolTip('Office · 植语监测')
+        layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(4)
 
         self.nav: list[QToolButton] = []
         nav_items = [

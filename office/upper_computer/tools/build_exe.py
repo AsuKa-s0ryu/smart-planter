@@ -18,7 +18,9 @@ def _generate_office_icon(path: Path) -> bool:
     from PySide6.QtWidgets import QApplication
 
     _app = QApplication.instance() or QApplication([])
-    asset = ROOT / 'ui' / 'assets' / 'nav_overview.png'
+    asset = ROOT / 'ui' / 'assets' / 'brand_leaf.png'
+    if not asset.is_file():
+        asset = ROOT / 'ui' / 'assets' / 'nav_overview.png'
     pm = QPixmap(256, 256)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
@@ -27,13 +29,13 @@ def _generate_office_icon(path: Path) -> bool:
     bg = QPainterPath()
     bg.addRoundedRect(QRectF(10, 10, 236, 236), 54, 54)
     grad = QLinearGradient(0, 0, 256, 256)
-    grad.setColorAt(0.0, QColor('#F3FAF5'))
-    grad.setColorAt(1.0, QColor('#D9EFE3'))
+    grad.setColorAt(0.0, QColor('#F7FCF9'))
+    grad.setColorAt(1.0, QColor('#DCF1E5'))
     p.fillPath(bg, grad)
-    p.setPen(QPen(QColor('#9ED4B7'), 5))
+    p.setPen(QPen(QColor('#A3D8BC'), 5))
     p.drawPath(bg)
     if asset.is_file():
-        icon_pm = QPixmap(str(asset)).scaled(196, 196, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        icon_pm = QPixmap(str(asset)).scaled(204, 204, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         p.drawPixmap((256 - icon_pm.width()) // 2, (256 - icon_pm.height()) // 2, icon_pm)
     else:
         leaf = QPainterPath()
