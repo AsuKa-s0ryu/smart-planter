@@ -1,4 +1,4 @@
-"""Reusable CareBloom V2.0 UI components with tone-matched icons and tone-striped row-diff HistoryList."""
+"""Reusable CareBloom V3.0 UI components with 3D asset integration and porcelain timeline cards."""
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QByteArray, Qt
@@ -6,6 +6,7 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ui.assets import asset_pixmap, raw_pixmap
 from ui.theme import repolish
 
 
@@ -19,12 +20,14 @@ def label(text="", role=None):
     return item
 
 
-def button(text, *, primary=False):
+def button(text, *, primary=False, role=None):
     item = QPushButton(text)
     item.setMinimumHeight(52)
     item.setCursor(Qt.PointingHandCursor)
     item.setAccessibleName(text)
-    if primary:
+    if role:
+        item.setProperty("role", role)
+    elif primary:
         item.setProperty("role", "primary")
     return item
 
@@ -68,22 +71,30 @@ SHAPES = {
     "fault": '<path d="m32 8 25 45H7Z"/><path d="M32 24v13M32 44v1"/>',
     "offline": '<path d="M8 21a37 37 0 0 1 43 0M18 32a22 22 0 0 1 25 0M27 43a8 8 0 0 1 10 0M8 7l48 48"/>',
     "clock": '<circle cx="32" cy="32" r="24"/><path d="M32 17v17l12 7"/>',
+    "pause": '<line x1="22" y1="14" x2="22" y2="50" stroke-width="5"/><line x1="42" y1="14" x2="42" y2="50" stroke-width="5"/>',
+    "play": '<polygon points="21,14 49,32 21,50" fill="currentColor" stroke-width="4"/>',
+    "pin": '<path d="M22 12h20l-4 14 8 8H18l8-8-4-14zM32 34v18" stroke-width="4"/>',
+    "chevron_up": '<polyline points="16,40 32,24 48,40" stroke-width="5"/>',
+    "chevron_down": '<polyline points="16,24 32,40 48,24" stroke-width="5"/>',
+    "chevron_right": '<polyline points="24,16 40,32 24,48" stroke-width="5"/>',
+    "refresh": '<path d="M50 32a18 18 0 1 1-5.3-12.7L50 24M50 12v12H38" stroke-width="4.5"/>',
 }
 
 TONE_ICON_COLORS = {
-    "normal": "#356349",
-    "cold": "#215380",
-    "hot": "#8C4E0F",
-    "fault": "#A43E29",
-    "offline": "#526458",
+    "normal": "#2E6B52",
+    "cold": "#235480",
+    "hot": "#8E4F0E",
+    "fault": "#B4442E",
+    "offline": "#5D6E62",
 }
 
 
-def icon_pixmap(name, color="#356349", size=64):
+def icon_pixmap(name, color="#2E6B52", size=64):
+    shape = SHAPES.get(name, SHAPES["normal"]).replace("currentColor", color)
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
         f'<g fill="none" stroke="{color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
-        f'{SHAPES.get(name, SHAPES["normal"])}</g></svg>'
+        f'{shape}</g></svg>'
     )
     renderer = QSvgRenderer(QByteArray(svg.encode()))
     pixmap = QPixmap(size, size)
@@ -94,65 +105,111 @@ def icon_pixmap(name, color="#356349", size=64):
     return pixmap
 
 
+def glyph_icon(name, color="#2A4336", size=18):
+    return QIcon(icon_pixmap(name, color=color, size=size * 2))
+
+
 def app_icon():
+    px = raw_pixmap("plant_calm")
+    if not px.isNull():
+        return QIcon(px.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     return QIcon(icon_pixmap("leaf", size=256))
 
 
 class HistoryList(QWidget):
-    """Row-diffing timeline card list reusing QFrame rows on 5s refresh (E-NEW-12)."""
+    """Row-diffing porcelain timeline cards with left semantic stripe, optional 3D icon & right badge (A3/A4)."""
 
     def __init__(self, empty_text):
         super().__init__()
         self.empty_text = empty_text
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(12)
+        self.layout.setSpacing(10)
         self._empty_label = label(self.empty_text, "secondary")
+        self._empty_label.setStyleSheet("padding: 10px 4px; color: #6B7B70; font-size: 15px;")
         self.layout.addWidget(self._empty_label)
-        self._pool: list[tuple[QFrame, QLabel, QLabel, QLabel]] = []
-        self._last_rows: list[tuple[str, str, str, str]] | None = None
+        self._pool: list[tuple[QFrame, QLabel, QLabel, QLabel, QLabel, QLabel]] = []
+        self._last_rows: list[tuple[str, str, str, str, str, str]] | None = None
 
     def set_rows(self, rows):
         normalized = []
         for entry in rows:
-            if len(entry) >= 4:
-                t, b, f, tone = entry[0], entry[1], entry[2], entry[3]
-            else:
-                t, b, f, tone = entry[0], entry[1], entry[2], "normal"
-            normalized.append((str(t), str(b), str(f or ""), str(tone or "normal")))
+            t = str(entry[0])
+            b = str(entry[1])
+            f = str(entry[2] or "")
+            tone = str(entry[3] or "normal") if len(entry) >= 4 else "normal"
+            badge = str(entry[4] or "") if len(entry) >= 5 else ""
+            ico = str(entry[5] or "") if len(entry) >= 6 else ""
+            normalized.append((t, b, f, tone, badge, ico))
         if normalized == self._last_rows:
             return
         self._last_rows = normalized
         if not normalized:
             self._empty_label.show()
-            for container, _h, _b, _f in self._pool:
-                container.hide()
+            for row_widgets in self._pool:
+                row_widgets[0].hide()
             return
         self._empty_label.hide()
         while len(self._pool) < len(normalized):
             card = QFrame()
             card.setProperty("role", "timelineCard")
-            v = QVBoxLayout(card)
-            v.setContentsMargins(16, 12, 16, 12)
-            v.setSpacing(6)
+            outer = QHBoxLayout(card)
+            outer.setContentsMargins(14, 12, 16, 12)
+            outer.setSpacing(12)
+
+            ico_lbl = QLabel()
+            ico_lbl.setFixedSize(32, 32)
+            ico_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            ico_lbl.hide()
+            outer.addWidget(ico_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+
+            mid = QVBoxLayout()
+            mid.setSpacing(4)
             h_lbl = label("")
-            h_lbl.setStyleSheet("font-weight:700; color:#1E3328;")
+            h_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E3227;")
             b_lbl = label("")
-            f_lbl = label("", "secondary")
-            v.addWidget(h_lbl)
-            v.addWidget(b_lbl)
-            v.addWidget(f_lbl)
+            b_lbl.setStyleSheet("font-size: 15px; color: #364B3E;")
+            f_lbl = label("", "caption")
+            mid.addWidget(h_lbl)
+            mid.addWidget(b_lbl)
+            mid.addWidget(f_lbl)
+            outer.addLayout(mid, 1)
+
+            badge_lbl = label("", "caption")
+            badge_lbl.setWordWrap(False)
+            badge_lbl.setProperty("pill", True)
+            badge_lbl.hide()
+            outer.addWidget(badge_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+
             self.layout.addWidget(card)
-            self._pool.append((card, h_lbl, b_lbl, f_lbl))
-        for idx, (title, body, foot, tone) in enumerate(normalized):
-            card, h_lbl, b_lbl, f_lbl = self._pool[idx]
+            self._pool.append((card, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl))
+
+        for idx, (title, body, foot, tone, badge, ico) in enumerate(normalized):
+            card, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl = self._pool[idx]
             if card.property("tone") != tone:
                 card.setProperty("tone", tone)
                 repolish(card)
+            if ico:
+                px = asset_pixmap(ico, 30)
+                if not px.isNull():
+                    ico_lbl.setPixmap(px)
+                    ico_lbl.show()
+                else:
+                    ico_lbl.hide()
+            else:
+                ico_lbl.hide()
             h_lbl.setText(title)
             b_lbl.setText(body)
             f_lbl.setText(foot)
             f_lbl.setVisible(bool(foot))
+            if badge:
+                badge_lbl.setText(badge)
+                pill_tone = "normal" if tone in ("normal", "cleared") else tone
+                badge_lbl.setProperty("tone", pill_tone)
+                repolish(badge_lbl)
+                badge_lbl.show()
+            else:
+                badge_lbl.hide()
             card.show()
         for idx in range(len(normalized), len(self._pool)):
             self._pool[idx][0].hide()
@@ -162,10 +219,12 @@ class Pager(QWidget):
     def __init__(self):
         super().__init__()
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 8, 0, 0)
-        self.previous = button("上一页")
-        self.next = button("下一页")
-        self.info = label("每页最多100条", "secondary")
+        layout.setContentsMargins(0, 6, 0, 0)
+        layout.setSpacing(10)
+        self.previous = button("‹ 上一页", role="utilPill")
+        self.next = button("下一页 ›", role="utilPill")
+        self.info = label("每页最多100条", "caption")
+        self.info.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.previous)
         layout.addWidget(self.info, 1)
         layout.addWidget(self.next)

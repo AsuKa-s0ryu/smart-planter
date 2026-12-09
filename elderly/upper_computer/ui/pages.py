@@ -1,13 +1,25 @@
-"""CareBloom V2.0 four elder-friendly pages: Botanical Hero, 5-Stage Flow + 3-Retry Gauge, Timeline Cards, S1-S4 Guide."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+"""CareBloom V3.0 four elder-friendly Morning Tea Courtyard pages:
+1. HomePage (HorizonSpotlightHome — A1/A2)
+2. CarePage (5-Stage Rhythm + 3-Jade-Drop Guard + Today Summary + Watering Diary — A3)
+3. RemindersPage (Gentle Semantic-Stripe Timeline — A4)
+4. HelpPage (Interactive S1-S4 Ceramic Key Guide + Accordion FAQ + Modular Parameters + Diagnostics/Export — A4)
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+    QVBoxLayout, QWidget,
+)
 
 from charts.widget import TrendCharts
 from protocol.frame import SOURCE_NAMES
-from services.care_state import SOIL_NAMES, TEMP_STATUS, interpret
+from services.care_state import TEMP_STATUS, interpret
+from ui.assets import asset_icon, asset_pixmap
 from ui.care_widgets import PhysicalKeyGuideWidget, RetryRoundGauge
-from ui.components import HistoryList, Pager, TONE_ICON_COLORS, button, duration, icon_pixmap, label, local_time, panel
-from ui.plant_scene import BotanicalCareScene
+from ui.components import HistoryList, Pager, button, glyph_icon, label, local_time
+from ui.gauges import WarmGlassCard
+from ui.spotlight_stage import HorizonSpotlightHome
 from ui.theme import repolish
 
 REMINDER_SOURCE_LABELS = {
@@ -18,324 +30,243 @@ REMINDER_SOURCE_LABELS = {
 }
 
 
-class HomePage(QWidget):
-    def __init__(self):
-        super().__init__()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(18)
+def _ico(name: str, size: int = 24) -> QLabel:
+    lbl = QLabel()
+    lbl.setFixedSize(size, size)
+    px = asset_pixmap(name, size)
+    if not px.isNull():
+        lbl.setPixmap(px)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    return lbl
 
-        # Hero Care Panel: Responsive 2-column (BotanicalCareScene on left + Clear Conclusion & Next Step on right)
-        self.status_panel, status_layout = panel("status")
-        status_layout.setContentsMargins(22, 18, 22, 18)
-        status_layout.setSpacing(12)
 
-        self.hero_grid = QGridLayout()
-        self.hero_grid.setHorizontalSpacing(22)
-        self.hero_grid.setVerticalSpacing(14)
-
-        self.plant_scene = BotanicalCareScene()
-        self.hero_text_box = QWidget()
-        hero_text_layout = QVBoxLayout(self.hero_text_box)
-        hero_text_layout.setContentsMargins(0, 0, 0, 0)
-        hero_text_layout.setSpacing(10)
-
-        header = QHBoxLayout()
-        header.setSpacing(14)
-        self.status_icon = QLabel()
-        self.status_icon.setFixedSize(48, 48)
-        self.title = label("暂时无法获取设备数据，当前状态未知。", "stateTitle")
-        self.title.setAccessibleName("当前养护结论")
-        header.addWidget(self.status_icon, 0, Qt.AlignTop)
-        header.addWidget(self.title, 1)
-        hero_text_layout.addLayout(header)
-
-        self.explanation = label()
-        self.action = label("", "actionStrip")
-        self.details = label()
-        hero_text_layout.addWidget(self.explanation)
-        hero_text_layout.addWidget(self.action)
-        hero_text_layout.addWidget(self.details)
-        hero_text_layout.addStretch(1)
-
-        self._place_hero()
-        status_layout.addLayout(self.hero_grid)
-        layout.addWidget(self.status_panel)
-
-        # Large Environmental Readings Card
-        self.readings, readings_layout = panel()
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(34)
-        grid.setVerticalSpacing(6)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-
-        t_hdr = QHBoxLayout()
-        t_hdr.addWidget(label("当前温度"))
-        t_hdr.addStretch(1)
-        self.temp_pill = label("等待数据", "secondary")
-        self.temp_pill.setProperty("pill", True)
-        t_hdr.addWidget(self.temp_pill)
-        grid.addLayout(t_hdr, 0, 0)
-
-        s_hdr = QHBoxLayout()
-        s_hdr.addWidget(label("土壤状态"))
-        s_hdr.addStretch(1)
-        self.soil_pill = label("等待数据", "secondary")
-        self.soil_pill.setProperty("pill", True)
-        s_hdr.addWidget(self.soil_pill)
-        grid.addLayout(s_hdr, 0, 1)
-
-        self.temperature = label("—", "temperature")
-        self.soil = label("暂不可用", "soil")
-        grid.addWidget(self.temperature, 1, 0)
-        grid.addWidget(self.soil, 1, 1)
-        self.temp_note = label("等待有效设备数据", "secondary")
-        self.soil_note = label("以设备真实干湿状态为准", "secondary")
-        grid.addWidget(self.temp_note, 2, 0)
-        grid.addWidget(self.soil_note, 2, 1)
-        readings_layout.addLayout(grid)
-
-        self.auto = label("自动养护状态：当前未知")
-        self.auto.setStyleSheet("padding-top:6px; font-weight:600; color:#24392E;")
-        readings_layout.addWidget(self.auto)
-        layout.addWidget(self.readings)
-
-        recent, recent_layout = panel()
-        recent_layout.addWidget(label("最近收到的养护事件", "heading"))
-        self.latest = label("本软件尚未收到可确认的设备事件。")
-        self.latest_note = label("只记录软件已监测期间；没有连接的时段可能存在记录缺失。", "secondary")
-        recent_layout.addWidget(self.latest)
-        recent_layout.addWidget(self.latest_note)
-        layout.addWidget(recent)
-        self.set_snapshot(None, False)
-
-    def _place_hero(self):
-        narrow = bool(self.width() and self.width() < 800)
-        self.hero_grid.removeWidget(self.plant_scene)
-        self.hero_grid.removeWidget(self.hero_text_box)
-        if narrow:
-            self.hero_grid.addWidget(self.plant_scene, 0, 0, Qt.AlignHCenter)
-            self.hero_grid.addWidget(self.hero_text_box, 1, 0)
-            self.hero_grid.setColumnStretch(0, 1)
-            self.hero_grid.setColumnStretch(1, 0)
-        else:
-            self.hero_grid.addWidget(self.plant_scene, 0, 0, Qt.AlignTop)
-            self.hero_grid.addWidget(self.hero_text_box, 0, 1)
-            self.hero_grid.setColumnStretch(0, 0)
-            self.hero_grid.setColumnStretch(1, 1)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if hasattr(self, "hero_grid"):
-            self._place_hero()
-
-    def set_reduce_motion(self, enabled: bool):
-        self.plant_scene.set_reduce_motion(enabled)
-
-    def set_snapshot(self, view, online):
-        s = view.status if view else None
-        p = view.parameters if view else None
-        state = interpret(
-            s,
-            online=online,
-            parameters=p,
-            progress=view.progress if view else None,
-        )
-        self.status_panel.setProperty("tone", state.tone)
-        repolish(self.status_panel)
-        self.action.setProperty("tone", state.tone)
-        repolish(self.action)
-
-        icon_name = (
-            "watering" if state.key == "watering" else
-            "clock" if state.key == "cooldown" else
-            state.tone if state.tone in ("cold", "hot", "fault", "offline") else "normal"
-        )
-        icon_color = TONE_ICON_COLORS.get(state.tone, "#356349")
-        self.status_icon.setPixmap(icon_pixmap(icon_name, color=icon_color, size=48))
-        self.title.setText(state.title)
-        self.explanation.setText(state.explanation)
-        self.action.setText("下一步：" + state.action)
-        additional = [
-            text for text in state.details
-            if text != state.title
-            and not text.startswith(state.title + "（")
-            and not (state.key == "retry" and text.startswith("补水限制操作："))
-        ]
-        self.details.setText("\n".join(additional))
-        self.details.setVisible(bool(additional))
-
-        # Drive BotanicalCareScene strictly from real controller state!
-        self.plant_scene.set_care_state(
-            online=bool(online and s),
-            state_key=state.key,
-            tone=state.tone,
-            paused=state.paused,
-            pump=bool(s.pump) if (online and s) else False,
-            pump_left_s=(s.pump_left / 100.0) if (online and s and s.pump) else 0.0,
-            pump_max_s=float(s.pulse_seconds or (p.seconds if p else 5)) if (online and s) else 5.0,
-            cooldown=int(s.cooldown) if (online and s) else 0,
-            temp_mode=int(s.temp_mode) if (online and s) else 0,
-        )
-
-        if online and s:
-            self.temperature.setText(f"{s.temp_c:.1f} ℃" if s.temp_c is not None else "—")
-            self.soil.setText(SOIL_NAMES[s.soil] if s.soil_ok else "暂不可用")
-            if s.temp_ok:
-                t_pill_txt, t_pill_tone = (
-                    ("低温保护", "cold") if s.temp_mode == 1 else
-                    ("温度偏高", "hot") if s.temp_mode == 2 else
-                    ("温度正常", "normal")
-                )
-                self.temp_note.setText(TEMP_STATUS.get(s.temp_status, "温度采样正常"))
-            else:
-                t_pill_txt, t_pill_tone = ("温度异常", "fault")
-                self.temp_note.setText(
-                    "温度采样超过2.5秒未更新（已过期）" if (s.meta & 8)
-                    else TEMP_STATUS.get(s.temp_status, "设备控制器判定温度无效")
-                )
-            self.temp_pill.setText(t_pill_txt)
-            self.temp_pill.setProperty("tone", t_pill_tone)
-            repolish(self.temp_pill)
-
-            if s.soil_ok:
-                s_pill_txt, s_pill_tone = (
-                    ("土壤偏干", "hot") if s.soil == 1 else
-                    ("土壤湿润", "normal") if s.soil == 3 else
-                    ("土壤适中", "normal")
-                )
-                self.soil_note.setText("原始值与阈值可在设备详情查看；不是含水率百分比。")
-            else:
-                s_pill_txt, s_pill_tone = ("检测异常", "fault")
-                self.soil_note.setText(
-                    "土壤采样超过2.5秒未更新（已过期）" if (s.meta & 16)
-                    else "土壤ADC读取无效，请检查探头连接。"
-                )
-            self.soil_pill.setText(s_pill_txt)
-            self.soil_pill.setProperty("tone", s_pill_tone)
-            repolish(self.soil_pill)
-
-            self.auto.setText(
-                "自动养护状态：" + (
-                    "正在补水" if s.pump else
-                    "保护暂停（等待吸收倒计时继续中）" if state.paused and s.cooldown else
-                    "等待土壤吸收" if s.cooldown else
-                    "本地设置中" if s.setup else
-                    "保护暂停" if state.paused else
-                    "确认持续干燥" if s.dry_pending and not s.demand else
-                    "自动检查植物状态"
-                )
-            )
-        else:
-            self.temperature.setText("—")
-            self.soil.setText("暂不可用")
-            for pill in (self.temp_pill, self.soil_pill):
-                pill.setText("当前未知")
-                pill.setProperty("tone", "offline")
-                repolish(pill)
-            last_ts = f"（{local_time(view.received_utc)}）" if view and view.received_utc else ""
-            if s and s.temp_c is not None:
-                self.temp_note.setText(f"上次收到：{s.temp_c:.1f}℃{last_ts}（历史值，当前未知）")
-            elif view and view.received_utc:
-                self.temp_note.setText(f"上次收到有效数据：{local_time(view.received_utc)}（当前状态未知）")
-            else:
-                self.temp_note.setText("等待有效设备数据")
-            self.soil_note.setText("当前状态未知，请检查设备连接。")
-            self.auto.setText("自动养护状态：当前未知")
+# Backward-compatible class name `HomePage` backed by HorizonSpotlightHome (A1/A2)
+class HomePage(HorizonSpotlightHome):
+    pass
 
 
 class CarePage(QWidget):
+    """Daily Care Rhythm page matching A3 mockup: 5-Stage Rhythm + 3-Drop Guard + Today Stats + Watering Diary."""
+
+    STEP_DEFS = (
+        ("step_detect", "1 检测植物", "读取温湿"),
+        ("step_dry_confirm", "2 确认干燥", "持续 10 秒"),
+        ("step_water", "3 安全补水", "硬限时保护"),
+        ("step_absorb", "4 等待吸收", "防过量浇水"),
+        ("step_recheck", "5 重新检查", "核实润泽"),
+    )
+
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(18)
+        layout.setSpacing(13)
 
-        # 5-Stage Auto-Care Flow Card with explicit Paused/Protection Banner (E-08)
-        flow_card, flow_box = panel()
-        flow_box.addWidget(label("自动养护五步流程", "heading"))
+        # ==================== 1. FIVE-STAGE AUTO-CARE RHYTHM CARD (A3) ====================
+        self.flow_card = WarmGlassCard(clickable=False, radius=22)
+        flow_box = QVBoxLayout(self.flow_card)
+        flow_box.setContentsMargins(20, 14, 20, 14)
+        flow_box.setSpacing(10)
+
+        f_hdr = QHBoxLayout()
+        f_hdr.setSpacing(10)
+        f_hdr.addWidget(_ico("step_detect", 26))
+        f_hdr.addWidget(label("自动养护五步节律", "heading"), 1)
+        self.phase_pill = label("等待设备数据", "secondary")
+        self.phase_pill.setWordWrap(False)
+        self.phase_pill.setProperty("pill", True)
+        self.phase_pill.setProperty("tone", "offline")
+        f_hdr.addWidget(self.phase_pill)
+        flow_box.addLayout(f_hdr)
+
         self.paused_banner = QFrame()
         self.paused_banner.setProperty("role", "pausedBanner")
-        pb_l = QVBoxLayout(self.paused_banner)
+        pb_l = QHBoxLayout(self.paused_banner)
         pb_l.setContentsMargins(14, 10, 14, 10)
         self.paused_banner_label = label("当前处于保护或暂停状态，自动浇水步骤未运行。")
-        self.paused_banner_label.setStyleSheet("font-weight:600; color:#7A440C;")
+        self.paused_banner_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #7F470C;")
         pb_l.addWidget(self.paused_banner_label)
         self.paused_banner.hide()
         flow_box.addWidget(self.paused_banner)
 
-        self.steps = []
+        self.steps: list[QFrame] = []
+        self._arrows: list[QLabel] = []
         self.steps_layout = QGridLayout()
-        self.steps_layout.setSpacing(10)
-        step_defs = (
-            ("1  检测植物", "读取温湿度"),
-            ("2  确认干燥", "持续 10 秒"),
-            ("3  安全补水", "硬限时保护"),
-            ("4  等待吸收", "防过量浇水"),
-            ("5  重新检查", "判断是否湿润"),
-        )
-        for title_s, sub_s in step_defs:
-            step, inner = panel("step")
-            inner.setContentsMargins(12, 12, 12, 12)
-            inner.setSpacing(3)
+        self.steps_layout.setHorizontalSpacing(8)
+        self.steps_layout.setVerticalSpacing(10)
+        for ico_name, title_s, sub_s in self.STEP_DEFS:
+            step = QFrame()
+            step.setProperty("role", "step")
+            inner = QVBoxLayout(step)
+            inner.setContentsMargins(12, 14, 12, 14)
+            inner.setSpacing(6)
+            inner.addWidget(_ico(ico_name, 46), 0, Qt.AlignmentFlag.AlignHCenter)
             t = label(title_s)
-            t.setStyleSheet("font-weight:700;")
+            t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            t.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E3227;")
+            s = label(sub_s, "caption")
+            s.setAlignment(Qt.AlignmentFlag.AlignCenter)
             inner.addWidget(t)
-            inner.addWidget(label(sub_s, "secondary"))
+            inner.addWidget(s)
             self.steps.append(step)
+        for _ in range(4):
+            arr = QLabel("→")
+            arr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            arr.setStyleSheet("color: #7FA388; font-size: 20px; font-weight: 700;")
+            self._arrows.append(arr)
         self._place_steps()
         flow_box.addLayout(self.steps_layout)
-        self.phase = label("尚未获得设备当前阶段。")
+
+        self.phase = label("尚未获得设备当前阶段。", "secondary")
         flow_box.addWidget(self.phase)
-        layout.addWidget(flow_card)
+        layout.addWidget(self.flow_card)
 
-        # Original 3-Retry Round Visual Gauge Card
+        # ==================== 2. MIDDLE TWO-COLUMN ROW (A3) ====================
+        self._mid_grid = QGridLayout()
+        self._mid_grid.setHorizontalSpacing(16)
+        self._mid_grid.setVerticalSpacing(14)
+
+        # Left: 3-Jade-Drop Guard Card
         self.retry_gauge = RetryRoundGauge()
-        self.round = self.retry_gauge.summary  # Backward-compatible attribute alias!
-        layout.addWidget(self.retry_gauge)
+        self.round = self.retry_gauge.summary  # Backward-compatible alias
 
-        # Today Monitoring Stats Card
-        stats_card, stats_box = panel()
-        stats_box.addWidget(label("今日监测统计（仅统计本软件已监测时段）", "heading"))
-        self.count = label("本软件今日尚无已确认的完整浇水记录。")
-        self.coverage = label("监测覆盖：尚无记录", "secondary")
-        stats_box.addWidget(self.count)
-        stats_box.addWidget(self.coverage)
-        layout.addWidget(stats_card)
+        # Right: Today Monitoring Brief (2x2 clean stat tiles)
+        self.stats_card = WarmGlassCard(clickable=False, radius=20)
+        sb = QVBoxLayout(self.stats_card)
+        sb.setContentsMargins(20, 16, 20, 16)
+        sb.setSpacing(12)
 
+        s_hdr = QHBoxLayout()
+        s_hdr.addWidget(_ico("act_motion", 24))
+        s_hdr.addWidget(label("今日监测简报", "heading"), 1)
+        s_hdr.addWidget(label("仅统计已监测时段", "caption"))
+        sb.addLayout(s_hdr)
+
+        tile_grid = QGridLayout()
+        tile_grid.setHorizontalSpacing(12)
+        tile_grid.setVerticalSpacing(12)
+        self._stat_complete = self._make_stat_tile("stat_watering", "完整补水", "0 次", "#235A40")
+        self._stat_starts = self._make_stat_tile("nav_care", "开泵事件", "0 次", "#1F4F48")
+        self._stat_duration = self._make_stat_tile("stat_absorb", "已监测时长", "0分", "#233329")
+        self._stat_gaps = self._make_stat_tile("act_connect", "通信中断", "0 次", "#526458")
+        tile_grid.addWidget(self._stat_complete[0], 0, 0)
+        tile_grid.addWidget(self._stat_starts[0], 0, 1)
+        tile_grid.addWidget(self._stat_duration[0], 1, 0)
+        tile_grid.addWidget(self._stat_gaps[0], 1, 1)
+        sb.addLayout(tile_grid)
+
+        self.count = label("本软件今日尚无已确认的完整浇水记录。", "caption")
+        self.coverage = label("监测覆盖：尚无记录", "caption")
+        sb.addWidget(self.count)
+        sb.addWidget(self.coverage)
+
+        self._place_mid_row()
+        layout.addLayout(self._mid_grid)
+
+        # ==================== 3. BOTTOM WATERING DIARY & COLLAPSIBLE CHART (A3) ====================
+        self.diary_card = WarmGlassCard(clickable=False, radius=20)
+        db = QVBoxLayout(self.diary_card)
+        db.setContentsMargins(20, 16, 20, 16)
+        db.setSpacing(12)
+
+        d_hdr = QHBoxLayout()
+        d_hdr.setSpacing(10)
+        d_hdr.addWidget(_ico("nav_care", 24))
         self.history_heading = label("收到的浇水记录", "heading")
-        layout.addWidget(self.history_heading)
-        self.watering = HistoryList("选定区间内没有收到可显示的浇水记录。这不代表设备全天没有浇水。")
-        layout.addWidget(self.watering)
-        self.pager = Pager()
-        layout.addWidget(self.pager)
+        d_hdr.addWidget(self.history_heading, 1)
 
-        self.toggle = button("展开温度与土壤趋势")
+        self.toggle = button("展开温度与土壤趋势", role="utilPill")
+        self.toggle.setIcon(glyph_icon("chevron_up", "#2A4033", 15))
+        self.toggle.setIconSize(QSize(15, 15))
         self.toggle.setCheckable(True)
-        self.chart = TrendCharts()
-        self.chart.hide()
         self.toggle.toggled.connect(self._toggle_chart)
-        layout.addWidget(self.toggle)
-        layout.addWidget(self.chart)
+        d_hdr.addWidget(self.toggle)
+        db.addLayout(d_hdr)
 
-    def _place_steps(self):
-        cols = 3 if self.width() and self.width() < 760 else 5
-        for c in range(5):
-            self.steps_layout.setColumnStretch(c, 1 if c < cols else 0)
-        for i, step in enumerate(self.steps):
-            self.steps_layout.addWidget(step, i // cols, i % cols)
+        self.chart = TrendCharts(compact=False)
+        self.chart.hide()
+        db.addWidget(self.chart)
 
-    def resizeEvent(self, event):
+        self.watering = HistoryList("选定区间内没有收到可显示的浇水记录。这不代表设备全天没有浇水。")
+        db.addWidget(self.watering)
+
+        self.pager = Pager()
+        db.addWidget(self.pager)
+        layout.addWidget(self.diary_card)
+
+    def _make_stat_tile(self, ico_name: str, title_text: str, value_text: str, val_color: str) -> tuple[QFrame, QLabel]:
+        tile = QFrame()
+        tile.setProperty("role", "softTile")
+        hl = QHBoxLayout(tile)
+        hl.setContentsMargins(14, 12, 14, 12)
+        hl.setSpacing(10)
+        hl.addWidget(_ico(ico_name, 30), 0, Qt.AlignmentFlag.AlignVCenter)
+        v = QVBoxLayout()
+        v.setSpacing(2)
+        v.addWidget(label(title_text, "caption"))
+        val = label(value_text, "metricNum")
+        val.setWordWrap(False)
+        val.setStyleSheet(f"font-size: 23px; font-weight: 700; color: {val_color};")
+        v.addWidget(val)
+        hl.addLayout(v, 1)
+        return tile, val
+
+    def _place_steps(self) -> None:
+        narrow = bool(self.width() and self.width() < 860)
+        for s in self.steps:
+            self.steps_layout.removeWidget(s)
+        for a in self._arrows:
+            self.steps_layout.removeWidget(a)
+            a.setVisible(not narrow)
+        for c in range(9):
+            self.steps_layout.setColumnStretch(c, 0)
+        if narrow:
+            cols = 3
+            for c in range(cols):
+                self.steps_layout.setColumnStretch(c, 1)
+            for i, step in enumerate(self.steps):
+                self.steps_layout.addWidget(step, i // cols, i % cols)
+        else:
+            for i, step in enumerate(self.steps):
+                col = i * 2
+                self.steps_layout.addWidget(step, 0, col)
+                self.steps_layout.setColumnStretch(col, 1)
+                if i < 4:
+                    self.steps_layout.addWidget(self._arrows[i], 0, col + 1)
+                    self.steps_layout.setColumnStretch(col + 1, 0)
+
+    def _place_mid_row(self) -> None:
+        narrow = bool(self.width() and self.width() < 900)
+        self._mid_grid.removeWidget(self.retry_gauge)
+        self._mid_grid.removeWidget(self.stats_card)
+        if narrow:
+            self._mid_grid.addWidget(self.retry_gauge, 0, 0)
+            self._mid_grid.addWidget(self.stats_card, 1, 0)
+            self._mid_grid.setColumnStretch(0, 1)
+            self._mid_grid.setColumnStretch(1, 0)
+        else:
+            self._mid_grid.addWidget(self.retry_gauge, 0, 0)
+            self._mid_grid.addWidget(self.stats_card, 0, 1)
+            self._mid_grid.setColumnStretch(0, 6)
+            self._mid_grid.setColumnStretch(1, 5)
+
+    def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if hasattr(self, "steps_layout"):
             self._place_steps()
+        if hasattr(self, "_mid_grid"):
+            self._place_mid_row()
 
-    def _toggle_chart(self, checked):
+    def set_reduce_motion(self, enabled: bool) -> None:
+        for card in (self.flow_card, self.retry_gauge, self.stats_card, self.diary_card):
+            card.set_reduce_motion(enabled)
+
+    def _toggle_chart(self, checked: bool) -> None:
         self.chart.setVisible(checked)
         self.toggle.setText("收起温度与土壤趋势" if checked else "展开温度与土壤趋势")
+        self.toggle.setIcon(glyph_icon("chevron_down" if checked else "chevron_up", "#1F573D" if checked else "#2A4033", 15))
 
-    def set_snapshot(self, view, online):
+    def set_snapshot(self, view, online: bool) -> None:
         s = view.status if view else None
         p = view.parameters if view else None
         state = interpret(
@@ -345,16 +276,31 @@ class CarePage(QWidget):
             progress=view.progress if view else None,
         )
         for i, step in enumerate(self.steps):
-            step.setProperty("current", online and (not state.paused) and i == state.phase)
-            step.setProperty("paused", online and state.paused)
+            step.setProperty("current", bool(online and (not state.paused) and i == state.phase))
+            step.setProperty("done", bool(online and (not state.paused) and state.phase > i))
+            step.setProperty("paused", bool(online and state.paused))
             repolish(step)
         if online and state.paused:
             self.paused_banner_label.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
             self.paused_banner.show()
             self.phase.setText(f"当前暂停原因：{state.explanation}")
+            self.phase_pill.setText("保护暂停中")
+            self.phase_pill.setProperty("tone", "fault" if state.tone == "fault" else "hot")
+        elif online:
+            self.paused_banner.hide()
+            self.phase.setText("当前：" + state.title)
+            if s and s.pump:
+                self.phase_pill.setText(f"当前：正在安全补水 · 剩 {s.pump_left / 100:.1f}s")
+                self.phase_pill.setProperty("tone", "aqua")
+            else:
+                self.phase_pill.setText("当前：" + state.title[:14])
+                self.phase_pill.setProperty("tone", "normal")
         else:
             self.paused_banner.hide()
-            self.phase.setText("当前：" + state.title if online else "当前设备状态未知，以上流程尚未确认。")
+            self.phase.setText("当前设备状态未知，以上流程尚未确认。")
+            self.phase_pill.setText("当前未知")
+            self.phase_pill.setProperty("tone", "offline")
+        repolish(self.phase_pill)
 
         if online and s:
             self.retry_gauge.set_round_state(
@@ -369,191 +315,356 @@ class CarePage(QWidget):
         else:
             self.retry_gauge.set_round_state(online=False)
 
-    def set_today_stats(self, stats: dict):
+    def set_today_stats(self, stats: dict) -> None:
         comp = stats.get("complete_watering", 0)
         starts = stats.get("starts_received", 0)
         incomp = stats.get("incomplete_watering", 0)
         secs = stats.get("today_monitored_seconds", 0)
         gaps = stats.get("today_gaps", 0)
+        self._stat_complete[1].setText(f"{comp} 次")
+        self._stat_starts[1].setText(f"{starts} 次")
+        hrs = secs // 3600
+        mins = (secs % 3600) // 60
+        self._stat_duration[1].setText(f"{hrs}时 {mins:02d}分" if hrs > 0 else f"{mins}分 {secs % 60:02d}秒")
+        self._stat_gaps[1].setText(f"{gaps} 次")
         self.count.setText(
-            f"今日已确认完整浇水：{comp} 次｜收到开泵事件：{starts} 次｜不完整／待确认记录：{incomp} 条\n"
-            f"今日已监测累计约 {secs // 3600}小时{(secs % 3600) // 60}分{secs % 60:02d}秒｜通信中断／分段：{gaps} 次（未监测时段无法统计）"
+            f"今日完整浇水 {comp} 次 · 开泵 {starts} 次 · 待确认 {incomp} 条 · 累计监测 {hrs}时{mins}分{secs % 60:02d}秒"
         )
 
-    def set_watering(self, page):
+    def reset_today_stats(self) -> None:
+        self._stat_complete[1].setText("0 次")
+        self._stat_starts[1].setText("0 次")
+        self._stat_duration[1].setText("0分")
+        self._stat_gaps[1].setText("0 次")
+        self.count.setText("此来源今日尚无已确认的完整记录。")
+        self.coverage.setText("监测覆盖：尚无记录")
+
+    def set_watering(self, page) -> None:
         rows = []
         for row in page.rows:
             complete = bool(row["complete"]) and row.get("pulse_seconds") is not None
-            title = f"{local_time(row['start_utc'] or row['end_utc'])} 收到 · {SOURCE_NAMES.get(row['source'], '来源未知')}"
-            body = f"实际设备时长：{row['duration']:g}秒；{row['reason']}" if complete else "记录不完整／尚待确认；" + row["reason"]
-            context = "最近一次有效采样："
-            context += f"{row['temperature']:g}℃" if row["temperature"] is not None else "温度未知"
-            context += f"，原始ADC {row['adc']}" if row["adc"] is not None else "，ADC未知"
+            src = SOURCE_NAMES.get(row["source"], "来源未知")
+            title = f"{local_time(row['start_utc'] or row['end_utc'])} · {src}"
+            body = f"时长 {row['duration']:g} 秒 · {row['reason']}" if complete else "记录不完整／尚待确认 · " + row["reason"]
+            temp_txt = f"{row['temperature']:g}℃" if row["temperature"] is not None else "温度未知"
+            adc_txt = f"ADC {row['adc']}" if row["adc"] is not None else "ADC未知"
             foot = (
-                f"设备tick：{row['start_tick'] if row['start_tick'] is not None else '未知'} → "
-                f"{row['end_tick'] if row['end_tick'] is not None else '未知'}（10ms）；{context}。"
+                f"{temp_txt} · {adc_txt} ｜ tick "
+                f"{row['start_tick'] if row['start_tick'] is not None else '未知'}→"
+                f"{row['end_tick'] if row['end_tick'] is not None else '未知'}"
             )
             tone = "normal" if complete else "hot"
-            rows.append((title, body, foot, tone))
+            badge = "记录完整" if complete else "待确认"
+            ico = "stat_watering" if complete else "stat_inspect"
+            rows.append((title, body, foot, tone, badge, ico))
         self.watering.set_rows(rows)
 
 
 class RemindersPage(QWidget):
+    """Gentle Semantic-Stripe Reminders Timeline matching A4 left panel aesthetic."""
+
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(16)
-        layout.addWidget(label("提醒记录", "heading"))
-        self.context = label("提醒来自设备事件或有效状态的变化。收到时间使用电脑时间；失联后当前状态需重新确认。", "secondary")
-        layout.addWidget(self.context)
-        self.rows = HistoryList("选定区间内还没有收到提醒记录。")
-        self.pager = Pager()
-        layout.addWidget(self.rows)
-        layout.addWidget(self.pager)
+        layout.setSpacing(14)
 
-    def set_reminders(self, page):
+        self.card = WarmGlassCard(clickable=False, radius=22)
+        box = QVBoxLayout(self.card)
+        box.setContentsMargins(20, 18, 20, 18)
+        box.setSpacing(12)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(10)
+        hdr.addWidget(_ico("nav_reminders", 28))
+        hdr.addWidget(label("温和提醒时间轴", "heading"), 1)
+        self.context = label("收到时间以电脑时间为准；失联后需重新确认状态。", "caption")
+        hdr.addWidget(self.context)
+        box.addLayout(hdr)
+
+        self.rows = HistoryList("选定区间内还没有收到提醒记录，一切安稳。")
+        box.addWidget(self.rows)
+
+        self.pager = Pager()
+        box.addWidget(self.pager)
+        layout.addWidget(self.card)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self.card.set_reduce_motion(enabled)
+
+    def set_reminders(self, page) -> None:
         rows = []
         for row in page.rows:
             key = row.get("key") or ""
             is_discrete = key in ("pc_clock", "event_loss", "restart")
             if is_discrete:
-                state = "离散通知（已记录）"
+                state = "离散通知"
                 tone = "offline"
+                ico = "act_connect"
             else:
-                state = {1: "最近有效数据确认存在", 0: "已由有效数据确认解除", -1: "当前状态未知，等待复核"}.get(
-                    row["active"], "状态未知"
-                )
+                state = {1: "持续存在", 0: "已确认解除", -1: "待重新确认"}.get(row["active"], "状态未知")
                 if row["active"] == 0:
                     tone = "cleared"
+                    ico = "step_recheck"
                 elif key in ("temp_fault", "soil_fault", "retry"):
                     tone = "fault"
+                    ico = "stat_inspect"
                 elif key == "low":
                     tone = "cold"
+                    ico = "stat_cold"
                 elif key == "high":
                     tone = "hot"
+                    ico = "stat_hot"
                 else:
                     tone = "offline"
+                    ico = "act_connect"
             first_seen = row.get("first_seen_utc") or row.get("started_utc")
             last_conf = row.get("last_confirmed_utc") or row.get("updated_utc")
             cleared = row.get("cleared_utc") or row.get("ended_utc")
-            src_label = REMINDER_SOURCE_LABELS.get(row.get("source") or "", "状态观察／通信记录")
+            src_label = REMINDER_SOURCE_LABELS.get(row.get("source") or "", "状态观察")
             gap_cnt = row.get("gap_count") or 0
             title = f"{local_time(first_seen)} · {row['title']}"
-            body = row["explanation"] + ("\n建议：" + row["action"] if row["action"] else "")
-            parts = [state, f"首次发现 {local_time(first_seen)}", f"最近确认 {local_time(last_conf)}"]
+            body = row["explanation"] + (f" ｜ 建议：{row['action']}" if row["action"] else "")
+            parts = [f"首次 {local_time(first_seen)}", f"最近确认 {local_time(last_conf)}"]
             if cleared and not is_discrete:
-                parts.append(f"确认解除 {local_time(cleared)}")
+                parts.append(f"解除 {local_time(cleared)}")
             if gap_cnt > 0:
-                parts.append(f"期间经历 {gap_cnt} 次失联待复核")
-            parts.append(f"来源：{src_label}")
-            rows.append((title, body, "；".join(parts), tone))
+                parts.append(f"失联 {gap_cnt} 次")
+            parts.append(src_label)
+            rows.append((title, body, " · ".join(parts), tone, state, ico))
         self.rows.set_rows(rows)
 
 
 class HelpPage(QWidget):
+    """Help & Device Details page matching A4 mockup:
+    Top Interactive S1-S4 Ceramic Key Guide + Bottom 2-column (Accordion FAQ | Modular Parameters + Diagnostics + Export).
+    """
+
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(18)
-        layout.addWidget(label("使用帮助与设备详情", "heading"))
+        layout.setSpacing(16)
 
-        # Original Interactive S1-S4 Hardware Button Guide
+        # ==================== 1. INTERACTIVE S1-S4 CERAMIC KEY GUIDE (A4 TOP) ====================
         self.key_guide = PhysicalKeyGuideWidget()
         layout.addWidget(self.key_guide)
 
-        faq_card, faq_box = panel()
-        sections = [
-            ("先连接设备", "沿用已经配对和调好的 Office HC-05，在连接窗口选择对应SPP COM口。新版V1.0.5两种晶振均使用2400bps，无需重新配置模块。打开端口后还需等待有效Elderly数据；旧版11.0592MHz遥测固件才用9600bps。"),
-            ("为什么不浇水", "可能正在等待土壤吸收、确认持续干燥、检查温度，或处于低温、传感器、次数限制与设置保护。以首页的实际原因及设备LCD为准。高温本身不会额外触发浇水。没有水位传感器，次数限制不能证明水箱缺水。"),
-            ("设备时间与断电", "设备的软件时钟上电从12:00:00开始，不是准确日历；Elderly不使用DS1302和24C02。参数只在RAM，断电后恢复默认值。历史使用电脑收到时间，设备tick单独保存；未连接时段不会自动补齐。"),
-        ]
-        for title, text in sections:
-            t_lbl = label(title, "heading")
-            t_lbl.setStyleSheet("font-size:22px; font-weight:700;")
-            faq_box.addWidget(t_lbl)
-            faq_box.addWidget(label(text))
-        layout.addWidget(faq_card)
+        # ==================== 2. BOTTOM SPLIT: ACCORDION FAQ + MODULAR PARAMETERS & EXPORT ====================
+        self._split = QGridLayout()
+        self._split.setHorizontalSpacing(16)
+        self._split.setVerticalSpacing(14)
 
-        param_card, param_box = panel()
-        param_box.addWidget(label("当前设备参数（只读）", "heading"))
-        self.parameters = label("尚未读取当前设备参数。可在「今日养护」使用蓝牙按键进入设备设置。")
-        param_box.addWidget(self.parameters)
-        self.profile = label("设备档案尚未选择。", "secondary")
-        param_box.addWidget(self.profile)
-        self.advanced = button("展开工程诊断")
+        # Left: Collapsible Accordion FAQ (eliminating text walls!)
+        self.faq_card = WarmGlassCard(clickable=False, radius=20)
+        faq_box = QVBoxLayout(self.faq_card)
+        faq_box.setContentsMargins(20, 18, 20, 18)
+        faq_box.setSpacing(10)
+
+        fq_hdr = QHBoxLayout()
+        fq_hdr.addWidget(_ico("nav_help", 26))
+        fq_hdr.addWidget(label("常见养护问答", "heading"), 1)
+        fq_hdr.addWidget(label("点击展开说明", "caption"))
+        faq_box.addLayout(fq_hdr)
+
+        sections = [
+            (
+                "先连接设备（沿用 HC-05 2400bps）",
+                "沿用已配对的 HC-05，在连接窗口选择对应 SPP COM 口。新版 V1.0.5 两种晶振均使用 2400bps，无需重新配模块；旧版 11.0592MHz 遥测固件才用 9600bps。",
+            ),
+            (
+                "为什么此时不自动浇水？",
+                "可能正等待土壤吸收、确认持续干燥、冷启动检温，或处于低温保护、探头故障、次数限制与本地设置中。高温不会单独触发浇水；无水位传感器，次数限制不代表水箱缺水。",
+            ),
+            (
+                "设备时间与断电参数说明",
+                "老年人版不使用 DS1302 与 24C02，软件时钟上电从 12:00:00 起算；参数保存在设备 RAM 中，断电恢复默认。本地历史使用电脑收到时间，未连接时段不虚构补齐。",
+            ),
+        ]
+        for idx, (q_title, q_text) in enumerate(sections):
+            btn = QPushButton(q_title)
+            btn.setCheckable(True)
+            btn.setProperty("role", "faqToggle")
+            btn.setIcon(glyph_icon("chevron_down" if idx == 0 else "chevron_right", "#1E4F38" if idx == 0 else "#4A5E51", 15))
+            btn.setIconSize(QSize(15, 15))
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            ans = label(q_text, "secondary")
+            ans.setStyleSheet(
+                "background: #FAF6ED; border: 1px solid #EAE2D3; border-radius: 12px; "
+                "padding: 10px 14px; font-size: 15px; color: #364B3E;"
+            )
+            ans.setVisible(idx == 0)
+            btn.setChecked(idx == 0)
+            btn.toggled.connect(
+                lambda checked, b=btn, a=ans: (
+                    a.setVisible(checked),
+                    b.setIcon(glyph_icon("chevron_down" if checked else "chevron_right", "#1E4F38" if checked else "#4A5E51", 15)),
+                )
+            )
+            faq_box.addWidget(btn)
+            faq_box.addWidget(ans)
+        faq_box.addStretch(1)
+
+        # Right: Modular Device Parameters (2x2 tiles) + Collapsible Engineering Diagnostics + Export/Maintenance
+        self.param_card = WarmGlassCard(clickable=False, radius=20)
+        p_box = QVBoxLayout(self.param_card)
+        p_box.setContentsMargins(20, 18, 20, 18)
+        p_box.setSpacing(12)
+
+        p_hdr = QHBoxLayout()
+        p_hdr.addWidget(_ico("stat_archive", 26))
+        p_hdr.addWidget(label("当前设备参数 · 只读", "heading"), 1)
+        self.data_button = button("备份与诊断包", role="utilPill")
+        self.data_button.setIcon(asset_icon("stat_archive", 20))
+        self.data_button.setIconSize(QSize(20, 20))
+        p_hdr.addWidget(self.data_button)
+        p_box.addLayout(p_hdr)
+
+        # 2x2 neat modular tiles matching A4!
+        p_grid = QGridLayout()
+        p_grid.setHorizontalSpacing(10)
+        p_grid.setVerticalSpacing(10)
+        self._p_temp = self._make_param_tile("stat_temp", "温控保护", "待读取参数")
+        self._p_water = self._make_param_tile("stat_watering", "补水守护", "待读取参数")
+        self._p_soil = self._make_param_tile("stat_soil", "干湿阈值", "待读取参数")
+        self._p_fw = self._make_param_tile("act_connect", "存储与固件", "RAM断电恢复 · 待读取")
+        p_grid.addWidget(self._p_temp[0], 0, 0)
+        p_grid.addWidget(self._p_water[0], 0, 1)
+        p_grid.addWidget(self._p_soil[0], 1, 0)
+        p_grid.addWidget(self._p_fw[0], 1, 1)
+        p_box.addLayout(p_grid)
+
+        self.parameters = label("尚未读取当前设备参数。可使用顶栏「蓝牙遥控」或设备实体按键调整。", "caption")
+        p_box.addWidget(self.parameters)
+        self.profile = label("设备档案尚未选择。", "caption")
+        p_box.addWidget(self.profile)
+
+        # Collapsible Engineering Diagnostics
+        self.advanced = button("展开工程诊断", role="utilPill")
+        self.advanced.setIcon(glyph_icon("chevron_down", "#2A4033", 15))
+        self.advanced.setIconSize(QSize(15, 15))
         self.advanced.setCheckable(True)
-        self.diagnostics = label("尚无诊断数据。", "secondary")
+        self.diagnostics = label("尚无诊断数据。", "caption")
+        self.diagnostics.setStyleSheet(
+            "background: #FAF6ED; border: 1px solid #E7DFD1; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #4A5D50;"
+        )
         self.diagnostics.hide()
         self.advanced.toggled.connect(self._toggle_diagnostics)
-        param_box.addWidget(self.advanced)
-        param_box.addWidget(self.diagnostics)
-        layout.addWidget(param_card)
+        p_box.addWidget(self.advanced)
+        p_box.addWidget(self.diagnostics)
 
-        exp_card, exp_box = panel()
-        exp_box.addWidget(label("本地历史导出与维护", "heading"))
-        exp_box.addWidget(label("导出当前选择区间的数据，保留来源、档案、原始值与有效性。不会上传到云端。"))
+        # Clean bottom export bar (matches A4 bottom-right!)
+        div = QFrame()
+        div.setFrameShape(QFrame.Shape.HLine)
+        div.setStyleSheet("color: #EAE2D4;")
+        p_box.addWidget(div)
+
         exports = QHBoxLayout()
+        exports.setSpacing(10)
         self.export_type = QComboBox()
-        for title, key in (("原始采样", "samples"), ("浇水记录", "watering"), ("设备事件", "events"), ("提醒记录", "reminders")):
-            self.export_type.addItem(title, key)
+        for title_e, key in (("原始采样", "samples"), ("浇水记录", "watering"), ("设备事件", "events"), ("提醒记录", "reminders")):
+            self.export_type.addItem(title_e, key)
         self.export_type.setAccessibleName("历史导出类型")
-        self.export_button = button("导出CSV", primary=True)
-        self.export_cancel = button("取消导出")
+        self.export_button = button("导出 CSV", primary=True)
+        self.export_button.setMinimumHeight(50)
+        self.export_cancel = button("取消导出", role="utilPill")
         self.export_cancel.hide()
-        self.data_button = button("数据备份、归档与诊断包")
         exports.addWidget(self.export_type, 1)
         exports.addWidget(self.export_button)
         exports.addWidget(self.export_cancel)
-        exports.addWidget(self.data_button)
-        exp_box.addLayout(exports)
-        self.export_status = label("导出范围与今日养护／提醒页的记录区间相同。", "secondary")
-        exp_box.addWidget(self.export_status)
-        layout.addWidget(exp_card)
+        p_box.addLayout(exports)
 
-    def _toggle_diagnostics(self, checked):
+        self.export_status = label("导出范围与今日养护／提醒页的记录区间相同，仅存本地绝不上传云端。", "caption")
+        p_box.addWidget(self.export_status)
+
+        self._place_split()
+        layout.addLayout(self._split)
+
+    def _make_param_tile(self, ico_name: str, title_txt: str, val_txt: str) -> tuple[QFrame, QLabel]:
+        tile = QFrame()
+        tile.setProperty("role", "softTile")
+        hl = QHBoxLayout(tile)
+        hl.setContentsMargins(12, 10, 12, 10)
+        hl.setSpacing(9)
+        hl.addWidget(_ico(ico_name, 26), 0, Qt.AlignmentFlag.AlignVCenter)
+        v = QVBoxLayout()
+        v.setSpacing(2)
+        t = label(title_txt)
+        t.setStyleSheet("font-size: 14px; font-weight: 700; color: #1E3227;")
+        val = label(val_txt, "caption")
+        val.setStyleSheet("font-size: 13px; color: #4A5E51;")
+        v.addWidget(t)
+        v.addWidget(val)
+        hl.addLayout(v, 1)
+        return tile, val
+
+    def _place_split(self) -> None:
+        narrow = bool(self.width() and self.width() < 920)
+        self._split.removeWidget(self.faq_card)
+        self._split.removeWidget(self.param_card)
+        if narrow:
+            self._split.addWidget(self.faq_card, 0, 0)
+            self._split.addWidget(self.param_card, 1, 0)
+            self._split.setColumnStretch(0, 1)
+            self._split.setColumnStretch(1, 0)
+        else:
+            self._split.addWidget(self.faq_card, 0, 0)
+            self._split.addWidget(self.param_card, 0, 1)
+            self._split.setColumnStretch(0, 5)
+            self._split.setColumnStretch(1, 6)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "_split"):
+            self._place_split()
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        for card in (self.key_guide, self.faq_card, self.param_card):
+            card.set_reduce_motion(enabled)
+
+    def _toggle_diagnostics(self, checked: bool) -> None:
         self.diagnostics.setVisible(checked)
         self.advanced.setText("收起工程诊断" if checked else "展开工程诊断")
+        self.advanced.setIcon(glyph_icon("chevron_up" if checked else "chevron_down", "#1F573D" if checked else "#2A4033", 15))
 
-    def set_details(self, view, statistics, root, profile_name, profile_id, demo):
+    def set_details(self, view, statistics, root, profile_name, profile_id, demo) -> None:
         s, p, progress = (view.status, view.parameters, view.progress) if view else (None, None, None)
         if p:
-            direction = "原始ADC越大越干" if p.high_dry else "原始ADC越小越干，使用255－原始ADC作比较"
+            dir_short = "高值干" if p.high_dry else "低值干"
+            self._p_temp[1].setText(f"低 {p.low}℃ · 高 {p.high}℃ · 回差 {p.hysteresis_raw / 16:g}℃")
+            self._p_water[1].setText(f"限 {p.seconds}秒 · 等 {p.gap}分 · 至多 {p.retry_max}次")
+            self._p_soil[1].setText(f"干 {p.dry_limit} · 湿 {p.wet_limit} · {dir_short}")
+            self._p_fw[1].setText(f"RAM断电恢复 · V{p.version_major}.{p.version_minor}.{p.version_patch}")
+            prefix = "上次读取参数（当前设备状态未知）：" if not view.quality.live else "已生效参数："
             self.parameters.setText(
-                f"低温阈值 {p.low}℃；高温阈值 {p.high}℃；温度回差 {p.hysteresis_raw / 16:g}℃\n"
-                f"单次浇水上限 {p.seconds}秒；停泵后等待 {p.gap}分钟；本轮最多 {p.retry_max}次（含手动）\n"
-                f"干燥阈值 {p.dry_limit}；湿润阈值 {p.wet_limit}（归一化干燥度ADC）；{direction}\n"
-                f"温度确认 {p.confirm_ticks / 100:g}秒；连续干燥确认 {p.dry_confirm_ticks / 100:g}秒；采样新鲜度 {p.fresh_ticks / 100:g}秒\n"
-                f"固件 {p.version_major}.{p.version_minor}.{p.version_patch} Telemetry；参数代次 {p.param_revision}；参数快照tick {p.uptime}\n"
-                "此处显示已生效参数；可在今日养护使用蓝牙按键修改，重启恢复默认。"
+                f"{prefix}温确 {p.confirm_ticks / 100:g}s / 干确 {p.dry_confirm_ticks / 100:g}s / 新鲜度 {p.fresh_ticks / 100:g}s · 代次 {p.param_revision}"
             )
-            if not view.quality.live:
-                self.parameters.setText("以下为上次读取的参数，当前设备状态未知。\n" + self.parameters.text())
         else:
-            self.parameters.setText("尚未读取与当前设备状态匹配的参数。\n可在今日养护使用蓝牙按键，或使用设备实体按键修改。")
+            self._p_temp[1].setText("待读取参数")
+            self._p_water[1].setText("待读取参数")
+            self._p_soil[1].setText("待读取参数")
+            self._p_fw[1].setText("RAM断电恢复 · 待读取")
+            self.parameters.setText("尚未读取与当前设备状态匹配的参数。可使用蓝牙按键或设备实体按键调整。")
+
         self.profile.setText(
-            f"来源：{'演示数据' if demo else '真实设备入口'}；产品2／协议1\n设备名称：{profile_name}\n"
-            f"本地档案ID：{profile_id}（不是硬件唯一ID）\n数据目录：{root}"
+            f"当前档案：{profile_name}（{'演示数据' if demo else '真实设备'} · 协议 0x21）｜ 本地ID：{profile_id}"
         )
         received = local_time(view.received_utc) if view and view.received_utc else "无"
         text = [
-            f"最近有效状态收到时间：{received}",
-            f"接收质量：{view.quality.label if view else '尚未连接'}",
-            f"有效帧 {statistics.get('received', 0)}；CRC错误 {statistics.get('crc_errors', 0)}；丢帧估计 {statistics.get('sequence_gaps', 0)}；序号跳变 {statistics.get('discontinuities', 0)}",
-            f"Office帧 {statistics.get('office_frames', 0)}；来源拒收 {statistics.get('source_errors', 0)}；重复帧 {statistics.get('duplicates', 0)}；字段错误 {statistics.get('malformed', 0)}",
+            f"最近有效状态收到：{received} ｜ 接收质量：{view.quality.label if view else '尚未连接'}",
+            f"有效帧 {statistics.get('received', 0)} · CRC错 {statistics.get('crc_errors', 0)} · 丢帧估计 {statistics.get('sequence_gaps', 0)} · 跳变 {statistics.get('discontinuities', 0)}",
+            f"Office误连帧 {statistics.get('office_frames', 0)} · 来源拒收 {statistics.get('source_errors', 0)} · 重复 {statistics.get('duplicates', 0)} · 字段错 {statistics.get('malformed', 0)}",
         ]
         if s:
             text += [
-                f"温度驱动：{TEMP_STATUS.get(s.temp_status, '未知')}；temp_ok={int(s.temp_ok)}、soil_ok={int(s.soil_ok)}、warm_ready={int(s.warm_ready)}",
-                f"原始温度 {s.temp_raw}/16℃；原始ADC {s.raw}；软件时间 {s.software_time}（辅助参考）",
-                f"物理泵 {int(s.pump)}；控制器泵 {(s.outputs >> 1) & 1}；允许门槛 {(s.allowance >> 7) & 1}；阻止掩码0x{s.allowance & 127:02X}",
-                f"uptime {s.uptime}×10ms；事件丢失 {'至少' if s.lost_events == 65535 else ''}{s.lost_events}；当前温度模式 {s.temp_mode}、确认 {int(s.temp_pending)}、目标 {s.temp_target}",
+                f"温度驱动：{TEMP_STATUS.get(s.temp_status, '未知')}（temp_ok={int(s.temp_ok)} soil_ok={int(s.soil_ok)} warm={int(s.warm_ready)}）",
+                f"原始温度 {s.temp_raw}/16℃ · 原始ADC {s.raw} · 软件时间 {s.software_time}",
+                f"物理泵 {int(s.pump)} · 控泵 {(s.outputs >> 1) & 1} · 门槛 {(s.allowance >> 7) & 1} · 阻止掩码 0x{s.allowance & 127:02X}",
+                f"uptime {s.uptime}×10ms · 丢失事件 {'≥' if s.lost_events == 65535 else ''}{s.lost_events} · 温模 {s.temp_mode}",
             ]
         if progress:
             text += [
-                f"最近控制采样报告年龄：温度 {progress.temp_report_age / 100:g}秒、土壤 {progress.soil_report_age / 100:g}秒。失败报告也会更新年龄，年龄小不代表测量有效。",
-                f"进度快照tick {progress.uptime}；温度确认剩余 {'未进行' if progress.temp_remaining == 65535 else str(progress.temp_remaining / 100) + '秒'}；干燥确认剩余 {'未进行' if progress.dry_remaining == 65535 else str(progress.dry_remaining / 100) + '秒'}",
+                f"报告年龄：温 {progress.temp_report_age / 100:g}s / 土 {progress.soil_report_age / 100:g}s · 进度tick {progress.uptime}",
             ]
-        text.append("DS1302／24C02：此固件不使用；V1.0.5支持蓝牙实体按键，参数与时钟保存在RAM。")
+        text.append("DS1302／24C02：老年人版不使用；V1.0.5 支持蓝牙实体按键，参数存 RAM。")
         self.diagnostics.setText("\n".join(text))

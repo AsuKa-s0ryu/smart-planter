@@ -1,50 +1,59 @@
-"""CareBloom tactile elder-friendly visual widgets: 5-Stage Care Flow, 3-Retry Gauge, Interactive S1-S4 Guide."""
+"""CareBloom V3.0 tactile elder-friendly visual widgets: 3-Jade-Drop Gauge (A3) & S1-S4 Ceramic Key Guide (A4)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
     QVBoxLayout, QWidget,
 )
 
+from ui.assets import asset_icon, asset_pixmap
 from ui.components import duration, label, panel
+from ui.gauges import ThreeJadeDropsBar, WarmGlassCard
 from ui.theme import repolish
 
 
-class RetryRoundGauge(QFrame):
-    """Visual 3-attempt watering round gauge distinguishing '3/3 cooldown' from actual retry_lock."""
+class RetryRoundGauge(WarmGlassCard):
+    """Visual 3-attempt watering round gauge (A3 style) distinguishing '3/3 cooldown' from actual retry_lock."""
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setProperty("role", "panel")
+        super().__init__(parent, clickable=False, radius=20)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
 
         top = QHBoxLayout()
-        top.setSpacing(12)
-        self.heading = label("本轮补水次数与吸收等待", "heading")
-        self.heading.setStyleSheet("font-size:22px; font-weight:600;")
+        top.setSpacing(10)
+        ico = QLabel()
+        ico.setFixedSize(26, 26)
+        px = asset_pixmap("nav_care", 26)
+        if not px.isNull():
+            ico.setPixmap(px)
+        top.addWidget(ico)
+        self.heading = label("本轮补水与吸收守护", "heading")
+        self.heading.setStyleSheet("font-size: 20px; font-weight: 700; color: #1E3227;")
         top.addWidget(self.heading, 1)
         self.badge = label("状态未知", "secondary")
+        self.badge.setWordWrap(False)
         self.badge.setProperty("pill", True)
+        self.badge.setProperty("tone", "offline")
         top.addWidget(self.badge)
         layout.addLayout(top)
 
-        self._dots = _ThreeDropBar()
+        self._dots = ThreeJadeDropsBar(compact=False)
         layout.addWidget(self._dots)
-
-        self.summary = label("本轮补水次数：未知；等待时间：未知")
-        layout.addWidget(self.summary)
 
         self.cooldown_bar = QProgressBar()
         self.cooldown_bar.setObjectName("cooldownBar")
         self.cooldown_bar.setRange(0, 600)
         self.cooldown_bar.setValue(0)
         self.cooldown_bar.setTextVisible(False)
-        self.cooldown_bar.setFixedHeight(10)
+        self.cooldown_bar.setFixedHeight(12)
         layout.addWidget(self.cooldown_bar)
+
+        self.summary = label("本轮补水次数：未知；等待时间：未知", "secondary")
+        self.summary.setStyleSheet("font-size: 15px; color: #3D5245;")
+        layout.addWidget(self.summary)
 
     def set_round_state(
         self,
@@ -84,7 +93,7 @@ class RetryRoundGauge(QFrame):
                 f"本轮已完成 {attempts}/{retry_max} 次补水（含手动），目前正在等待土壤吸收（剩余 {duration(cooldown)}），尚未触发次数限制。"
             )
         elif cooldown > 0:
-            self.badge.setText("保护暂停 · 冷却继续" if paused else f"第 {attempts}/{retry_max} 次 · 吸收中")
+            self.badge.setText("保护暂停 · 冷却继续" if paused else f"{attempts}/{retry_max} · 吸收等待中")
             self.badge.setProperty("tone", "cold" if paused else "normal")
             extra = "（保护暂停中，冷却结束不会直接浇水）" if paused else ""
             self.summary.setText(f"本轮补水次数：{attempts}/{retry_max}（含手动）　等待吸收剩余：{duration(cooldown)}{extra}")
@@ -95,141 +104,127 @@ class RetryRoundGauge(QFrame):
         repolish(self.badge)
 
 
-class _ThreeDropBar(QWidget):
-    """Draws 3 large clear step circles (1/3, 2/3, 3/3) with connector lines."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedHeight(58)
-        self._online = False
-        self._attempts = 0
-        self._retry_max = 3
-        self._retry_lock = False
-
-    def set_values(self, *, online: bool, attempts: int, retry_max: int, retry_lock: bool) -> None:
-        self._online = online
-        self._attempts = max(0, attempts)
-        self._retry_max = max(1, min(6, retry_max))
-        self._retry_lock = bool(retry_lock)
-        self.update()
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = float(self.width()), float(self.height())
-        n = self._retry_max
-        pad = 36.0
-        span = max(80.0, w - pad * 2)
-        cy = 22.0
-        centers = [pad + (span * i / max(1, n - 1)) if n > 1 else w / 2.0 for i in range(n)]
-
-        # Connector lines
-        for i in range(n - 1):
-            filled = self._online and (i + 1 < self._attempts)
-            col = '#A43E29' if (self._retry_lock and filled) else ('#356349' if filled else '#D4DACF')
-            p.setPen(QPen(QColor(col), 3.0))
-            p.drawLine(int(centers[i] + 18), int(cy), int(centers[i + 1] - 18), int(cy))
-
-        f_num = QFont('Segoe UI', 12)
-        f_num.setWeight(QFont.Weight.Bold)
-        f_lbl = QFont('Microsoft YaHei UI', 9)
-        for i, cx in enumerate(centers):
-            active = self._online and (i < self._attempts)
-            if not self._online:
-                bg, bd, fg = '#ECEEE8', '#B8C0B6', '#5F6F63'
-            elif active and self._retry_lock:
-                bg, bd, fg = '#F8DDD6', '#A43E29', '#8C2C1A'
-            elif active and self._attempts >= n:
-                bg, bd, fg = '#FBEED7', '#B56E18', '#7C470B'
-            elif active:
-                bg, bd, fg = '#356349', '#254A36', '#FFFDF7'
-            else:
-                bg, bd, fg = '#FFFDF7', '#B8C6B5', '#4E6254'
-            p.setPen(QPen(QColor(bd), 2.2))
-            p.setBrush(QColor(bg))
-            p.drawEllipse(QRectF(cx - 17, cy - 17, 34, 34))
-            p.setFont(f_num)
-            p.setPen(QColor(fg))
-            p.drawText(QRectF(cx - 17, cy - 17, 34, 34), Qt.AlignmentFlag.AlignCenter, str(i + 1))
-            p.setFont(f_lbl)
-            p.setPen(QColor('#4D5F53'))
-            p.drawText(QRectF(cx - 34, cy + 20, 68, 16), Qt.AlignmentFlag.AlignCenter, f'第{i + 1}次补水')
-        p.end()
-
-
-class PhysicalKeyGuideWidget(QFrame):
-    """Interactive S1-S4 physical button diagram on HelpPage (educational only, NEVER sends commands)."""
+class PhysicalKeyGuideWidget(WarmGlassCard):
+    """Interactive S1-S4 ceramic button guide on HelpPage matching A4 mockup (educational only)."""
 
     KEYS = [
         (
             "S1",
-            "手动浇水 / 停止",
+            "浇水 / 停止",
+            "stat_watering",
             "日常短按：立即开始一次手动浇水（最长按设备设定秒数，受全部保护约束）；正在浇水时按下可立刻停泵。\n设置菜单中：切换到下一参数项，或在编辑状态下增加数值。",
         ),
         (
             "S2",
-            "详情 / 长按确认",
-            "日常短按：在设备 LCD 上查看土壤原始 ADC 与干湿详情。\n日常长按 2 秒：检查水箱、水管和土壤探头后确认恢复补水（解除 3 次补水限制，但保留尚未结束的吸收等待）。\n设置菜单中：切换到上一参数项，或在编辑状态下减少数值。",
+            "详情 / 长按恢复",
+            "stat_inspect",
+            "日常短按：在设备 LCD 上查看土壤原始 ADC 与干湿详情。\n日常长按 2 秒：检查水箱、水管和土壤探头后确认恢复补水（解除 3 次补水限制，保留尚未结束的吸收等待）。\n设置菜单中：切换到上一参数项，或在编辑状态下减少数值。",
         ),
         (
             "S3",
-            "临时静音 5 分钟",
+            "静音 5 分钟",
+            "stat_mute",
             "日常短按：暂时关闭蜂鸣器声音 5 分钟，所有保护逻辑与指示灯仍继续正常工作。\n设置菜单中：进入参数编辑或确认保存当前修改（参数保存在 RAM 中，断电恢复默认）。",
         ),
         (
             "S4",
-            "长按 2 秒进设置",
+            "长按进设置",
+            "act_carousel",
             "日常长按 2 秒：进入设备本地参数设置界面，设置期间自动暂停浇水以防误触发。\n设置菜单中：取消当前修改或退出设置界面恢复自动养护。",
         ),
     ]
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setProperty("role", "panel")
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 16, 20, 16)
-        layout.setSpacing(12)
+        super().__init__(parent, clickable=False, radius=22)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(20, 18, 20, 18)
+        outer.setSpacing(18)
+
+        # Left charming miniature celadon planter visual (matches A4!)
+        self._art_box = QWidget()
+        art_v = QVBoxLayout(self._art_box)
+        art_v.setContentsMargins(0, 0, 0, 0)
+        art_v.setSpacing(6)
+        art_lbl = QLabel()
+        art_lbl.setFixedSize(148, 148)
+        art_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        px = asset_pixmap("plant_calm", 148)
+        if not px.isNull():
+            art_lbl.setPixmap(px)
+        art_v.addWidget(art_lbl, 0, Qt.AlignmentFlag.AlignCenter)
+        cap = label("S1 · S2 · S3 · S4", "caption")
+        cap.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cap.setStyleSheet("font-size: 12px; font-weight: 700; color: #52685B; background: #EFE9DC; border-radius: 10px; padding: 3px 10px;")
+        art_v.addWidget(cap, 0, Qt.AlignmentFlag.AlignHCenter)
+        outer.addWidget(self._art_box, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        # Right interactive 4-keycap strip + explanation banner
+        right = QVBoxLayout()
+        right.setSpacing(12)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(10)
-        title = label("设备四个实体按键图解", "heading")
-        title.setStyleSheet("font-size:24px; font-weight:600;")
+        hdr.setSpacing(8)
+        leaf_ico = QLabel()
+        leaf_ico.setFixedSize(24, 24)
+        lpx = asset_pixmap("step_detect", 24)
+        if not lpx.isNull():
+            leaf_ico.setPixmap(lpx)
+        hdr.addWidget(leaf_ico)
+        title = label("花盆实体按键图解", "heading")
+        title.setStyleSheet("font-size: 21px; font-weight: 700; color: #1E3227;")
         hdr.addWidget(title, 1)
-        note_pill = label("操作图解 · 蓝牙按键请到「今日养护」", "secondary")
-        note_pill.setWordWrap(True)
+        note_pill = label("仅操作图解 · 遥控请点顶栏蓝牙", "caption")
+        note_pill.setWordWrap(False)
         note_pill.setProperty("pill", True)
+        note_pill.setProperty("tone", "normal")
         hdr.addWidget(note_pill)
-        layout.addLayout(hdr)
-
-        layout.addWidget(label("点击下方任意按键，查看该实体键在日常养护与设备设置中的具体作用：", "secondary"))
+        right.addLayout(hdr)
 
         self._grid = QGridLayout()
         self._grid.setSpacing(10)
         self._buttons: list[QPushButton] = []
-        for idx, (code, short_name, _desc) in enumerate(self.KEYS):
+        for idx, (code, short_name, ico_name, _desc) in enumerate(self.KEYS):
             btn = QPushButton(f"{code}\n{short_name}")
             btn.setCheckable(True)
-            btn.setMinimumHeight(68)
-            btn.setCursor(Qt.PointingHandCursor)
+            btn.setMinimumHeight(74)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setAccessibleName(f"查看实体按键 {code} {short_name} 说明")
             btn.setProperty("role", "keycap")
+            btn.setIcon(asset_icon(ico_name, 26))
+            btn.setIconSize(QSize(26, 26))
             btn.clicked.connect(lambda checked=False, i=idx: self.select_key(i))
             self._buttons.append(btn)
         self._place_keys()
-        layout.addLayout(self._grid)
+        right.addLayout(self._grid)
 
         detail_box, detail_inner = panel("keyDetail")
+        detail_inner.setContentsMargins(16, 12, 16, 12)
+        detail_inner.setSpacing(5)
+        d_row = QHBoxLayout()
+        d_row.setSpacing(12)
+        self._detail_ico = QLabel()
+        self._detail_ico.setFixedSize(36, 36)
+        self._detail_ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        d_row.addWidget(self._detail_ico, 0, Qt.AlignmentFlag.AlignVCenter)
+        d_txt = QVBoxLayout()
+        d_txt.setSpacing(3)
         self.detail_title = label("")
-        self.detail_title.setStyleSheet("font-size:21px; font-weight:700; color:#24392E;")
-        self.detail_body = label("")
-        detail_inner.addWidget(self.detail_title)
-        detail_inner.addWidget(self.detail_body)
-        layout.addWidget(detail_box)
+        self.detail_title.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E3629;")
+        self.detail_body = label("", "secondary")
+        self.detail_body.setStyleSheet("font-size: 15px; color: #364B3E;")
+        d_txt.addWidget(self.detail_title)
+        d_txt.addWidget(self.detail_body)
+        d_row.addLayout(d_txt, 1)
+        detail_inner.addLayout(d_row)
+        right.addWidget(detail_box)
 
+        outer.addLayout(right, 1)
         self.select_key(0)
 
     def _place_keys(self) -> None:
-        cols = 2 if self.width() and self.width() < 760 else 4
+        narrow = bool(self.width() and self.width() < 860)
+        self._art_box.setVisible(not narrow)
+        cols = 2 if narrow else 4
         for c in range(4):
             self._grid.setColumnStretch(c, 1 if c < cols else 0)
         for i, btn in enumerate(self._buttons):
@@ -243,6 +238,9 @@ class PhysicalKeyGuideWidget(QFrame):
         index = max(0, min(len(self.KEYS) - 1, index))
         for i, btn in enumerate(self._buttons):
             btn.setChecked(i == index)
-        code, short_name, desc = self.KEYS[index]
+        code, short_name, ico_name, desc = self.KEYS[index]
+        px = asset_pixmap(ico_name, 34)
+        if not px.isNull():
+            self._detail_ico.setPixmap(px)
         self.detail_title.setText(f"实体键 {code} · {short_name}")
         self.detail_body.setText(desc)
