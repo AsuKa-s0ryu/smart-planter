@@ -178,27 +178,50 @@ SHAPES = {
     "chevron_up": '<polyline points="16,40 32,24 48,40" stroke-width="5"/>',
     "chevron_down": '<polyline points="16,24 32,40 48,24" stroke-width="5"/>',
     "chevron_right": '<polyline points="24,16 40,32 24,48" stroke-width="5"/>',
+    "chevrons_left": '<polyline points="32,16 16,32 32,48" stroke-width="5"/><polyline points="48,16 32,32 48,48" stroke-width="5"/>',
+    "chevrons_right": '<polyline points="16,16 32,32 16,48" stroke-width="5"/><polyline points="32,16 48,32 32,48" stroke-width="5"/>',
     "refresh": '<path d="M50 32a18 18 0 1 1-5.3-12.7L50 24M50 12v12H38" stroke-width="4.5"/>',
     "download": '<path d="M32 12v30M20 30l12 12 12-12M14 52h36" stroke-width="4.8"/>',
     "check_filled": '<circle cx="32" cy="32" r="26" fill="currentColor" stroke="none"/><path d="m20 33 8 8 16-18" stroke="#FFFFFF" stroke-width="5.5"/>',
+    "check_outline": '<path d="m15 33 11 11 23-24" stroke-width="5.5"/>',
     "monitor": '<rect x="8" y="12" width="48" height="32" rx="5" stroke-width="4.2"/><line x1="22" y1="54" x2="42" y2="54" stroke-width="4.5"/><line x1="32" y1="44" x2="32" y2="54" stroke-width="4.5"/>',
+    "wifi": '<path d="M10 25a32 32 0 0 1 44 0M18 35a20 20 0 0 1 28 0M26 45a9 9 0 0 1 12 0" stroke-width="4.8"/><circle cx="32" cy="53" r="3.5" fill="currentColor" stroke="none"/>',
+    "bluetooth": '<path d="m20 20 24 24-12 12V8l12 12-24 24" stroke-width="4.5"/>',
+    "home_line": '<path d="M10 30 32 11l22 19v22a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4Z" stroke-width="4.2"/><path d="M25 56V38h14v18" stroke-width="4.2"/>',
+    "calendar_line": '<rect x="10" y="14" width="44" height="40" rx="6" stroke-width="4.2"/><line x1="10" y1="26" x2="54" y2="26" stroke-width="4"/><line x1="22" y1="8" x2="22" y2="18" stroke-width="4.2"/><line x1="42" y1="8" x2="42" y2="18" stroke-width="4.2"/><path d="m24 40 5 5 11-11" stroke-width="4.2"/>',
+    "bell_line": '<path d="M18 26a14 14 0 0 1 28 0c0 12 5 16 5 16H13s5-4 5-16Z" stroke-width="4.2"/><path d="M26 48a6 6 0 0 0 12 0" stroke-width="4.2"/>',
+    "help_line": '<circle cx="32" cy="32" r="24" stroke-width="4.2"/><path d="M24 24a8 8 0 0 1 15 3c0 5-7 6-7 11" stroke-width="4.2"/><circle cx="32" cy="46" r="2.2" fill="currentColor" stroke="none"/>',
+    "wind": '<path d="M8 24h30a7 7 0 1 0-7-7M8 34h40a7 7 0 1 1-7 7M8 44h22a6 6 0 1 1-6 6" stroke-width="4.2"/>',
+    "activity": '<polyline points="6,34 18,34 25,14 35,50 42,28 58,28" stroke-width="4.5"/>',
+    "trend": '<polyline points="8,44 22,30 34,38 54,18" stroke-width="4.5"/><polyline points="42,18 54,18 54,30" stroke-width="4.5"/>',
+    "thermo_line": '<path d="M38 35V14a6 6 0 0 0-12 0v21a12 12 0 1 0 12 0Z" stroke-width="4.2"/><circle cx="32" cy="44" r="4.5" fill="currentColor" stroke="none"/>',
+    "chip_line": '<rect x="18" y="18" width="28" height="28" rx="4" stroke-width="4"/><path d="M24 8v10M32 8v10M40 8v10M24 46v10M32 46v10M40 46v10M8 24h10M8 32h10M8 40h10M46 24h10M46 32h10M46 40h10" stroke-width="3.6"/>',
+    "volume_on": '<path d="M12 25h10l14-11v36L22 39H12Z" stroke-width="4.2"/><path d="M44 23a12 12 0 0 1 0 18M50 17a20 20 0 0 1 0 30" stroke-width="4"/>',
+    "volume_mute": '<path d="M12 25h10l14-11v36L22 39H12Z" stroke-width="4.2"/><line x1="44" y1="24" x2="56" y2="40" stroke-width="4.2"/><line x1="56" y1="24" x2="44" y2="40" stroke-width="4.2"/>',
+    "list_doc": '<rect x="12" y="10" width="40" height="44" rx="6" stroke-width="4"/><line x1="22" y1="23" x2="42" y2="23" stroke-width="4"/><line x1="22" y1="33" x2="42" y2="33" stroke-width="4"/><line x1="22" y1="43" x2="34" y2="43" stroke-width="4"/>',
+    "gear": '<circle cx="32" cy="32" r="9" stroke-width="4.2"/><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M49 15l-5 5M20 44l-5 5" stroke-width="4.4"/>',
+    "search_zoom": '<circle cx="28" cy="28" r="16" stroke-width="4.5"/><line x1="40" y1="40" x2="54" y2="54" stroke-width="5"/>',
+    "back_arrow": '<path d="M22 18 10 30l12 12" stroke-width="4.8"/><path d="M12 30h28a14 14 0 0 1 0 28h-6" stroke-width="4.5"/>',
+    "sparkle": '<path d="M32 8l5 16 16 5-16 5-5 16-5-16-16-5 16-5Z" fill="currentColor" stroke="none"/>',
+    "info_circle": '<circle cx="32" cy="32" r="24" stroke-width="4"/><line x1="32" y1="28" x2="32" y2="44" stroke-width="4.5"/><circle cx="32" cy="20" r="2.5" fill="currentColor" stroke="none"/>',
+    "unlink": '<path d="M26 38 18 46a8 8 0 0 1-11-11l8-8M38 26l8-8a8 8 0 0 1 11 11l-8 8" stroke-width="4.4"/><line x1="22" y1="22" x2="42" y2="42" stroke-width="4.2"/>',
 }
 
 TONE_ICON_COLORS = {
-    "normal": "#2E7351",
-    "cold": "#235480",
-    "hot": "#8E4F0E",
-    "fault": "#B4442E",
-    "offline": "#5D6E62",
+    "normal": "#0FA968",
+    "cold": "#1F74BA",
+    "hot": "#DF7A28",
+    "fault": "#D94A4A",
+    "offline": "#627A73",
 }
 
 STRIPE_COLORS = {
-    "normal": "#38915E",
-    "cold": "#49A0DC",
-    "hot": "#E5A037",
-    "fault": "#D66045",
-    "offline": "#8D978F",
-    "cleared": "#49A0DC",
+    "normal": "#0FCF66",
+    "cold": "#45A5E8",
+    "hot": "#F58652",
+    "fault": "#EE5D59",
+    "offline": "#8EA59F",
+    "cleared": "#3EC2A8",
 }
 
 
@@ -223,9 +246,10 @@ def glyph_icon(name, color="#2A4336", size=18):
 
 
 def app_icon():
-    px = raw_pixmap("plant_calm")
-    if not px.isNull():
-        return QIcon(px.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+    for key in ("v4_plant_bloom", "plant_calm"):
+        px = raw_pixmap(key)
+        if not px.isNull():
+            return QIcon(px.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
     return QIcon(icon_pixmap("leaf", size=256))
 
 
@@ -240,7 +264,7 @@ class HistoryList(QWidget):
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(8 if inline_rows else 10)
         self._empty_label = label(self.empty_text, "secondary")
-        self._empty_label.setStyleSheet("padding: 12px 6px; color: #6B7B70; font-size: 15px;")
+        self._empty_label.setStyleSheet("padding: 12px 6px; color: #4A6A62; font-size: 14px;")
         self.layout.addWidget(self._empty_label)
         self._pool: list[tuple[QFrame, QFrame, QLabel, QLabel, QLabel, QLabel, QLabel]] = []
         self._last_rows: list[tuple[str, str, str, str, str, str]] | None = None
@@ -268,70 +292,81 @@ class HistoryList(QWidget):
             card = QFrame()
             card.setProperty("role", "timelineCard")
             outer = QHBoxLayout(card)
-            outer.setContentsMargins(14, 10 if self._inline_rows else 12, 16, 10 if self._inline_rows else 12)
+            outer.setContentsMargins(14, 9 if self._inline_rows else 12, 14, 9 if self._inline_rows else 12)
             outer.setSpacing(12)
 
-            # Standalone thick rounded vertical pill bar (matches A3 & A4!)
+            # Standalone thick rounded vertical pill bar (matches V4-2!)
             bar = QFrame()
-            bar.setFixedSize(9, 28 if self._inline_rows else 42)
-            bar.setStyleSheet("background: #38915E; border-radius: 4.5px;")
+            bar.setFixedSize(8, 26 if self._inline_rows else 40)
+            bar.setStyleSheet("background: #0FCF66; border-radius: 4px;")
             outer.addWidget(bar, 0, Qt.AlignmentFlag.AlignVCenter)
 
             ico_lbl = QLabel()
-            ico_lbl.setFixedSize(28 if self._inline_rows else 32, 28 if self._inline_rows else 32)
+            ico_lbl.setFixedSize(26 if self._inline_rows else 32, 26 if self._inline_rows else 32)
             ico_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             ico_lbl.hide()
             outer.addWidget(ico_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
 
             if self._inline_rows:
-                # A3 single-line clean horizontal strip: Time·Source | Duration·Reason | Temp·ADC | Badge
+                # V4-2 single-line translucent strip: Time·Source | Duration·Reason | Temp·ADC | ✔ 记录完整
                 h_lbl = label("")
                 h_lbl.setWordWrap(False)
-                h_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #1C3125;")
+                h_lbl.setStyleSheet("font-size: 15px; font-weight: 800; color: #0F2B23;")
                 b_lbl = label("")
-                b_lbl.setStyleSheet("font-size: 15px; color: #3D5245;")
+                b_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #36574E;")
                 f_lbl = label("", "secondary")
                 f_lbl.setWordWrap(False)
-                f_lbl.setStyleSheet("font-size: 15px; font-weight: 600; color: #2D4336;")
+                f_lbl.setStyleSheet("font-size: 14px; font-weight: 700; color: #124B3B;")
                 outer.addWidget(h_lbl, 0)
                 d1 = QFrame()
                 d1.setFrameShape(QFrame.Shape.VLine)
-                d1.setFixedHeight(18)
-                d1.setStyleSheet("color: #DDD4C4;")
+                d1.setFixedHeight(16)
+                d1.setStyleSheet("color: rgba(150, 195, 185, 160);")
                 outer.addWidget(d1)
                 outer.addWidget(b_lbl, 1)
                 d2 = QFrame()
                 d2.setFrameShape(QFrame.Shape.VLine)
-                d2.setFixedHeight(18)
-                d2.setStyleSheet("color: #DDD4C4;")
+                d2.setFixedHeight(16)
+                d2.setStyleSheet("color: rgba(150, 195, 185, 160);")
                 outer.addWidget(d2)
                 outer.addWidget(f_lbl, 0)
             else:
                 mid = QVBoxLayout()
                 mid.setSpacing(3)
                 h_lbl = label("")
-                h_lbl.setStyleSheet("font-size: 17px; font-weight: 700; color: #1C3125;")
+                h_lbl.setStyleSheet("font-size: 16px; font-weight: 800; color: #0F2B23;")
                 b_lbl = label("")
-                b_lbl.setStyleSheet("font-size: 15px; color: #3D5245;")
+                b_lbl.setStyleSheet("font-size: 14px; color: #36574E;")
                 f_lbl = label("", "caption")
                 mid.addWidget(h_lbl)
                 mid.addWidget(b_lbl)
                 mid.addWidget(f_lbl)
                 outer.addLayout(mid, 1)
 
+            badge_wrap = QFrame()
+            badge_wrap.setProperty("pill", True)
+            bw_l = QHBoxLayout(badge_wrap)
+            bw_l.setContentsMargins(9, 3, 11, 3)
+            bw_l.setSpacing(5)
+            badge_ico = QLabel()
+            badge_ico.setFixedSize(15, 15)
+            badge_ico.setPixmap(icon_pixmap("check_filled", color="#12B86A", size=15))
+            badge_ico.hide()
             badge_lbl = label("", "caption")
             badge_lbl.setWordWrap(False)
-            badge_lbl.setProperty("pill", True)
-            badge_lbl.hide()
-            outer.addWidget(badge_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+            badge_lbl.setStyleSheet("font-size: 13px; font-weight: 700; color: #0E5C3E; background: transparent;")
+            bw_l.addWidget(badge_ico)
+            bw_l.addWidget(badge_lbl)
+            badge_wrap.hide()
+            outer.addWidget(badge_wrap, 0, Qt.AlignmentFlag.AlignVCenter)
 
             self.layout.addWidget(card)
-            self._pool.append((card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl))
+            self._pool.append((card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_wrap, badge_ico, badge_lbl))
 
         for idx, (title, body, foot, tone, badge, ico) in enumerate(normalized):
-            card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_lbl = self._pool[idx]
-            stripe = STRIPE_COLORS.get(tone, "#38915E")
-            bar.setStyleSheet(f"background: {stripe}; border-radius: 4.5px;")
+            card, bar, ico_lbl, h_lbl, b_lbl, f_lbl, badge_wrap, badge_ico, badge_lbl = self._pool[idx]
+            stripe = STRIPE_COLORS.get(tone, "#0FCF66")
+            bar.setStyleSheet(f"background: {stripe}; border-radius: 4px;")
             if ico and not self._inline_rows:
                 px = asset_pixmap(ico, 30)
                 if not px.isNull():
@@ -346,13 +381,24 @@ class HistoryList(QWidget):
             f_lbl.setText(foot)
             f_lbl.setVisible(bool(foot))
             if badge:
+                is_complete = badge == "记录完整"
+                badge_ico.setVisible(is_complete)
                 badge_lbl.setText(badge)
-                pill_tone = "normal" if badge == "记录完整" else ("cold" if tone == "cleared" else tone)
-                badge_lbl.setProperty("tone", pill_tone)
-                repolish(badge_lbl)
-                badge_lbl.show()
+                pill_tone = "normal" if is_complete else ("cold" if tone == "cleared" else tone)
+                fg_map = {
+                    "normal": "#0E5C3E",
+                    "aqua": "#0A5D68",
+                    "cold": "#164F84",
+                    "hot": "#9E4315",
+                    "fault": "#A62830",
+                    "offline": "#4A615A",
+                }
+                badge_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {fg_map.get(pill_tone, '#0E5C3E')}; background: transparent;")
+                badge_wrap.setProperty("tone", pill_tone)
+                repolish(badge_wrap)
+                badge_wrap.show()
             else:
-                badge_lbl.hide()
+                badge_wrap.hide()
             card.show()
         for idx in range(len(normalized), len(self._pool)):
             self._pool[idx][0].hide()

@@ -1,4 +1,4 @@
-"""CareBloom V3.2 tactile widgets: A3 3-Jade-Drop Guard with Tide Progress & A4 Interactive S1-S4 Key Guide."""
+"""CareBloom V4.0 luminous glass widgets: 3-Crystal-Drop Guard with Tide Progress & Interactive S1-S4 Key Guide."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt
@@ -18,7 +18,7 @@ class RetryRoundGauge(WarmGlassCard):
     """Visual 3-attempt watering round gauge (A3 exact 1:1) distinguishing '3/3 cooldown' from actual retry_lock."""
 
     def __init__(self, parent=None):
-        super().__init__(parent, clickable=False, radius=22)
+        super().__init__(parent, clickable=False, radius=24, tint="bento_aqua")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
@@ -26,13 +26,15 @@ class RetryRoundGauge(WarmGlassCard):
         top = QHBoxLayout()
         top.setSpacing(10)
         ico = QLabel()
-        ico.setFixedSize(26, 26)
-        px = asset_pixmap("nav_care", 26)
+        ico.setFixedSize(28, 28)
+        px = asset_pixmap("v4_nav_care", 28)
+        if px.isNull():
+            px = asset_pixmap("nav_care", 28)
         if not px.isNull():
             ico.setPixmap(px)
         top.addWidget(ico)
         self.heading = label("本轮补水与吸收守护", "heading")
-        self.heading.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3125;")
+        self.heading.setStyleSheet("font-size: 19px; font-weight: 800; color: #0F2B23;")
         top.addWidget(self.heading, 1)
         self.badge = label("状态未知", "secondary")
         self.badge.setWordWrap(False)
@@ -52,7 +54,7 @@ class RetryRoundGauge(WarmGlassCard):
 
         self.summary = label("本轮补水次数：未知；等待时间：未知", "secondary")
         self.summary.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.summary.setStyleSheet("font-size: 15px; font-weight: 600; color: #3D5245;")
+        self.summary.setStyleSheet("font-size: 14px; font-weight: 700; color: #2D4E45;")
         layout.addWidget(self.summary)
 
     def set_reduce_motion(self, enabled: bool) -> None:
@@ -139,36 +141,38 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
     ]
 
     def __init__(self, parent=None):
-        super().__init__(parent, clickable=False, radius=24)
+        super().__init__(parent, clickable=False, radius=24, tint="glass_white")
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(4, 3, 22, 5)
+        outer.setContentsMargins(6, 5, 22, 6)
         outer.setSpacing(18)
 
-        # Left full-height sunlit celadon planter with clickable S1-S4 buttons right on the pot belly (A4 exact!)
+        # Left sunlit celadon planter with clickable S1-S4 buttons right on the pot belly
         self.pot_diagram = BotanicalCareScene(pot_buttons=True)
         self.pot_diagram.key_clicked.connect(self.select_key)
         outer.addWidget(self.pot_diagram, 0)
 
-        # Right interactive 4-keycap row + sleek sage explanation strip
+        # Right interactive 4-keycap row + sleek frosted emerald explanation strip
         right = QVBoxLayout()
         right.setContentsMargins(0, 14, 0, 14)
-        right.setSpacing(14)
+        right.setSpacing(12)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(10)
         leaf_ico = QLabel()
-        leaf_ico.setFixedSize(26, 26)
-        lpx = asset_pixmap("step_detect", 26)
+        leaf_ico.setFixedSize(28, 28)
+        lpx = asset_pixmap("v4_stat_soil", 28)
+        if lpx.isNull():
+            lpx = asset_pixmap("step_detect", 28)
         if not lpx.isNull():
             leaf_ico.setPixmap(lpx)
         hdr.addWidget(leaf_ico)
         title = label("花盆实体按键图解", "heading")
-        title.setStyleSheet("font-size: 24px; font-weight: 700; color: #1C3125;")
+        title.setStyleSheet("font-size: 22px; font-weight: 800; color: #0F2B23;")
         hdr.addWidget(title, 1)
-        note_pill = label("仅操作图解 · 遥控请点顶栏蓝牙", "caption")
+        note_pill = label("仅操作图解 · 遥控请点左侧蓝牙", "caption")
         note_pill.setWordWrap(False)
         note_pill.setProperty("pill", True)
-        note_pill.setProperty("tone", "normal")
+        note_pill.setProperty("tone", "aqua")
         hdr.addWidget(note_pill)
         right.addLayout(hdr)
 
@@ -209,15 +213,15 @@ class PhysicalKeyGuideWidget(WarmGlassCard):
         vdiv = QFrame()
         vdiv.setFrameShape(QFrame.Shape.VLine)
         vdiv.setFixedHeight(38)
-        vdiv.setStyleSheet("color: #CADAC4;")
+        vdiv.setStyleSheet("color: rgba(120, 200, 180, 160);")
         d_row.addWidget(vdiv)
 
         d_txt = QVBoxLayout()
         d_txt.setSpacing(4)
         self.detail_title = label("")
-        self.detail_title.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3426;")
+        self.detail_title.setStyleSheet("font-size: 18px; font-weight: 800; color: #0F2B23;")
         self.detail_body = label("", "secondary")
-        self.detail_body.setStyleSheet("font-size: 15px; color: #364B3E;")
+        self.detail_body.setStyleSheet("font-size: 14px; color: #2D4E45;")
         d_txt.addWidget(self.detail_title)
         d_txt.addWidget(self.detail_body)
         d_row.addLayout(d_txt, 1)

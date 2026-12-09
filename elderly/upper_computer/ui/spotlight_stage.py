@@ -1,5 +1,25 @@
-"""CareBloom V3.2 Horizon Spotlight Carousel Stage — 1:1 A1 & A2 match + layered glass & fluid micro-interactions."""
+"""CareBloom V4.0 Dense Asymmetric Pastel Bento HomePage — 1:1 visual replication of V4-1 with zero wasted voids.
+
+Architecture (3-Tier Asymmetric Bento + Click-to-Focus Spotlight):
+- Top Tier (Open-Air directly on 汤圆十里 aurora mesh):
+    * Left (~72%): Bold Chinese conclusion headline + luminous mint status capsule + subtle focus dots,
+      stacked tightly above interactive TimelineNodesBar (real recorded events/samples only; honest empty track when offline).
+    * Right (~28%): 2 luminous square glass Quick-Action Bento Tiles ('实时连接' aqua + '蓝牙实体遥控' cream-lavender).
+- Board 0 (Default Panoramic Dense Bento — exact V4-1!):
+    * Middle Hero Row (3 asymmetric pastel-gradient Bento cards, ratio 37 : 33 : 30):
+        1. Left Hero (#CFFFBD -> #B9DFFF): 3D Bloom Plant + sunlit garden beams + floating frosted '下一步' action strip.
+        2. Center Hero (#FFEAE1 -> #B6FAFF): Glowing sunrise + 5x7 Luminous Emerald Dot-Matrix Temperature (Per-Dot Stagger Diff)
+           + safety range subtitle + 15-dot comfort scale.
+        3. Right Hero (#ACFFF1 -> #FFDCDC): '本轮补水守护' + 3 translucent crystal-aqua teardrop orbs + vibrant tide bar + soil note.
+    * Bottom Dense Row (ratio 56 : 44, zero dead space):
+        - Left: 4 crisp frosted white glass Condition Tiles (土壤状态 + sparkline | 温控保护 + equalizer | 养护节律 + dots | 今日监测 + sparkline).
+        - Right: '今日温润曲线' glass card with '曲线 | 日记' segmented switch (STRICTLY '温度 (°C)' & '土壤原始 ADC', zero fake curves!).
+- Boards 1, 2, 3 (Optional Click-to-Focus Expanded Detail Views inside board_stack, exception-first auto-lock to Board 0).
+"""
 from __future__ import annotations
+
+from datetime import datetime, timezone
+import math
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter
@@ -10,17 +30,17 @@ from PySide6.QtWidgets import (
 
 from services.care_state import SOIL_NAMES, TEMP_STATUS, interpret
 from ui.assets import asset_pixmap
-from ui.components import TactileCeramicButton, duration, glyph_icon, icon_pixmap, label, local_time
+from ui.components import HistoryList, TactileCeramicButton, duration, glyph_icon, icon_pixmap, label, local_time
 from ui.gauges import (
-    StepGlassCard, ThreeJadeDropsBar, TideProgressBar, WarmDualTrendPreview, WarmGlassCard,
-    WarmSparklineWidget, WarmTempArcGauge,
+    DotMatrixTempWidget, MiniEqualizerBars, StepGlassCard, ThreeJadeDropsBar, TideProgressBar,
+    TimelineNodesBar, WarmDualTrendPreview, WarmGlassCard, WarmSparklineWidget, WarmTempArcGauge,
 )
 from ui.plant_scene import BotanicalCareScene
 from ui.theme import repolish
 
 
 class _CarouselDots(QWidget):
-    """P.p #20 Swimming Pill Pagination — active Bamboo Jade capsule glides & morphs smoothly, clickable."""
+    """Swimming Pill Pagination (P.p #20) — clickable compact pills to switch panoramic/focus boards."""
 
     dot_clicked = Signal(int)
 
@@ -33,11 +53,11 @@ class _CarouselDots(QWidget):
         self._start_weights = list(self._weights)
         self._target_weights = list(self._weights)
         self._rects: list[QRectF] = []
-        self.setFixedSize(122, 18)
+        self.setFixedSize(98, 16)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(260)
+        self._anim.setDuration(250)
         self._anim.setEasingCurve(QEasingCurve.Type.OutQuart)
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
@@ -65,9 +85,7 @@ class _CarouselDots(QWidget):
 
     def _on_anim(self, val) -> None:
         t = float(val)
-        self._weights = [
-            s + (e - s) * t for s, e in zip(self._start_weights, self._target_weights)
-        ]
+        self._weights = [s + (e - s) * t for s, e in zip(self._start_weights, self._target_weights)]
         self.update()
 
     def mouseReleaseEvent(self, event) -> None:
@@ -89,37 +107,31 @@ class _CarouselDots(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         x = 2.0
         self._rects = []
-        c_off = QColor("#E3DAC9")
-        c_on = QColor("#2D7350")
+        c_off = QColor(180, 212, 206, 175)
+        c_on = QColor("#11B472")
         for i in range(self._count):
             wt = max(0.0, min(1.0, self._weights[i]))
-            w = 17.0 + 22.0 * wt
+            w = 13.0 + 18.0 * wt
             col = QColor(
                 int(c_off.red() + (c_on.red() - c_off.red()) * wt),
                 int(c_off.green() + (c_on.green() - c_off.green()) * wt),
                 int(c_off.blue() + (c_on.blue() - c_off.blue()) * wt),
             )
-            rect = QRectF(x, 4.5, w, 9.0)
+            rect = QRectF(x, 4.0, w, 8.0)
             self._rects.append(rect)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(col)
-            p.drawRoundedRect(rect, 4.5, 4.5)
-            if wt > 0.35:
-                sheen = QLinearGradient(rect.left(), rect.top(), rect.left(), rect.center().y())
-                sheen.setColorAt(0.0, QColor(255, 255, 255, int(92 * wt)))
-                sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-                p.setBrush(sheen)
-                p.drawRoundedRect(rect.adjusted(1.0, 0.5, -1.0, -4.5), 2.5, 2.5)
-            x += w + 7.0
+            p.drawRoundedRect(rect, 4.0, 4.0)
+            x += w + 6.0
         p.end()
 
 
 class _FiveMiniDots(QWidget):
-    """5-dot rhythm micro-indicator on Carousel Card 3 (matches A1/A2)."""
+    """V4-1 Bottom-Left Tile 3 crisp emerald progress dots."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(74, 14)
+        self.setFixedHeight(26)
         self._phase = -1
         self._paused = True
 
@@ -129,29 +141,35 @@ class _FiveMiniDots(QWidget):
         self.update()
 
     def paintEvent(self, _event) -> None:
-        from PySide6.QtCore import QRectF
-        from PySide6.QtGui import QColor, QPainter
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        for i in range(5):
+        n = 7
+        w, h = float(self.width()), float(self.height())
+        step = min(16.0, (w - 16.0) / max(1, n - 1))
+        sx = (w - step * (n - 1)) * 0.5
+        cy = h * 0.52
+        # Map 5 care phases smoothly onto 7 crisp visual dots
+        filled_n = 0 if (self._paused or self._phase < 0) else min(n, int(round((self._phase + 1) * (n / 5.0))))
+        for i in range(n):
+            cx = sx + i * step
             if self._paused or self._phase < 0:
-                col = QColor("#D5CFC3")
-            elif i == self._phase:
-                col = QColor("#2E7351")
-            elif i < self._phase:
-                col = QColor("#8BC09A")
+                col = QColor("#C6DCD6")
+            elif i < filled_n:
+                col = QColor("#18C76A")
             else:
-                col = QColor("#E5DFD2")
+                col = QColor("#D5E6E1")
             p.setBrush(col)
-            p.drawEllipse(QRectF(2.0 + i * 14.0, 2.5, 9.0, 9.0))
+            p.drawEllipse(QRectF(cx - 4.2, cy - 4.2, 8.4, 8.4))
         p.end()
 
 
-def _icon_label(asset_name: str, size: int = 24) -> QLabel:
+def _icon_label(asset_name: str, size: int = 24, *, fallback_glyph: str = "", color: str = "#11A86E") -> QLabel:
     lbl = QLabel()
     lbl.setFixedSize(size, size)
     px = asset_pixmap(asset_name, size)
+    if px.isNull() and fallback_glyph:
+        px = icon_pixmap(fallback_glyph, color=color, size=size)
     if not px.isNull():
         lbl.setPixmap(px)
     lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -159,11 +177,12 @@ def _icon_label(asset_name: str, size: int = 24) -> QLabel:
 
 
 class HorizonSpotlightHome(QWidget):
-    """CareBloom V3.1 HomePage reproducing A1 & A2 1:1 with honest live/empty states."""
+    """CareBloom V4.0 Dense 3-Tier Asymmetric Pastel Bento HomePage (1:1 V4-1 match + interactive focus boards)."""
 
     remote_drawer_requested = Signal()
+    connect_requested = Signal()
 
-    BOARD_NAMES = ("此刻安康", "温润体感", "养护节律", "补水守护")
+    BOARD_NAMES = ("全景总览", "温润体感", "养护节律", "补水守护")
     STEP_DEFS = (
         ("step_detect", "1 检测植物", "读取温湿"),
         ("step_dry_confirm", "2 确认干燥", "持续 10 秒"),
@@ -175,359 +194,463 @@ class HorizonSpotlightHome(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._active_board = 0
-        self._pinned = False
+        self._pinned = True  # Default serene panoramic Bento stays focused unless user toggles rotation
         self._paused_by_user = False
         self._locked_by_alert = True
         self._hovered_stage = False
         self._reduce_motion = False
         self._online = False
-        self._trend_expanded = False
+        self._trend_expanded = True
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(14)
+        root.setSpacing(12)
 
-        # ==================== 1. UPPER HORIZON SPOTLIGHT CARD (A1/A2 Hero) ====================
-        self.status_panel = WarmGlassCard(clickable=False, radius=24, glass_level="hero")
-        self.status_panel.setProperty("role", "status")
-        self.status_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        stage_outer = QVBoxLayout(self.status_panel)
-        stage_outer.setContentsMargins(4, 3, 4, 5)
-        stage_outer.setSpacing(0)
+        # ==================== 1. TOP TIER: OPEN-AIR HEADLINE + TIMELINE + 2 QUICK TILES (Exact V4-1!) ====================
+        top_row = QHBoxLayout()
+        top_row.setSpacing(14)
 
-        # Shared Carousel Control Bar widget — dynamically placed in Board 0 right-column (A1) OR full-top on Boards 1..3 (A2)!
-        self._carousel_bar = WarmGlassCard(clickable=False, radius=22, glass_level="chip")
-        self._carousel_bar.setFixedHeight(48)
-        cb_row = QHBoxLayout(self._carousel_bar)
-        cb_row.setContentsMargins(16, 4, 9, 5)
-        cb_row.setSpacing(10)
+        top_left = QVBoxLayout()
+        top_left.setContentsMargins(4, 2, 0, 0)
+        top_left.setSpacing(6)
+
+        hdr_line = QHBoxLayout()
+        hdr_line.setSpacing(12)
+        self.title = label("暂时无法获取设备数据，当前状态未知。", "stateTitle")
+        self.title.setAccessibleName("当前养护结论")
+        hdr_line.addWidget(self.title, 0)
+
+        # Luminous pastel status capsule right next to headline (V4-1 exact!)
+        self._hero_pill_frame = QFrame()
+        self._hero_pill_frame.setProperty("role", "heroStatusPill")
+        self._hero_pill_frame.setProperty("tone", "offline")
+        hp_l = QHBoxLayout(self._hero_pill_frame)
+        hp_l.setContentsMargins(11, 3, 14, 3)
+        hp_l.setSpacing(6)
+        self.status_icon = QLabel()
+        self.status_icon.setFixedSize(18, 18)
+        self.status_icon.setPixmap(icon_pixmap("leaf", "#10A86D", 18))
+        self.status_badge = label("当前未知", "secondary")
+        self.status_badge.setWordWrap(False)
+        self.status_badge.setStyleSheet("font-size: 14px; font-weight: 700; color: #3D5A52;")
+        hp_l.addWidget(self.status_icon)
+        hp_l.addWidget(self.status_badge)
+        hdr_line.addWidget(self._hero_pill_frame, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_line.addStretch(1)
+
+        # Subtle compact Focus Switcher dots neatly tucked on far right of headline
         self._dots = _CarouselDots(4)
+        self._dots.setToolTip("切换全景总览 / 单项放大聚焦")
         self._dots.dot_clicked.connect(self._on_card_clicked)
-        cb_row.addWidget(self._dots)
-        self._carousel_lbl = label("养心看板轮播 · 1/4", "secondary")
-        self._carousel_lbl.setWordWrap(False)
-        self._carousel_lbl.setStyleSheet("font-size: 14px; font-weight: 600; color: #4A5E51;")
-        cb_row.addWidget(self._carousel_lbl)
-        cb_row.addStretch(1)
+        hdr_line.addWidget(self._dots, 0, Qt.AlignmentFlag.AlignVCenter)
+        top_left.addLayout(hdr_line)
 
-        self.pause_carousel_btn = TactileCeramicButton("")
-        self.pause_carousel_btn.setProperty("role", "iconCircle")
-        self.pause_carousel_btn.setIcon(glyph_icon("pause", "#2A4336", 15))
-        self.pause_carousel_btn.setIconSize(QSize(15, 15))
-        self.pause_carousel_btn.setCheckable(True)
-        self.pause_carousel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.pause_carousel_btn.setToolTip("暂停或恢复看板轮播")
-        self.pause_carousel_btn.setAccessibleName("暂停或恢复养心看板轮播")
-        self.pause_carousel_btn.toggled.connect(self._toggle_pause_carousel)
+        # Interactive Timeline Stems & Nodes Bar directly under headline!
+        self.timeline = TimelineNodesBar()
+        top_left.addWidget(self.timeline)
+        top_row.addLayout(top_left, 75)
 
-        self.pin_carousel_btn = TactileCeramicButton("")
-        self.pin_carousel_btn.setProperty("role", "iconCircle")
-        self.pin_carousel_btn.setIcon(glyph_icon("pin", "#2A4336", 15))
-        self.pin_carousel_btn.setIconSize(QSize(15, 15))
-        self.pin_carousel_btn.setCheckable(True)
-        self.pin_carousel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.pin_carousel_btn.setToolTip("钉选当前放大的看板")
-        self.pin_carousel_btn.setAccessibleName("钉选当前看板")
-        self.pin_carousel_btn.toggled.connect(self._toggle_pin_carousel)
+        # Top-Right 2 Square Luminous Glass Quick-Action Bento Tiles (Exact V4-1!)
+        quick_row = QHBoxLayout()
+        quick_row.setSpacing(12)
 
-        cb_row.addWidget(self.pause_carousel_btn)
-        cb_row.addWidget(self.pin_carousel_btn)
+        self.quick_connect_tile = WarmGlassCard(clickable=True, radius=24, tint="bento_connect")
+        self.quick_connect_tile.setMinimumSize(116, 118)
+        self.quick_connect_tile.setMaximumHeight(134)
+        self.quick_connect_tile.clicked.connect(self.connect_requested.emit)
+        qc_l = QVBoxLayout(self.quick_connect_tile)
+        qc_l.setContentsMargins(10, 12, 10, 12)
+        qc_l.setSpacing(6)
+        qc_l.addStretch(1)
+        self._qc_ico = _icon_label("v4_act_connect", 44, fallback_glyph="wifi", color="#0FB8A2")
+        qc_l.addWidget(self._qc_ico, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._qc_lbl = label("连接设备")
+        self._qc_lbl.setWordWrap(False)
+        self._qc_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._qc_lbl.setStyleSheet("font-size: 15px; font-weight: 800; color: #0E332A;")
+        qc_l.addWidget(self._qc_lbl)
+        qc_l.addStretch(1)
 
-        # Top carousel host for Boards 1..3 (hidden when Board 0 hosts carousel bar inside its right column!)
-        self._top_bar_host = QWidget()
-        self._top_bar_layout = QVBoxLayout(self._top_bar_host)
-        self._top_bar_layout.setContentsMargins(18, 12, 18, 0)
-        self._top_bar_layout.setSpacing(0)
-        stage_outer.addWidget(self._top_bar_host)
+        self.quick_bt_tile = WarmGlassCard(clickable=True, radius=24, tint="bento_bt")
+        self.quick_bt_tile.setMinimumSize(116, 118)
+        self.quick_bt_tile.setMaximumHeight(134)
+        self.quick_bt_tile.clicked.connect(self.remote_drawer_requested.emit)
+        qb_l = QVBoxLayout(self.quick_bt_tile)
+        qb_l.setContentsMargins(10, 12, 10, 12)
+        qb_l.setSpacing(6)
+        qb_l.addStretch(1)
+        qb_l.addWidget(_icon_label("v4_act_bluetooth", 44, fallback_glyph="bluetooth", color="#6C5CE7"), 0, Qt.AlignmentFlag.AlignHCenter)
+        qb_lbl = label("蓝牙实体遥控")
+        qb_lbl.setWordWrap(False)
+        qb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        qb_lbl.setStyleSheet("font-size: 15px; font-weight: 800; color: #1E2448;")
+        qb_l.addWidget(qb_lbl)
+        qb_l.addStretch(1)
 
-        # Stacked Spotlight Boards with OutQuart fluid crossfade
+        quick_row.addWidget(self.quick_connect_tile, 1)
+        quick_row.addWidget(self.quick_bt_tile, 1)
+        top_row.addLayout(quick_row, 25)
+        root.addLayout(top_row, 0)
+
+        # ==================== 2. MAIN BENTO & FOCUS STACK ====================
         self.board_stack = QStackedWidget()
         self.board_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._fade_effect = QGraphicsOpacityEffect(self.board_stack)
         self._fade_effect.setOpacity(1.0)
         self.board_stack.setGraphicsEffect(self._fade_effect)
         self._fade_anim = QPropertyAnimation(self._fade_effect, b"opacity", self)
-        self._fade_anim.setDuration(260)
+        self._fade_anim.setDuration(250)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
 
-        self._build_board_0_wellness()
+        # Compatibility dummy animations/buttons so any external hook works seamlessly
+        self._trend_opacity = QGraphicsOpacityEffect(self)
+        self._trend_opacity.setOpacity(1.0)
+        self._trend_anim = QPropertyAnimation(self._trend_opacity, b"opacity", self)
+        self._trend_anim.setDuration(180)
+        self.peek_toggle_btn = QPushButton("曲线")
+        self.peek_toggle_btn.setCheckable(True)
+        self.peek_toggle_btn.hide()
+
+        self._preview_cards: list[WarmGlassCard] = []
+        self._build_board_0_bento()
         self._build_board_1_climate()
         self._build_board_2_rhythm()
         self._build_board_3_guard()
-        stage_outer.addWidget(self.board_stack, 1)
-        root.addWidget(self.status_panel, 6)
+        root.addWidget(self.board_stack, 1)
 
-        # ==================== 2. MIDDLE HORIZONTAL 4-CARD CAROUSEL STRIP (A1/A2) ====================
-        self._strip_grid = QGridLayout()
-        self._strip_grid.setHorizontalSpacing(14)
-        self._strip_grid.setVerticalSpacing(10)
-        self._preview_cards: list[WarmGlassCard] = []
-        self._build_preview_strip()
-        root.addLayout(self._strip_grid, 0)
+        # Subtle auxiliary explanation/details banner (shown ONLY on alerts/faults so normal view stays pure V4-1!)
+        self.explanation = label("请先确认设备与电脑的蓝牙连接。", "secondary")
+        self.explanation.hide()
+        self.details = label("", "caption")
+        self.details.hide()
 
-        # ==================== 3. BOTTOM COLLAPSIBLE PEEK BAR & A2 DUAL TREND DRAWER ====================
-        self.peek_card = WarmGlassCard(clickable=False, radius=20)
-        peek_outer = QVBoxLayout(self.peek_card)
-        peek_outer.setContentsMargins(20, 12, 18, 14)
-        peek_outer.setSpacing(10)
+        # Hidden synced temperature QLabel for strict test compatibility (`window.home.temperature.text()`)
+        self.temperature = label("—", "temperature")
+        self.temperature.hide()
 
-        self._peek_bar_row = QWidget()
-        peek_row = QHBoxLayout(self._peek_bar_row)
-        peek_row.setContentsMargins(0, 0, 0, 0)
-        peek_row.setSpacing(14)
-        self.sparkline = WarmSparklineWidget()
-        peek_row.addWidget(self.sparkline, 0, Qt.AlignmentFlag.AlignVCenter)
-
-        div = QFrame()
-        div.setFrameShape(QFrame.Shape.VLine)
-        div.setStyleSheet("color: #E2DACB;")
-        div.setFixedHeight(26)
-        peek_row.addWidget(div)
-
-        self.latest = label("尚未收到可确认的设备事件。", "secondary")
-        self.latest.setStyleSheet("font-size: 16px; color: #2D4236; font-weight: 700;")
-        peek_row.addWidget(self.latest, 1)
-
-        self.peek_toggle_btn = TactileCeramicButton("展开趋势与日记")
-        self.peek_toggle_btn.setProperty("role", "utilPill")
-        self.peek_toggle_btn.setIcon(glyph_icon("chevron_up", "#2A4033", 15))
-        self.peek_toggle_btn.setIconSize(QSize(15, 15))
-        self.peek_toggle_btn.setCheckable(True)
-        self.peek_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.peek_toggle_btn.setAccessibleName("展开或收起首页趋势与养护日记")
-        self.peek_toggle_btn.toggled.connect(self._toggle_trend_drawer)
-        peek_row.addWidget(self.peek_toggle_btn)
-        peek_outer.addWidget(self._peek_bar_row)
-
-        # Collapsible A2-exact unified dual-curve trend drawer with smooth OutQuart reveal!
-        self.trend_drawer = QWidget()
-        self._trend_opacity = QGraphicsOpacityEffect(self.trend_drawer)
-        self._trend_opacity.setOpacity(1.0)
-        self.trend_drawer.setGraphicsEffect(self._trend_opacity)
-        self._trend_anim = QPropertyAnimation(self._trend_opacity, b"opacity", self)
-        self._trend_anim.setDuration(220)
-        self._trend_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
-        td_layout = QVBoxLayout(self.trend_drawer)
-        td_layout.setContentsMargins(0, 2, 0, 0)
-        td_layout.setSpacing(6)
-        td_hdr = QHBoxLayout()
-        td_hdr.setSpacing(10)
-        td_hdr.addWidget(_icon_label("act_motion", 24))
-        td_title = label("今日温润趋势", "heading")
-        td_title.setWordWrap(False)
-        td_title.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3125;")
-        td_hdr.addWidget(td_title)
-        td_pill = label("已记录时段", "caption")
-        td_pill.setWordWrap(False)
-        td_pill.setProperty("pill", True)
-        td_pill.setProperty("compactPill", True)
-        td_pill.setProperty("tone", "normal")
-        td_hdr.addWidget(td_pill)
-        td_hdr.addStretch(1)
-        self.latest_note = label("未连接时段保持断开，不虚构曲线", "caption")
-        self.latest_note.setWordWrap(False)
-        td_hdr.addWidget(self.latest_note)
-        td_layout.addLayout(td_hdr)
-
-        self.home_chart = WarmDualTrendPreview()
-        td_layout.addWidget(self.home_chart)
-        self.trend_drawer.hide()
-        peek_outer.addWidget(self.trend_drawer)
-        root.addWidget(self.peek_card, 0)
-
-        # Gentle 9-second elder-friendly auto-rotation timer
         self._carousel_timer = QTimer(self)
-        self._carousel_timer.setInterval(9000)
+        self._carousel_timer.setInterval(9500)
         self._carousel_timer.timeout.connect(self._auto_advance)
 
         self.set_active_board(0, animate=False)
-        self._place_preview_strip()
         self.set_snapshot(None, False)
 
-    # ---------- Board 0: 此刻安康总览 (A1 Exact 1:1 Layout!) ----------
-    def _build_board_0_wellness(self) -> None:
-        w = QWidget()
-        self.hero_grid = QGridLayout(w)
-        self.hero_grid.setContentsMargins(0, 0, 24, 0)
-        self.hero_grid.setHorizontalSpacing(22)
-        self.hero_grid.setVerticalSpacing(12)
+    # ---------- Board 0: V4-1 Panoramic Dense 3-Hero + 4-Tile + Chart Bento Grid! ----------
+    def _build_board_0_bento(self) -> None:
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(14)
 
-        # Left ~41% full-bleed morning sunlit celadon planter!
-        self.plant_scene = BotanicalCareScene()
+        # ===== MIDDLE HERO ROW: 3 ASYMMETRIC LUMINOUS BENTO CARDS (ratio 37 : 33 : 30) =====
+        self._hero_grid = QGridLayout()
+        self._hero_grid.setHorizontalSpacing(14)
+        self._hero_grid.setVerticalSpacing(12)
 
-        # Right ~59% structured column: carousel pill -> status pill -> 36px headline -> subtitle -> 下一步 -> 3 tall stat pills
-        self.hero_text_box = QWidget()
-        ht = QVBoxLayout(self.hero_text_box)
-        ht.setContentsMargins(0, 16, 0, 18)
-        ht.setSpacing(13)
+        # Hero 1 (Left): Lush 3D Plant in Sunlit Spring-Sky Gradient (#CFFFBD -> #B9DFFF) + Floating Action Strip!
+        self.plant_card = WarmGlassCard(clickable=False, radius=28, glass_level="hero", tint="bento_mint")
+        self.plant_card.setMinimumHeight(264)
+        p_l = QVBoxLayout(self.plant_card)
+        p_l.setContentsMargins(10, 8, 10, 14)
+        p_l.setSpacing(4)
+        self.plant_scene = BotanicalCareScene(hero_mode=True)
+        p_l.addWidget(self.plant_scene, 1)
 
-        self._b0_bar_host = QVBoxLayout()
-        self._b0_bar_host.setContentsMargins(0, 0, 0, 4)
-        ht.addLayout(self._b0_bar_host)
-
-        # Unified A1 hero status capsule hosting check/state icon INSIDE the sage glass pill!
-        badge_row = QHBoxLayout()
-        badge_row.setSpacing(0)
-        self._hero_pill_frame = QFrame()
-        self._hero_pill_frame.setProperty("role", "heroStatusPill")
-        self._hero_pill_frame.setProperty("tone", "offline")
-        hp_row = QHBoxLayout(self._hero_pill_frame)
-        hp_row.setContentsMargins(12, 4, 15, 4)
-        hp_row.setSpacing(8)
-        self.status_icon = QLabel()
-        self.status_icon.setFixedSize(20, 20)
-        self.status_icon.setPixmap(icon_pixmap("check_filled", color="#3A8E5F", size=20))
-        self.status_badge = label("当前未知", "secondary")
-        self.status_badge.setWordWrap(False)
-        self.status_badge.setStyleSheet("font-size: 16px; font-weight: 700; color: #4E5E53;")
-        hp_row.addWidget(self.status_icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        hp_row.addWidget(self.status_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        badge_row.addWidget(self._hero_pill_frame)
-        badge_row.addStretch(1)
-        ht.addLayout(badge_row)
-
-        self.title = label("暂时无法获取设备数据，当前状态未知。", "stateTitle")
-        self.title.setAccessibleName("当前养护结论")
-        ht.addWidget(self.title)
-
-        self.explanation = label("请先确认设备与电脑的蓝牙连接。", "secondary")
-        self.explanation.setStyleSheet("font-size: 18px; color: #526458;")
-        ht.addWidget(self.explanation)
-
-        # A1-exact olive-cream Next Step box with standalone rounded vertical green pill bar!
         self.action_box = QFrame()
         self.action_box.setProperty("role", "actionStripBox")
-        ab_row = QHBoxLayout(self.action_box)
-        ab_row.setContentsMargins(14, 12, 16, 12)
-        ab_row.setSpacing(14)
-        self._action_bar = QFrame()
-        self._action_bar.setFixedSize(7, 30)
-        self._action_bar.setStyleSheet("background: #2E7A52; border-radius: 3.5px;")
-        ab_row.addWidget(self._action_bar, 0, Qt.AlignmentFlag.AlignVCenter)
+        ab_l = QHBoxLayout(self.action_box)
+        ab_l.setContentsMargins(14, 9, 14, 9)
+        ab_l.setSpacing(9)
+        self._action_ico = QLabel()
+        self._action_ico.setFixedSize(20, 20)
+        self._action_ico.setPixmap(icon_pixmap("wind", "#11A86E", 20))
+        ab_l.addWidget(self._action_ico)
         self.action = label("下一步：检查设备供电与蓝牙连接。", "actionStrip")
-        ab_row.addWidget(self.action, 1)
-        ht.addWidget(self.action_box)
+        self.action.setWordWrap(False)
+        ab_l.addWidget(self.action, 1)
+        p_l.addWidget(self.action_box)
 
-        self.details = label("", "secondary")
-        self.details.setStyleSheet("font-size: 14px; color: #596A5E;")
-        self.details.hide()
-        ht.addWidget(self.details)
+        # Hero 2 (Center): Sunrise-Sky Gradient (#FFEAE1 -> #B6FAFF) + 5x7 Luminous Dot-Matrix Temp!
+        self.temp_hero_card = WarmGlassCard(clickable=True, radius=28, glass_level="hero", tint="bento_sunrise")
+        self.temp_hero_card.setMinimumHeight(264)
+        self.temp_hero_card.setToolTip("点击放大查看温润环境体感详情")
+        self.temp_hero_card.clicked.connect(lambda: self._on_card_clicked(1))
+        t_l = QVBoxLayout(self.temp_hero_card)
+        t_l.setContentsMargins(12, 12, 12, 12)
+        self.dot_temp = DotMatrixTempWidget()
+        t_l.addWidget(self.dot_temp, 1)
 
-        # 3 Large Elevated Porcelain Stat Pills evenly distributed across right column (exact A1!)
-        pills_row = QHBoxLayout()
-        pills_row.setSpacing(12)
-        self._b0_temp_chip, self._b0_temp_lbl = self._make_stat_chip("stat_temp", "—")
-        self._b0_soil_chip, self._b0_soil_lbl = self._make_stat_chip("stat_soil", "土壤未知")
-        self._b0_water_chip, self._b0_water_lbl = self._make_stat_chip("stat_watering", "本轮补水 —")
-        pills_row.addWidget(self._b0_temp_chip, 1)
-        pills_row.addWidget(self._b0_soil_chip, 1)
-        pills_row.addWidget(self._b0_water_chip, 1)
-        ht.addLayout(pills_row)
-        ht.addStretch(1)
+        # Hero 3 (Right): Crystal Aqua-Rose Gradient (#ACFFF1 -> #FFDCDC) + 3 Crystal Drops + Tide Bar!
+        self.guard_hero_card = WarmGlassCard(clickable=True, radius=28, glass_level="hero", tint="bento_aqua")
+        self.guard_hero_card.setMinimumHeight(264)
+        self.guard_hero_card.setToolTip("点击放大查看本轮补水与吸收守护详情")
+        self.guard_hero_card.clicked.connect(lambda: self._on_card_clicked(3))
+        g_l = QVBoxLayout(self.guard_hero_card)
+        g_l.setContentsMargins(16, 16, 16, 16)
+        g_l.setSpacing(10)
 
-        self._place_hero()
-        self.board_stack.addWidget(w)
+        gh_row = QHBoxLayout()
+        gh_row.setSpacing(8)
+        gh_row.addWidget(_icon_label("v4_nav_care", 24, fallback_glyph="watering", color="#18B8C8"))
+        gh_t = label("本轮补水守护", "heading")
+        gh_t.setStyleSheet("font-size: 19px; font-weight: 800; color: #0F2E27;")
+        gh_row.addWidget(gh_t, 1)
+        g_l.addLayout(gh_row)
 
-    def _make_stat_chip(self, icon_name: str, initial_text: str) -> tuple[WarmGlassCard, QLabel]:
-        chip = WarmGlassCard(clickable=False, radius=18, glass_level="chip")
-        chip.setMinimumHeight(56)
-        hl = QHBoxLayout(chip)
-        hl.setContentsMargins(14, 8, 14, 10)
-        hl.setSpacing(9)
-        hl.addStretch(1)
-        hl.addWidget(_icon_label(icon_name, 28))
-        txt = label(initial_text)
-        txt.setWordWrap(False)
-        txt.setStyleSheet("font-size: 17px; font-weight: 700; color: #203428;")
-        hl.addWidget(txt)
-        hl.addStretch(1)
-        return chip, txt
+        self._hero_drops = ThreeJadeDropsBar(compact=True)
+        g_l.addWidget(self._hero_drops, 1)
 
-    # ---------- Board 1: 温润环境体感 (A2 Exact 1:1 Layout!) ----------
+        self._hero_tide = TideProgressBar()
+        self._hero_tide.setRange(0, 600)
+        self._hero_tide.setValue(0)
+        self._hero_tide.setFixedHeight(14)
+        g_l.addWidget(self._hero_tide)
+
+        soil_foot = QHBoxLayout()
+        soil_foot.setSpacing(6)
+        soil_foot.addStretch(1)
+        soil_foot.addWidget(_icon_label("v4_stat_soil", 20, fallback_glyph="leaf", color="#14A86B"))
+        self._hero_soil_foot = label("土壤未知 · 当前未连接")
+        self._hero_soil_foot.setWordWrap(False)
+        self._hero_soil_foot.setStyleSheet("font-size: 15px; font-weight: 700; color: #163B32;")
+        soil_foot.addWidget(self._hero_soil_foot)
+        soil_foot.addStretch(1)
+        g_l.addLayout(soil_foot)
+
+        self._place_hero_row()
+        v.addLayout(self._hero_grid, 55)
+
+        # ===== BOTTOM DENSE ROW: 4 CONDITION TILES (56%) + DUAL-CURVE/DIARY CARD (44%) =====
+        self._bottom_grid = QGridLayout()
+        self._bottom_grid.setHorizontalSpacing(14)
+        self._bottom_grid.setVerticalSpacing(12)
+
+        # Bottom-Left 4 Frosted White Glass Condition Tiles (exact V4-1!)
+        self._cond_wrap = QWidget()
+        self._cond_grid = QGridLayout(self._cond_wrap)
+        self._cond_grid.setContentsMargins(0, 0, 0, 0)
+        self._cond_grid.setHorizontalSpacing(11)
+        self._cond_grid.setVerticalSpacing(10)
+
+        # Tile 0: 土壤状态 + Real Sparkline
+        c0 = WarmGlassCard(clickable=True, radius=24, tint="glass_white")
+        c0.setMinimumHeight(184)
+        c0.clicked.connect(lambda: self._on_card_clicked(1))
+        c0_l = QVBoxLayout(c0)
+        c0_l.setContentsMargins(14, 14, 14, 14)
+        c0_l.setSpacing(6)
+        r0 = QHBoxLayout()
+        r0.addWidget(_icon_label("v4_stat_soil", 26, fallback_glyph="leaf", color="#14A86B"))
+        r0.addStretch(1)
+        self._t0_pill = label("未知", "caption")
+        self._t0_pill.setWordWrap(False)
+        self._t0_pill.setProperty("pill", True)
+        self._t0_pill.setProperty("compactPill", True)
+        self._t0_pill.setProperty("tone", "offline")
+        r0.addWidget(self._t0_pill)
+        c0_l.addLayout(r0)
+        c0_l.addWidget(label("土壤状态", "caption"))
+        self._t0_val = label("未知", "metricNum")
+        self._t0_val.setWordWrap(False)
+        c0_l.addWidget(self._t0_val)
+        c0_l.addStretch(1)
+        self.sparkline = WarmSparklineWidget(height=34)
+        c0_l.addWidget(self.sparkline)
+
+        # Tile 1: 温控保护 + Equalizer Bars
+        c1 = WarmGlassCard(clickable=True, radius=24, tint="glass_white")
+        c1.setMinimumHeight(184)
+        c1.clicked.connect(lambda: self._on_card_clicked(1))
+        c1_l = QVBoxLayout(c1)
+        c1_l.setContentsMargins(14, 14, 14, 14)
+        c1_l.setSpacing(6)
+        r1 = QHBoxLayout()
+        r1.addWidget(_icon_label("v4_stat_temp", 26, fallback_glyph="thermo_line", color="#11A86E"))
+        r1.addStretch(1)
+        self._t1_pill = label("未知", "caption")
+        self._t1_pill.setWordWrap(False)
+        self._t1_pill.setProperty("pill", True)
+        self._t1_pill.setProperty("compactPill", True)
+        self._t1_pill.setProperty("tone", "offline")
+        r1.addWidget(self._t1_pill)
+        c1_l.addLayout(r1)
+        c1_l.addWidget(label("温控保护", "caption"))
+        self._t1_val = label("未知", "metricNum")
+        self._t1_val.setWordWrap(False)
+        c1_l.addWidget(self._t1_val)
+        c1_l.addStretch(1)
+        self._eq_bars = MiniEqualizerBars()
+        c1_l.addWidget(self._eq_bars)
+
+        # Tile 2: 养护节律 + 7-Dot Progress
+        c2 = WarmGlassCard(clickable=True, radius=24, tint="glass_white")
+        c2.setMinimumHeight(184)
+        c2.clicked.connect(lambda: self._on_card_clicked(2))
+        c2_l = QVBoxLayout(c2)
+        c2_l.setContentsMargins(14, 14, 14, 14)
+        c2_l.setSpacing(6)
+        r2 = QHBoxLayout()
+        r2.addWidget(_icon_label("", 24, fallback_glyph="clock", color="#186D58"))
+        r2.addStretch(1)
+        self._t2_pill = label("未连接", "caption")
+        self._t2_pill.setWordWrap(False)
+        self._t2_pill.setProperty("pill", True)
+        self._t2_pill.setProperty("compactPill", True)
+        self._t2_pill.setProperty("tone", "offline")
+        r2.addWidget(self._t2_pill)
+        c2_l.addLayout(r2)
+        c2_l.addWidget(label("养护节律", "caption"))
+        self._t2_val = label("未连接", "metricNum")
+        self._t2_val.setWordWrap(False)
+        c2_l.addWidget(self._t2_val)
+        c2_l.addStretch(1)
+        self._c2_dots = _FiveMiniDots()
+        c2_l.addWidget(self._c2_dots)
+
+        # Tile 3: 今日监测 + Real Activity Sparkline
+        c3 = WarmGlassCard(clickable=True, radius=24, tint="glass_white")
+        c3.setMinimumHeight(184)
+        c3.clicked.connect(lambda: self._on_card_clicked(3))
+        c3_l = QVBoxLayout(c3)
+        c3_l.setContentsMargins(14, 14, 14, 14)
+        c3_l.setSpacing(6)
+        r3 = QHBoxLayout()
+        r3.addWidget(_icon_label("", 24, fallback_glyph="activity", color="#12A67E"))
+        r3.addStretch(1)
+        self._t3_pill = label("待记录", "caption")
+        self._t3_pill.setWordWrap(False)
+        self._t3_pill.setProperty("pill", True)
+        self._t3_pill.setProperty("compactPill", True)
+        self._t3_pill.setProperty("tone", "offline")
+        r3.addWidget(self._t3_pill)
+        c3_l.addLayout(r3)
+        c3_l.addWidget(label("今日监测", "caption"))
+        self._t3_val = label("0分", "metricNum")
+        self._t3_val.setWordWrap(False)
+        c3_l.addWidget(self._t3_val)
+        c3_l.addStretch(1)
+        self._mon_spark = WarmSparklineWidget(height=34)
+        c3_l.addWidget(self._mon_spark)
+
+        self._preview_cards = [c0, c1, c2, c3]
+        self._place_cond_tiles()
+
+        # Bottom-Right: '今日温润曲线' Card with '曲线 | 日记' Segmented Switch (Exact V4-1!)
+        self.trend_card = WarmGlassCard(clickable=False, radius=24, tint="glass_white")
+        self.trend_card.setMinimumHeight(184)
+        tc_l = QVBoxLayout(self.trend_card)
+        tc_l.setContentsMargins(16, 13, 16, 12)
+        tc_l.setSpacing(6)
+
+        tc_hdr = QHBoxLayout()
+        tc_hdr.setSpacing(8)
+        tc_hdr.addWidget(_icon_label("", 22, fallback_glyph="trend", color="#11A86E"))
+        tc_title = label("今日温润曲线", "heading")
+        tc_title.setStyleSheet("font-size: 18px; font-weight: 800; color: #0F2B23;")
+        tc_hdr.addWidget(tc_title, 1)
+
+        seg_wrap = QFrame()
+        seg_wrap.setProperty("role", "segWrap")
+        sw_l = QHBoxLayout(seg_wrap)
+        sw_l.setContentsMargins(3, 3, 3, 3)
+        sw_l.setSpacing(2)
+        self._seg_chart_btn = TactileCeramicButton("曲线")
+        self._seg_chart_btn.setProperty("role", "segBtn")
+        self._seg_chart_btn.setCheckable(True)
+        self._seg_chart_btn.setChecked(True)
+        self._seg_diary_btn = TactileCeramicButton("日记")
+        self._seg_diary_btn.setProperty("role", "segBtn")
+        self._seg_diary_btn.setCheckable(True)
+        self._seg_chart_btn.clicked.connect(lambda: self._switch_trend_tab(0))
+        self._seg_diary_btn.clicked.connect(lambda: self._switch_trend_tab(1))
+        sw_l.addWidget(self._seg_chart_btn)
+        sw_l.addWidget(self._seg_diary_btn)
+        tc_hdr.addWidget(seg_wrap)
+        tc_l.addLayout(tc_hdr)
+
+        self._trend_stack = QStackedWidget()
+        self.home_chart = WarmDualTrendPreview(tall=False)
+        self._home_diary = HistoryList("今天已监测期间尚未收到可确认的设备事件。", inline_rows=False)
+        self._trend_stack.addWidget(self.home_chart)
+        self._trend_stack.addWidget(self._home_diary)
+        tc_l.addWidget(self._trend_stack, 1)
+
+        self._place_bottom_row()
+        v.addLayout(self._bottom_grid, 45)
+        self.board_stack.addWidget(page)
+
+    # ---------- Board 1: 温润体感聚焦 (Click-to-Focus Detail) ----------
     def _build_board_1_climate(self) -> None:
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        layout.setContentsMargins(24, 12, 24, 16)
-        layout.setSpacing(8)
+        card = WarmGlassCard(clickable=False, radius=28, tint="glass_white")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(12)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(12)
-        hdr_title = label("温润环境体感", "heading")
-        hdr_title.setStyleSheet("font-size: 26px; font-weight: 700; color: #1C3125;")
-        hdr.addWidget(hdr_title)
+        hdr.setSpacing(10)
+        hdr.addWidget(_icon_label("v4_stat_temp", 28))
+        hdr.addWidget(label("温润环境体感 · 详情聚焦", "heading"))
         self.temp_pill = label("等待数据", "secondary")
         self.temp_pill.setWordWrap(False)
         self.temp_pill.setProperty("pill", True)
         self.temp_pill.setProperty("tone", "offline")
         hdr.addWidget(self.temp_pill)
         hdr.addStretch(1)
+        back1 = TactileCeramicButton("返回全景总览")
+        back1.setProperty("role", "utilPill")
+        back1.clicked.connect(lambda: self.set_active_board(0, animate=True))
+        hdr.addWidget(back1)
         layout.addLayout(hdr)
 
         body = QHBoxLayout()
-        body.setSpacing(14)
-
-        # Left: Big Sunrise Temperature Comfort Arc
+        body.setSpacing(18)
         self.temp_arc = WarmTempArcGauge()
         body.addWidget(self.temp_arc, 5)
-
-        # Center: Large Synchronized 3D Potted Plant
         self.mini_plant = BotanicalCareScene(compact=True)
         body.addWidget(self.mini_plant, 3, Qt.AlignmentFlag.AlignCenter)
 
-        # Right: Oversized Chinese Soil State + Warm Confirm Pill + Calm Subtitle (exact A2!)
-        soil_box = QVBoxLayout()
-        soil_box.setSpacing(12)
-        soil_box.addStretch(1)
-        s_top = QHBoxLayout()
-        s_top.setSpacing(10)
-        s_top.addWidget(_icon_label("stat_soil", 46))
+        sbox = QVBoxLayout()
+        sbox.setSpacing(10)
+        sbox.addStretch(1)
         self.soil = label("土壤未知", "soil")
-        self.soil.setWordWrap(False)
-        s_top.addWidget(self.soil)
-        s_top.addStretch(1)
-        soil_box.addLayout(s_top)
-
+        sbox.addWidget(self.soil)
         self.soil_pill = label("当前未知", "secondary")
         self.soil_pill.setWordWrap(False)
         self.soil_pill.setProperty("pill", True)
-        self.soil_pill.setProperty("heroPill", True)
         self.soil_pill.setProperty("tone", "offline")
-        soil_box.addWidget(self.soil_pill, 0, Qt.AlignmentFlag.AlignLeft)
-
+        sbox.addWidget(self.soil_pill, 0, Qt.AlignmentFlag.AlignLeft)
         self.auto = label("自动养护状态：当前未知", "secondary")
-        self.auto.setStyleSheet("font-size: 15px; font-weight: 600; color: #364B3E;")
         self.temp_note = label("等待有效设备数据", "caption")
         self.soil_note = label("自动确认后将按保护限时补水（非含水率百分比）", "caption")
-        soil_box.addWidget(self.auto)
-        soil_box.addWidget(self.temp_note)
-        soil_box.addWidget(self.soil_note)
-        soil_box.addStretch(1)
-        body.addLayout(soil_box, 4)
-
-        # Hidden synced temperature QLabel for strict test compatibility (`window.home.temperature.text()`)
-        self.temperature = label("—", "temperature")
-        self.temperature.hide()
-
+        sbox.addWidget(self.auto)
+        sbox.addWidget(self.temp_note)
+        sbox.addWidget(self.soil_note)
+        sbox.addStretch(1)
+        body.addLayout(sbox, 4)
         layout.addLayout(body, 1)
-        self.board_stack.addWidget(w)
+        self.board_stack.addWidget(card)
 
-    # ---------- Board 2: 自动养护节律 (5-Step Spotlight) ----------
+    # ---------- Board 2: 五步节律聚焦 ----------
     def _build_board_2_rhythm(self) -> None:
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        layout.setContentsMargins(24, 12, 24, 16)
-        layout.setSpacing(12)
+        card = WarmGlassCard(clickable=False, radius=28, tint="glass_white")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(14)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(10)
-        hdr.addWidget(_icon_label("step_detect", 28))
-        hdr.addWidget(label("自动养护五步节律", "heading"))
-        hdr.addStretch(1)
+        hdr.addWidget(_icon_label("v4_nav_care", 28))
+        hdr.addWidget(label("自动养护五步节律 · 详情聚焦", "heading"))
         self._b2_phase_pill = label("当前状态未知", "secondary")
         self._b2_phase_pill.setWordWrap(False)
         self._b2_phase_pill.setProperty("pill", True)
         self._b2_phase_pill.setProperty("tone", "offline")
         hdr.addWidget(self._b2_phase_pill)
+        hdr.addStretch(1)
+        back2 = TactileCeramicButton("返回全景总览")
+        back2.setProperty("role", "utilPill")
+        back2.clicked.connect(lambda: self.set_active_board(0, animate=True))
+        hdr.addWidget(back2)
         layout.addLayout(hdr)
 
         self._b2_paused_banner = QFrame()
@@ -535,7 +658,7 @@ class HorizonSpotlightHome(QWidget):
         pb_l = QHBoxLayout(self._b2_paused_banner)
         pb_l.setContentsMargins(14, 8, 14, 8)
         self._b2_paused_lbl = label("当前处于保护或暂停状态，自动浇水步骤未运行。")
-        self._b2_paused_lbl.setStyleSheet("font-size: 15px; font-weight: 700; color: #80480D;")
+        self._b2_paused_lbl.setStyleSheet("font-size: 15px; font-weight: 700; color: #8A2C2E;")
         pb_l.addWidget(self._b2_paused_lbl)
         self._b2_paused_banner.hide()
         layout.addWidget(self._b2_paused_banner)
@@ -545,24 +668,24 @@ class HorizonSpotlightHome(QWidget):
         self._b2_steps: list[StepGlassCard] = []
         self._b2_checks: list[QLabel] = []
         for idx, (ico, title_s, sub_s) in enumerate(self.STEP_DEFS):
-            card = StepGlassCard(radius=20)
-            v = QVBoxLayout(card)
+            sc = StepGlassCard(radius=22)
+            v = QVBoxLayout(sc)
             v.setContentsMargins(12, 16, 12, 16)
             v.setSpacing(10)
             v.addStretch(1)
-            v.addWidget(_icon_label(ico, 58), 0, Qt.AlignmentFlag.AlignHCenter)
+            v.addWidget(_icon_label(ico, 56), 0, Qt.AlignmentFlag.AlignHCenter)
             trow = QHBoxLayout()
             trow.setSpacing(5)
             trow.addStretch(1)
             chk = QLabel()
             chk.setFixedSize(16, 16)
-            chk.setPixmap(icon_pixmap("check_filled", color="#489E68", size=16))
+            chk.setPixmap(icon_pixmap("check_filled", "#10B070", 16))
             chk.hide()
             self._b2_checks.append(chk)
-            trow.addWidget(chk, 0, Qt.AlignmentFlag.AlignVCenter)
+            trow.addWidget(chk)
             t = label(title_s)
             t.setWordWrap(False)
-            t.setStyleSheet("font-size: 17px; font-weight: 700; color: #1C3125;")
+            t.setStyleSheet("font-size: 17px; font-weight: 700; color: #0F2B23;")
             trow.addWidget(t)
             trow.addStretch(1)
             v.addLayout(trow)
@@ -570,356 +693,167 @@ class HorizonSpotlightHome(QWidget):
             s.setAlignment(Qt.AlignmentFlag.AlignCenter)
             v.addWidget(s)
             v.addStretch(1)
-            self._b2_steps.append(card)
-            steps_row.addWidget(card, 1)
+            self._b2_steps.append(sc)
+            steps_row.addWidget(sc, 1)
             if idx < len(self.STEP_DEFS) - 1:
                 arr = QLabel("→")
-                arr.setStyleSheet("color: #6EA580; font-size: 20px; font-weight: 700;")
+                arr.setStyleSheet("color: #20B89E; font-size: 20px; font-weight: 700;")
                 arr.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 steps_row.addWidget(arr, 0)
         layout.addLayout(steps_row, 1)
 
         self._b2_note = label("连接真实设备后同步展示当前自动养护阶段。", "secondary")
         layout.addWidget(self._b2_note)
-        self.board_stack.addWidget(w)
+        self.board_stack.addWidget(card)
 
-    # ---------- Board 3: 本轮补水守护 (3-Drop Guard Spotlight) ----------
+    # ---------- Board 3: 补水守护聚焦 ----------
     def _build_board_3_guard(self) -> None:
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        layout.setContentsMargins(24, 12, 24, 16)
-        layout.setSpacing(12)
+        card = WarmGlassCard(clickable=False, radius=28, tint="bento_aqua")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(14)
 
         hdr = QHBoxLayout()
         hdr.setSpacing(10)
-        hdr.addWidget(_icon_label("nav_care", 28))
-        hdr.addWidget(label("本轮补水与吸收守护", "heading"))
-        hdr.addStretch(1)
+        hdr.addWidget(_icon_label("v4_nav_care", 28))
+        hdr.addWidget(label("本轮补水与吸收守护 · 详情聚焦", "heading"))
         self._b3_badge = label("当前未知", "secondary")
         self._b3_badge.setWordWrap(False)
         self._b3_badge.setProperty("pill", True)
         self._b3_badge.setProperty("tone", "offline")
         hdr.addWidget(self._b3_badge)
+        hdr.addStretch(1)
+        back3 = TactileCeramicButton("返回全景总览")
+        back3.setProperty("role", "utilPill")
+        back3.clicked.connect(lambda: self.set_active_board(0, animate=True))
+        hdr.addWidget(back3)
         layout.addLayout(hdr)
 
         self._b3_drops = ThreeJadeDropsBar(compact=False)
         layout.addWidget(self._b3_drops)
-
         self._b3_cooldown_bar = TideProgressBar()
         self._b3_cooldown_bar.setRange(0, 600)
         self._b3_cooldown_bar.setValue(0)
-        self._b3_cooldown_bar.setFixedHeight(13)
+        self._b3_cooldown_bar.setFixedHeight(16)
         layout.addWidget(self._b3_cooldown_bar)
 
-        foot_row = QHBoxLayout()
+        foot = QHBoxLayout()
         self._b3_summary = label("本轮补水次数：未知；吸收等待：未知", "secondary")
-        foot_row.addWidget(self._b3_summary, 1)
+        foot.addWidget(self._b3_summary, 1)
         self._b3_today_pill = label("今日尚无记录", "secondary")
         self._b3_today_pill.setWordWrap(False)
         self._b3_today_pill.setProperty("pill", True)
         self._b3_today_pill.setProperty("tone", "offline")
-        foot_row.addWidget(self._b3_today_pill)
-        layout.addLayout(foot_row)
+        foot.addWidget(self._b3_today_pill)
+        layout.addLayout(foot)
         layout.addStretch(1)
+        self.board_stack.addWidget(card)
 
-        self.board_stack.addWidget(w)
+    def _switch_trend_tab(self, idx: int) -> None:
+        self._seg_chart_btn.setChecked(idx == 0)
+        self._seg_diary_btn.setChecked(idx == 1)
+        self._trend_stack.setCurrentIndex(idx)
 
-    # ---------- Middle Horizontal 4-Card Carousel Strip (A1/A2 exact plush cards!) ----------
-    def _build_preview_strip(self) -> None:
-        # Card 0: 此刻安康
-        c0 = WarmGlassCard(clickable=True, radius=20)
-        c0.setMinimumHeight(108)
-        c0.clicked.connect(lambda: self._on_card_clicked(0))
-        l0 = QHBoxLayout(c0)
-        l0.setContentsMargins(13, 12, 12, 14)
-        l0.setSpacing(10)
-        l0.addWidget(_icon_label("nav_home", 46))
-        v0 = QVBoxLayout()
-        v0.setSpacing(4)
-        t0_row = QHBoxLayout()
-        t0_row.addWidget(label("此刻安康", "secondary"))
-        t0_row.addStretch(1)
-        self._c0_tag = label("当前放大", "caption")
-        self._c0_tag.setWordWrap(False)
-        self._c0_tag.setProperty("pill", True)
-        self._c0_tag.setProperty("tone", "activeTag")
-        t0_row.addWidget(self._c0_tag)
-        v0.addLayout(t0_row)
-        self._c0_val = label("状态未知")
-        self._c0_val.setWordWrap(False)
-        self._c0_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
-        v0.addWidget(self._c0_val)
-        l0.addLayout(v0, 1)
-
-        # Card 1: 温润体感
-        c1 = WarmGlassCard(clickable=True, radius=20)
-        c1.setMinimumHeight(108)
-        c1.clicked.connect(lambda: self._on_card_clicked(1))
-        l1 = QHBoxLayout(c1)
-        l1.setContentsMargins(13, 12, 12, 14)
-        l1.setSpacing(10)
-        l1.addWidget(_icon_label("stat_temp", 46))
-        v1 = QVBoxLayout()
-        v1.setSpacing(4)
-        t1_row = QHBoxLayout()
-        t1_row.addWidget(label("温润体感", "secondary"))
-        t1_row.addStretch(1)
-        self._c1_tag = label("当前放大", "caption")
-        self._c1_tag.setWordWrap(False)
-        self._c1_tag.setProperty("pill", True)
-        self._c1_tag.setProperty("tone", "activeTag")
-        self._c1_tag.hide()
-        t1_row.addWidget(self._c1_tag)
-        v1.addLayout(t1_row)
-        val1_row = QHBoxLayout()
-        val1_row.setSpacing(8)
-        self._c1_val = label("—")
-        self._c1_val.setWordWrap(False)
-        self._c1_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
-        self._c1_soil = label("未知", "caption")
-        self._c1_soil.setWordWrap(False)
-        self._c1_soil.setProperty("pill", True)
-        self._c1_soil.setProperty("compactPill", True)
-        self._c1_soil.setProperty("tone", "offline")
-        val1_row.addWidget(self._c1_val)
-        val1_row.addWidget(self._c1_soil)
-        val1_row.addStretch(1)
-        v1.addLayout(val1_row)
-        l1.addLayout(v1, 1)
-
-        # Card 2: 养护节律
-        c2 = WarmGlassCard(clickable=True, radius=20)
-        c2.setMinimumHeight(108)
-        c2.clicked.connect(lambda: self._on_card_clicked(2))
-        l2 = QHBoxLayout(c2)
-        l2.setContentsMargins(13, 12, 12, 14)
-        l2.setSpacing(10)
-        l2.addWidget(_icon_label("step_detect", 46))
-        v2 = QVBoxLayout()
-        v2.setSpacing(4)
-        t2_row = QHBoxLayout()
-        t2_row.addWidget(label("养护节律", "secondary"))
-        t2_row.addStretch(1)
-        self._c2_tag = label("当前放大", "caption")
-        self._c2_tag.setWordWrap(False)
-        self._c2_tag.setProperty("pill", True)
-        self._c2_tag.setProperty("tone", "activeTag")
-        self._c2_tag.hide()
-        t2_row.addWidget(self._c2_tag)
-        v2.addLayout(t2_row)
-        val2_row = QHBoxLayout()
-        val2_row.setSpacing(8)
-        self._c2_val = label("待连接")
-        self._c2_val.setWordWrap(False)
-        self._c2_val.setStyleSheet("font-size: 20px; font-weight: 700; color: #1C3226;")
-        self._c2_dots = _FiveMiniDots()
-        val2_row.addWidget(self._c2_val)
-        val2_row.addWidget(self._c2_dots)
-        val2_row.addStretch(1)
-        v2.addLayout(val2_row)
-        l2.addLayout(v2, 1)
-
-        # Card 3: 补水守护
-        c3 = WarmGlassCard(clickable=True, radius=20)
-        c3.setMinimumHeight(108)
-        c3.clicked.connect(lambda: self._on_card_clicked(3))
-        l3 = QHBoxLayout(c3)
-        l3.setContentsMargins(13, 12, 12, 14)
-        l3.setSpacing(10)
-        l3.addWidget(_icon_label("nav_care", 46))
-        v3 = QVBoxLayout()
-        v3.setSpacing(4)
-        t3_row = QHBoxLayout()
-        t3_row.addWidget(label("补水守护", "secondary"))
-        t3_row.addStretch(1)
-        self._c3_tag = label("当前放大", "caption")
-        self._c3_tag.setWordWrap(False)
-        self._c3_tag.setProperty("pill", True)
-        self._c3_tag.setProperty("tone", "activeTag")
-        self._c3_tag.hide()
-        t3_row.addWidget(self._c3_tag)
-        v3.addLayout(t3_row)
-        val3_row = QHBoxLayout()
-        val3_row.setSpacing(8)
-        self._c3_val = label("本轮 —")
-        self._c3_val.setWordWrap(False)
-        self._c3_val.setStyleSheet("font-size: 19px; font-weight: 700; color: #1C3226;")
-        self._c3_pill = label("未知", "caption")
-        self._c3_pill.setWordWrap(False)
-        self._c3_pill.setProperty("pill", True)
-        self._c3_pill.setProperty("compactPill", True)
-        self._c3_pill.setProperty("tone", "offline")
-        val3_row.addWidget(self._c3_val)
-        val3_row.addWidget(self._c3_pill)
-        val3_row.addStretch(1)
-        v3.addLayout(val3_row)
-        l3.addLayout(v3, 1)
-
-        self._preview_cards = [c0, c1, c2, c3]
-        self._active_tags = [self._c0_tag, self._c1_tag, self._c2_tag, self._c3_tag]
-
-    def _place_hero(self) -> None:
-        narrow = bool(self.width() and self.width() < 820)
-        self.hero_grid.removeWidget(self.plant_scene)
-        self.hero_grid.removeWidget(self.hero_text_box)
+    def _place_hero_row(self) -> None:
+        narrow = bool(self.width() and self.width() < 860)
+        for w in (self.plant_card, self.temp_hero_card, self.guard_hero_card):
+            self._hero_grid.removeWidget(w)
+        for c in range(3):
+            self._hero_grid.setColumnStretch(c, 0)
         if narrow:
-            self.hero_grid.setContentsMargins(16, 10, 16, 10)
-            self.hero_grid.addWidget(self.plant_scene, 0, 0)
-            self.hero_grid.addWidget(self.hero_text_box, 1, 0)
-            self.hero_grid.setColumnStretch(0, 1)
-            self.hero_grid.setColumnStretch(1, 0)
+            self._hero_grid.addWidget(self.plant_card, 0, 0)
+            self._hero_grid.addWidget(self.temp_hero_card, 1, 0)
+            self._hero_grid.addWidget(self.guard_hero_card, 2, 0)
+            self._hero_grid.setColumnStretch(0, 1)
         else:
-            self.hero_grid.setContentsMargins(0, 0, 26, 0)
-            self.hero_grid.addWidget(self.plant_scene, 0, 0)
-            self.hero_grid.addWidget(self.hero_text_box, 0, 1)
-            self.hero_grid.setColumnStretch(0, 42)
-            self.hero_grid.setColumnStretch(1, 58)
+            self._hero_grid.addWidget(self.plant_card, 0, 0)
+            self._hero_grid.addWidget(self.temp_hero_card, 0, 1)
+            self._hero_grid.addWidget(self.guard_hero_card, 0, 2)
+            self._hero_grid.setColumnStretch(0, 37)
+            self._hero_grid.setColumnStretch(1, 33)
+            self._hero_grid.setColumnStretch(2, 30)
 
-    def _place_preview_strip(self) -> None:
-        cols = 2 if (self.width() and self.width() < 880) else 4
+    def _place_cond_tiles(self) -> None:
+        cols = 2 if (self.width() and self.width() < 960) else 4
         for c in range(4):
-            self._strip_grid.setColumnStretch(c, 1 if c < cols else 0)
+            self._cond_grid.setColumnStretch(c, 1 if c < cols else 0)
         for i, card in enumerate(self._preview_cards):
-            self._strip_grid.addWidget(card, i // cols, i % cols)
+            self._cond_grid.addWidget(card, i // cols, i % cols)
+
+    def _place_bottom_row(self) -> None:
+        narrow = bool(self.width() and self.width() < 920)
+        self._bottom_grid.removeWidget(self._cond_wrap)
+        self._bottom_grid.removeWidget(self.trend_card)
+        if narrow:
+            self._bottom_grid.addWidget(self._cond_wrap, 0, 0)
+            self._bottom_grid.addWidget(self.trend_card, 1, 0)
+            self._bottom_grid.setColumnStretch(0, 1)
+            self._bottom_grid.setColumnStretch(1, 0)
+        else:
+            self._bottom_grid.addWidget(self._cond_wrap, 0, 0)
+            self._bottom_grid.addWidget(self.trend_card, 0, 1)
+            self._bottom_grid.setColumnStretch(0, 56)
+            self._bottom_grid.setColumnStretch(1, 44)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if hasattr(self, "hero_grid"):
-            self._place_hero()
-        if hasattr(self, "_strip_grid"):
-            self._place_preview_strip()
+        if hasattr(self, "title"):
+            self.title.setWordWrap(self.width() < 920)
+        if hasattr(self, "_hero_grid"):
+            self._place_hero_row()
+        if hasattr(self, "_cond_grid"):
+            self._place_cond_tiles()
+        if hasattr(self, "_bottom_grid"):
+            self._place_bottom_row()
 
     def set_target_stage_height(self, target_h: int) -> None:
-        """Keep Spotlight Hero proportionally scaled to fill viewport cleanly like A1/A2 without dead space."""
-        h = max(310, min(520, int(target_h)))
-        if self._trend_expanded:
-            h = min(h, 360)
-        if self.status_panel.minimumHeight() != h:
-            self.status_panel.setMinimumHeight(h)
-            self.updateGeometry()
-
-    def enterEvent(self, event) -> None:
-        self._hovered_stage = True
-        self._sync_carousel_timer()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self._hovered_stage = False
-        self._sync_carousel_timer()
-        super().leaveEvent(event)
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self._sync_carousel_timer()
-
-    def hideEvent(self, event) -> None:
-        self._carousel_timer.stop()
-        super().hideEvent(event)
+        """Proportionally scale middle hero row & bottom row so the 3-tier Bento fills 1440x900 edge-to-edge."""
+        hero_h = max(258, min(362, int(target_h * 0.67)))
+        for card in (self.plant_card, self.temp_hero_card, self.guard_hero_card):
+            if card.minimumHeight() != hero_h:
+                card.setMinimumHeight(hero_h)
+        bot_h = max(224, min(268, int(target_h * 0.52)))
+        if self.trend_card.minimumHeight() != bot_h:
+            self.trend_card.setMinimumHeight(bot_h)
+        for tile in self._preview_cards:
+            if tile.minimumHeight() != bot_h:
+                tile.setMinimumHeight(bot_h)
 
     def set_reduce_motion(self, enabled: bool) -> None:
         self._reduce_motion = bool(enabled)
         self.plant_scene.set_reduce_motion(self._reduce_motion)
         self.mini_plant.set_reduce_motion(self._reduce_motion)
+        self.dot_temp.set_reduce_motion(self._reduce_motion)
         self.temp_arc.set_reduce_motion(self._reduce_motion)
-        self.status_panel.set_reduce_motion(self._reduce_motion)
-        self._carousel_bar.set_reduce_motion(self._reduce_motion)
+        self.timeline.set_reduce_motion(self._reduce_motion)
         self._dots.set_reduce_motion(self._reduce_motion)
-        self.peek_card.set_reduce_motion(self._reduce_motion)
+        self._hero_tide.set_reduce_motion(self._reduce_motion)
         self._b3_cooldown_bar.set_reduce_motion(self._reduce_motion)
+        for c in (self.plant_card, self.temp_hero_card, self.guard_hero_card, self.trend_card, self.quick_connect_tile, self.quick_bt_tile):
+            c.set_reduce_motion(self._reduce_motion)
         for step in self._b2_steps:
             step.set_reduce_motion(self._reduce_motion)
         for card in self._preview_cards:
             card.set_reduce_motion(self._reduce_motion)
-        for chip in (self._b0_temp_chip, self._b0_soil_chip, self._b0_water_chip):
-            chip.set_reduce_motion(self._reduce_motion)
-        if self._reduce_motion:
-            self._trend_anim.stop()
-            self._trend_opacity.setOpacity(1.0)
         self._sync_carousel_timer()
-
-    def _toggle_pause_carousel(self, checked: bool) -> None:
-        self._paused_by_user = bool(checked)
-        self.pause_carousel_btn.setIcon(glyph_icon("play" if checked else "pause", "#FFFDF9" if checked else "#2A4336", 15))
-        self._update_carousel_caption()
-        self._sync_carousel_timer()
-
-    def _toggle_pin_carousel(self, checked: bool) -> None:
-        self._pinned = bool(checked)
-        self.pin_carousel_btn.setIcon(glyph_icon("pin", "#FFFDF9" if checked else "#2A4336", 15))
-        self._update_carousel_caption()
-        self._sync_carousel_timer()
-
-    def _toggle_trend_drawer(self, checked: bool) -> None:
-        self._trend_expanded = bool(checked)
-        self._trend_anim.stop()
-        self.trend_drawer.setVisible(self._trend_expanded)
-        if self._trend_expanded and not self._reduce_motion and self.isVisible():
-            self._trend_opacity.setOpacity(0.35)
-            self._trend_anim.setStartValue(0.35)
-            self._trend_anim.setEndValue(1.0)
-            self._trend_anim.start()
-        else:
-            self._trend_opacity.setOpacity(1.0)
-        self.peek_toggle_btn.setText("收起" if self._trend_expanded else "展开趋势与日记")
-        self.peek_toggle_btn.setIcon(
-            glyph_icon("chevron_down" if self._trend_expanded else "chevron_up", "#1F573D" if self._trend_expanded else "#2A4033", 15)
-        )
-        # Slightly tighten preview card min height when trend drawer expands (matches A2!)
-        card_h = 92 if self._trend_expanded else 108
-        for c in self._preview_cards:
-            c.setMinimumHeight(card_h)
-        self.updateGeometry()
 
     def _on_card_clicked(self, index: int) -> None:
         self.set_active_board(index, animate=True)
-        if self._carousel_timer.isActive():
-            self._carousel_timer.start()
-
-    def _mount_carousel_bar(self, index: int) -> None:
-        """Mount carousel control bar on right column for Board 0 (A1) or top span for Boards 1..3 (A2)."""
-        self._b0_bar_host.removeWidget(self._carousel_bar)
-        self._top_bar_layout.removeWidget(self._carousel_bar)
-        if index == 0:
-            self._top_bar_host.hide()
-            self._b0_bar_host.addWidget(self._carousel_bar)
-        else:
-            self._top_bar_host.show()
-            self._top_bar_layout.addWidget(self._carousel_bar)
-        self._carousel_bar.show()
 
     def set_active_board(self, index: int, *, animate: bool = True) -> None:
         index = max(0, min(3, int(index)))
         changed = index != self._active_board
         self._active_board = index
-        self._mount_carousel_bar(index)
         self.board_stack.setCurrentIndex(index)
         self._dots.set_active(index, animate=animate and changed)
-        beam_allowed = self._online and not self._locked_by_alert and not self._reduce_motion
-        for i, card in enumerate(self._preview_cards):
-            card.set_active(i == index)
-            card.set_border_beam(i == index and beam_allowed, "#46B383")
-            self._active_tags[i].setVisible(i == index)
-        self._update_carousel_caption()
         if changed and animate and not self._reduce_motion and self.isVisible():
             self._fade_anim.stop()
-            self._fade_effect.setOpacity(0.32)
-            self._fade_anim.setStartValue(0.32)
+            self._fade_effect.setOpacity(0.35)
+            self._fade_anim.setStartValue(0.35)
             self._fade_anim.setEndValue(1.0)
             self._fade_anim.start()
         else:
             self._fade_effect.setOpacity(1.0)
-
-    def _update_carousel_caption(self) -> None:
-        idx = self._active_board + 1
-        if self._locked_by_alert:
-            prefix = "重点守护 · 已聚焦总览" if self._online else "待连接 · 默认总览"
-        elif self._pinned:
-            prefix = f"已钉选 · {self.BOARD_NAMES[self._active_board]}"
-        elif self._paused_by_user or self._reduce_motion:
-            prefix = "手动切换看板"
-        else:
-            prefix = "养心看板轮播"
-        self._carousel_lbl.setText(f"{prefix} · {idx}/4")
 
     def _sync_carousel_timer(self) -> None:
         should_run = (
@@ -941,31 +875,72 @@ class HorizonSpotlightHome(QWidget):
         self.set_active_board((self._active_board + 1) % 4, animate=True)
 
     def set_history_preview(self, series, *, parameters=None, events=(), today_stats=None, latest_today=None) -> None:
-        """Update home collapsible dual-curve preview & truthful sparkline strictly from recorded history."""
+        """Populate chart, truthful sparklines, monitoring duration & top timeline strictly from real recorded history."""
         if series is not None:
             self.home_chart.show_series(series, parameters=parameters, events=events)
             self.sparkline.set_values(list(series.temperature))
+            self._mon_spark.set_values(list(series.adc))
         else:
             self.home_chart.clear()
             self.sparkline.clear()
+            self._mon_spark.clear()
 
         if today_stats is not None:
             comp = today_stats.get("complete_watering", 0)
             secs = today_stats.get("today_monitored_seconds", 0)
-            self._b3_today_pill.setText(f"今日完整补水 {comp} 次 · 已监测 {secs // 3600}时{(secs % 3600) // 60}分")
+            hrs = secs // 3600
+            mins = (secs % 3600) // 60
+            self._t3_val.setText(f"{hrs}时{mins:02d}分" if hrs > 0 else f"{mins}分")
+            self._t3_pill.setText("已更新" if secs > 0 else "待记录")
+            self._t3_pill.setProperty("tone", "aqua" if secs > 0 else "offline")
+            repolish(self._t3_pill)
+            self._b3_today_pill.setText(f"今日完整补水 {comp} 次 · 已监测 {hrs}时{mins:02d}分")
             self._b3_today_pill.setProperty("tone", "normal" if comp > 0 else "offline")
             repolish(self._b3_today_pill)
 
+        # Build strictly chronological honest top timeline nodes from real recorded series & real events
+        nodes: list[dict] = []
+        node_ts: list[float] = []
+        if series is not None and getattr(series, "x", None):
+            valid = [(float(x), float(t)) for x, t in zip(series.x, series.temperature) if x is not None and t is not None and math.isfinite(x) and math.isfinite(t)]
+            if valid:
+                step = max(1, len(valid) // 6)
+                picks = valid[::step][:6]
+                if valid[-1] not in picks:
+                    picks.append(valid[-1])
+                for ts, tv in picks[:7]:
+                    tstr = datetime.fromtimestamp(ts, timezone.utc).astimezone().strftime("%H:%M")
+                    tone = "cold" if (parameters and tv < parameters.low) else ("hot" if (parameters and tv > parameters.high) else "normal")
+                    nodes.append({"time": tstr, "label": f"{tstr} 温度 {tv:.1f}°C", "tone": tone, "featured": False})
+                    node_ts.append(ts)
         if latest_today:
-            e = latest_today[0]
-            self.latest.setText(f"今日养护 · {local_time(e['utc'], date=False)} · {e['title']}")
+            diary_rows = []
+            for idx, ev in enumerate(latest_today[:4]):
+                ev_utc = float(ev["utc"])
+                tstr = local_time(ev_utc, date=False)[:5]
+                diary_rows.append((f"{local_time(ev_utc, date=False)} · {ev['title']}", "本地已记录设备事件", "", "normal", "已记录", ""))
+                if idx == 0:
+                    ev_node = {"time": tstr, "label": f"{tstr} {ev['title'][:14]}", "tone": "aqua", "featured": True}
+                    if node_ts:
+                        nearest = min(range(len(node_ts)), key=lambda i: abs(node_ts[i] - ev_utc))
+                        nodes[nearest] = ev_node
+                    else:
+                        nodes.append(ev_node)
+            self._home_diary.set_rows(diary_rows)
         elif latest_today is not None:
-            self.latest.setText("今天已监测期间尚未收到可确认的设备事件。")
+            self._home_diary.set_rows([])
+        self.timeline.set_nodes(nodes)
 
     def clear_history_preview(self) -> None:
         self.home_chart.clear()
         self.sparkline.clear()
-        self.latest.setText("此来源尚未收到可确认的设备事件。")
+        self._mon_spark.clear()
+        self.timeline.clear()
+        self._home_diary.set_rows([])
+        self._t3_val.setText("0分")
+        self._t3_pill.setText("待记录")
+        self._t3_pill.setProperty("tone", "offline")
+        repolish(self._t3_pill)
         self._b3_today_pill.setText("今日尚无记录")
         self._b3_today_pill.setProperty("tone", "offline")
         repolish(self._b3_today_pill)
@@ -974,60 +949,45 @@ class HorizonSpotlightHome(QWidget):
         self._online = bool(online)
         s = view.status if view else None
         p = view.parameters if view else None
-        state = interpret(
-            s,
-            online=online,
-            parameters=p,
-            progress=view.progress if view else None,
-        )
+        state = interpret(s, online=online, parameters=p, progress=view.progress if view else None)
 
-        # Tone & glass styling on main spotlight card & action box
-        self.status_panel.setProperty("tone", state.tone)
-        self.status_panel.set_tone(state.tone)
-        repolish(self.status_panel)
+        # Update Quick Connect Tile text cleanly
+        self._qc_lbl.setText("实时连接" if online else "连接设备")
+        self.quick_connect_tile.set_tone("normal" if online else "offline")
+
+        # Update Hero Action Strip & Hero 1/2 Pastel Gradients truthfully by state
         self.action_box.setProperty("tone", state.tone)
         repolish(self.action_box)
-        bar_col = {
-            "normal": "#2E7A52", "cold": "#2A6699", "hot": "#D6822A",
-            "fault": "#B8452E", "offline": "#78847B",
-        }.get(state.tone, "#2E7A52")
-        self._action_bar.setStyleSheet(f"background: {bar_col}; border-radius: 3.5px;")
+        self.action.setText("下一步：" + state.action)
+        self.plant_card.set_tint("bento_coral" if state.tone == "fault" else "bento_mint")
+        self.temp_hero_card.set_tint("bento_connect" if state.tone == "cold" else ("bento_coral" if state.tone == "fault" else "bento_sunrise"))
+        self.guard_hero_card.set_tint("bento_coral" if (online and s and s.retry_lock) else "bento_aqua")
+        self.guard_hero_card.set_border_beam(bool(online and s and s.pump and not self._reduce_motion), "#2ADBD0")
 
-        # Board 0: Wellness Hero Conclusion (unified A1 capsule with inner check/state glyph!)
         badge_map = {
-            "normal": ("养护安稳", "check_filled", "#3B9160", "normal", "#1F5B3E"),
-            "watering": ("正在润泽补水", "watering", "#258999", "aqua", "#1A6272"),
-            "cooldown": ("等待土壤吸收", "clock", "#2D7A52", "normal", "#1F5B3E"),
-            "dry": ("正在确认偏干", "hot", "#C97A22", "hot", "#8F4F0E"),
-            "high": ("温度偏高提醒", "hot", "#C97A22", "hot", "#8F4F0E"),
-            "confirm": ("温度变化确认中", "clock", "#C97A22", "hot", "#8F4F0E"),
-            "low": ("低温已停水保护", "cold", "#266294", "cold", "#225582"),
-            "warming": ("冷启动检查中", "cold", "#266294", "cold", "#225582"),
-            "setup": ("本地设置暂停", "clock", "#C97A22", "hot", "#8F4F0E"),
-            "retry": ("已达本轮上限", "fault", "#B8452E", "fault", "#AE3B26"),
-            "fault": ("传感器待检查", "fault", "#B8452E", "fault", "#AE3B26"),
-            "offline": ("当前状态未知", "offline", "#66766B", "offline", "#4E5E53"),
+            "normal": ("养护安稳", "leaf", "#0FA968", "normal", "#0E5C3E"),
+            "watering": ("正在润泽补水", "watering", "#0D98A8", "aqua", "#0B5E69"),
+            "cooldown": ("等待土壤吸收", "clock", "#10A86D", "normal", "#0E5C3E"),
+            "dry": ("正在确认偏干", "hot", "#D96A2B", "hot", "#9E4315"),
+            "high": ("温度偏高提醒", "hot", "#D96A2B", "hot", "#9E4315"),
+            "confirm": ("温度变化确认中", "clock", "#D96A2B", "hot", "#9E4315"),
+            "low": ("低温已停水保护", "cold", "#1D72BD", "cold", "#164F84"),
+            "warming": ("冷启动检查中", "cold", "#1D72BD", "cold", "#164F84"),
+            "setup": ("本地设置暂停", "clock", "#D96A2B", "hot", "#9E4315"),
+            "retry": ("已达本轮上限", "fault", "#D9444B", "fault", "#A62830"),
+            "fault": ("传感器待检查", "fault", "#D9444B", "fault", "#A62830"),
+            "offline": ("当前状态未知", "offline", "#5D766F", "offline", "#4D655E"),
         }
-        b_txt, b_glyph, b_gcol, b_tone, b_fg = badge_map.get(state.key, badge_map["offline"])
-        self.status_icon.setPixmap(icon_pixmap(b_glyph, color=b_gcol, size=20))
+        b_txt, b_g, b_gc, b_tone, b_fg = badge_map.get(state.key, badge_map["offline"])
+        self.status_icon.setPixmap(icon_pixmap(b_g, color=b_gc, size=18))
         self.status_badge.setText(b_txt)
-        self.status_badge.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {b_fg};")
+        self.status_badge.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {b_fg};")
         self._hero_pill_frame.setProperty("tone", b_tone)
         repolish(self._hero_pill_frame)
 
         self.title.setText(state.title)
         self.explanation.setText(state.explanation)
-        self.action.setText("下一步：" + state.action)
-        additional = [
-            text for text in state.details
-            if text != state.title
-            and not text.startswith(state.title + "（")
-            and not (state.key == "retry" and text.startswith("补水限制操作："))
-        ]
-        self.details.setText("\n".join(additional))
-        self.details.setVisible(bool(additional))
 
-        # Drive BOTH main & mini 3D BotanicalCareScene strictly from real controller state!
         scene_kw = dict(
             online=bool(online and s),
             state_key=state.key,
@@ -1048,131 +1008,109 @@ class HorizonSpotlightHome(QWidget):
 
         if online and s:
             temp_str = f"{s.temp_c:.1f} ℃" if s.temp_c is not None else "—"
-            soil_word = {1: "土壤偏干", 2: "土壤适中", 3: "土壤湿润"}.get(s.soil, "暂不可用") if s.soil_ok else "暂不可用"
             self.temperature.setText(temp_str)
+            soil_short = {1: "偏干", 2: "适中", 3: "湿润"}.get(s.soil, "异常") if s.soil_ok else "异常"
+            soil_word = {1: "土壤偏干", 2: "土壤适中", 3: "土壤湿润"}.get(s.soil, "暂不可用") if s.soil_ok else "暂不可用"
             self.soil.setText(soil_word)
 
             if s.temp_ok:
-                t_pill_txt, t_pill_tone = (
-                    ("低温保护", "cold") if s.temp_mode == 1 else
-                    ("温度偏高", "hot") if s.temp_mode == 2 else
-                    ("实时检测正常", "normal")
+                t_pill_txt, t_pill_tone, arc_pill = (
+                    ("低温", "cold", "低温保护") if s.temp_mode == 1 else
+                    ("偏高", "hot", "温度偏高") if s.temp_mode == 2 else
+                    ("安全", "aqua", "温度舒爽")
                 )
-                arc_pill = "低温保护" if s.temp_mode == 1 else ("温度偏高" if s.temp_mode == 2 else "温度舒爽")
                 self.temp_note.setText(TEMP_STATUS.get(s.temp_status, "温度采样正常"))
+                t_ratio = max(0.12, min(1.0, ((s.temp_c or 24.0) - (low_lim - 4.0)) / max(1.0, (high_lim + 4.0) - (low_lim - 4.0))))
+                self._eq_bars.set_level(t_ratio, "normal" if s.temp_mode == 0 else t_pill_tone)
+                self._t1_val.setText("正常" if s.temp_mode == 0 else ("低温停水" if s.temp_mode == 1 else "偏高提醒"))
             else:
-                t_pill_txt, t_pill_tone, arc_pill = ("温度异常", "fault", "温度异常")
-                self.temp_note.setText(
-                    "温度采样超过2.5秒未更新（已过期）" if (s.meta & 8)
-                    else TEMP_STATUS.get(s.temp_status, "设备控制器判定温度无效")
-                )
-            self.temp_pill.setText(t_pill_txt)
+                t_pill_txt, t_pill_tone, arc_pill = ("异常", "fault", "温度异常")
+                self.temp_note.setText("温度采样无效，请检查探头")
+                self._eq_bars.set_level(None, "fault")
+                self._t1_val.setText("待检查")
+
+            self.temp_pill.setText(arc_pill)
             self.temp_pill.setProperty("tone", t_pill_tone)
             repolish(self.temp_pill)
+            self._t1_pill.setText(t_pill_txt)
+            self._t1_pill.setProperty("tone", t_pill_tone)
+            repolish(self._t1_pill)
+
+            self.dot_temp.set_reading(
+                s.temp_c if s.temp_ok else None,
+                low_limit=low_lim,
+                high_limit=high_lim,
+                tone="normal" if (s.temp_ok and s.temp_mode == 0) else t_pill_tone,
+                pill_text=arc_pill,
+            )
             self.temp_arc.set_reading(
                 s.temp_c if s.temp_ok else None,
                 low_limit=low_lim,
                 high_limit=high_lim,
-                tone=t_pill_tone,
+                tone="normal" if (s.temp_ok and s.temp_mode == 0) else t_pill_tone,
                 pill_text=arc_pill,
             )
 
+            # Soil tile + Right Hero soil summary
             if s.soil_ok:
-                s_pill_txt, s_pill_tone = (
-                    ("土壤偏干", "hot") if s.soil == 1 else
-                    ("土壤湿润", "normal") if s.soil == 3 else
-                    ("土壤适中", "normal")
-                )
-                if s.dry_pending and not s.demand and view.progress and view.progress.dry_remaining != 0xFFFF:
-                    hero_soil_pill = f"持续确认中 · {view.progress.dry_remaining / 100:g}s"
-                    hero_soil_tone = "hot"
-                elif s.dry_pending and not s.demand:
-                    hero_soil_pill, hero_soil_tone = ("持续确认中", "hot")
-                else:
-                    hero_soil_pill, hero_soil_tone = (s_pill_txt, s_pill_tone)
-                self.soil_note.setText("自动确认后将按保护限时补水（非含水率百分比）")
+                s_pill, s_tone = (("偏干", "hot") if s.soil == 1 else ("稳定", "normal"))
+                self._t0_val.setText(soil_short)
+                self._t0_pill.setText(s_pill)
+                self._t0_pill.setProperty("tone", s_tone)
+                self.soil_pill.setText(soil_word)
+                self.soil_pill.setProperty("tone", s_tone)
             else:
-                s_pill_txt, s_pill_tone = ("检测异常", "fault")
-                hero_soil_pill, hero_soil_tone = ("检测异常", "fault")
-                self.soil_note.setText(
-                    "土壤采样超过2.5秒未更新（已过期）" if (s.meta & 16)
-                    else "土壤ADC读取无效，请检查探头连接。"
-                )
-            self.soil_pill.setText(hero_soil_pill)
-            self.soil_pill.setProperty("tone", hero_soil_tone)
+                self._t0_val.setText("异常")
+                self._t0_pill.setText("待检")
+                self._t0_pill.setProperty("tone", "fault")
+                self.soil_pill.setText("检测异常")
+                self.soil_pill.setProperty("tone", "fault")
+            repolish(self._t0_pill)
             repolish(self.soil_pill)
 
-            auto_desc = (
-                "正在补水" if s.pump else
-                "保护暂停（等待吸收继续）" if state.paused and s.cooldown else
-                "等待土壤吸收" if s.cooldown else
-                "本地设置中" if s.setup else
-                "保护暂停" if state.paused else
-                "确认持续干燥" if s.dry_pending and not s.demand else
-                "自动检查植物状态"
-            )
-            self.auto.setText("自动养护状态：" + auto_desc)
+            # Right Hero 3 Crystal Drops + Tide Bar
+            gap_sec = max(1, (p.gap if p else 10) * 60)
+            self._hero_drops.set_values(online=True, attempts=s.attempts, retry_max=retry_max, retry_lock=bool(s.retry_lock))
+            self._hero_tide.setRange(0, gap_sec)
+            if s.cooldown > 0:
+                self._hero_tide.setValue(min(gap_sec, s.cooldown))
+            else:
+                self._hero_tide.setValue(int(gap_sec * min(1.0, s.attempts / max(1, retry_max))) if s.attempts > 0 else 0)
+            wait_str = f"等 {duration(s.cooldown)}" if s.cooldown > 0 else ("达上限待检" if s.retry_lock else "无等待")
+            self._hero_soil_foot.setText(f"{soil_word} · {wait_str}")
 
-            # Board 0 pills
-            self._b0_temp_lbl.setText(f"{temp_str} · {arc_pill}" if s.temp_c is not None else arc_pill)
-            self._b0_soil_lbl.setText(s_pill_txt)
-            self._b0_water_lbl.setText(f"本轮补水 {s.attempts}/{retry_max}")
-
-            # Preview strip summaries
-            short_c0 = {
-                "normal": "自动养护中", "watering": "正在补水", "cooldown": "等待吸收",
-                "dry": "确认干燥", "high": "高温提醒", "confirm": "温度确认",
-                "low": "低温停水", "retry": "达上限待检", "fault": "探头异常",
-                "setup": "本地设置中", "warming": "检查温度中",
-            }.get(state.key, "运行中")
-            self._c0_val.setText(short_c0)
-            self._c1_val.setText(temp_str)
-            self._c1_soil.setText(s_pill_txt)
-            self._c1_soil.setProperty("tone", s_pill_tone)
-            repolish(self._c1_soil)
-
-            step_short = ("检测植物", "确认干燥", "安全补水", "等待吸收", "重新检查")
-            self._c2_val.setText("保护暂停" if state.paused else (step_short[state.phase] if 0 <= state.phase < 5 else "自动检测"))
+            # Rhythm Tile 2
+            step_short = ("检测中", "确认干", "补水中", "待吸收", "复查中")
+            self._t2_val.setText("已暂停" if state.paused else (step_short[state.phase] if 0 <= state.phase < 5 else "检测中"))
+            self._t2_pill.setText("暂停中" if state.paused else "进行中")
+            self._t2_pill.setProperty("tone", "hot" if state.paused else "hot")
+            if not state.paused:
+                self._t2_pill.setProperty("tone", "aqua" if s.pump else "hot")
+            repolish(self._t2_pill)
             self._c2_dots.set_state(state.phase, state.paused)
 
-            self._c3_val.setText(f"本轮 {s.attempts}/{retry_max} 次")
-            if s.retry_lock:
-                c3_txt, c3_tone = "需按S2", "fault"
-            elif s.cooldown > 0:
-                c3_txt, c3_tone = f"等 {duration(s.cooldown)}", "hot" if s.attempts >= retry_max else "aqua"
-            else:
-                c3_txt, c3_tone = "无等待", "normal"
-            self._c3_pill.setText(c3_txt)
-            self._c3_pill.setProperty("tone", c3_tone)
-            repolish(self._c3_pill)
+            self.auto.setText("自动养护状态：" + ("正在补水" if s.pump else ("等待吸收" if s.cooldown else ("保护暂停" if state.paused else "自动检测中"))))
         else:
             self.temperature.setText("—")
             self.soil.setText("暂不可用")
+            self.dot_temp.set_reading(None, low_limit=low_lim, high_limit=high_lim, tone="offline", pill_text="等待数据")
             self.temp_arc.set_reading(None, low_limit=low_lim, high_limit=high_lim, tone="offline", pill_text="等待数据")
-            for pill in (self.temp_pill, self.soil_pill, self._c1_soil, self._c3_pill):
-                pill.setText("当前未知")
+            self._hero_drops.set_values(online=False, attempts=0, retry_max=3, retry_lock=False)
+            self._hero_tide.setRange(0, 600)
+            self._hero_tide.setValue(0)
+            self._hero_soil_foot.setText("土壤未知 · 当前未连接")
+            self._t0_val.setText("未知")
+            self._t1_val.setText("未知")
+            self._t2_val.setText("未连接")
+            self._eq_bars.set_level(None, "offline")
+            self._c2_dots.set_state(-1, True)
+            for pill in (self.temp_pill, self.soil_pill, self._t0_pill, self._t1_pill, self._t2_pill):
+                pill.setText("未知")
                 pill.setProperty("tone", "offline")
                 repolish(pill)
-            last_ts = f"（{local_time(view.received_utc)}）" if view and view.received_utc else ""
-            if s and s.temp_c is not None:
-                self.temp_note.setText(f"上次收到：{s.temp_c:.1f}℃{last_ts}（历史值，当前未知）")
-            elif view and view.received_utc:
-                self.temp_note.setText(f"上次收到有效数据：{local_time(view.received_utc)}（当前状态未知）")
-            else:
-                self.temp_note.setText("等待有效设备数据")
-            self.soil_note.setText("当前状态未知，请检查设备连接。")
             self.auto.setText("自动养护状态：当前未知")
 
-            self._b0_temp_lbl.setText("温度未知")
-            self._b0_soil_lbl.setText("土壤未知")
-            self._b0_water_lbl.setText("本轮补水 —")
-            self._c0_val.setText("状态未知")
-            self._c1_val.setText("—")
-            self._c2_val.setText("未连接")
-            self._c2_dots.set_state(-1, True)
-            self._c3_val.setText("本轮 —")
-
-        # Board 2 (5-Stage Rhythm) sync
+        # Sync Boards 2 & 3 detail views
         for i, step in enumerate(self._b2_steps):
             is_cur = bool(online and (not state.paused) and i == state.phase)
             is_done = bool(online and (not state.paused) and state.phase > i)
@@ -1182,37 +1120,29 @@ class HorizonSpotlightHome(QWidget):
             self._b2_paused_lbl.setText(f"自动养护已暂停（保护／设置中）：{state.title}")
             self._b2_paused_banner.show()
             self._b2_phase_pill.setText("保护暂停")
-            self._b2_phase_pill.setProperty("tone", "hot" if state.tone != "fault" else "fault")
-            self._b2_note.setText(f"暂停原因：{state.explanation}")
+            self._b2_phase_pill.setProperty("tone", "fault" if state.tone == "fault" else "hot")
         elif online:
             self._b2_paused_banner.hide()
             self._b2_phase_pill.setText(f"当前：{state.title[:14]}")
             self._b2_phase_pill.setProperty("tone", "aqua" if state.key == "watering" else "normal")
-            self._b2_note.setText(state.explanation)
         else:
             self._b2_paused_banner.hide()
             self._b2_phase_pill.setText("当前未知")
             self._b2_phase_pill.setProperty("tone", "offline")
-            self._b2_note.setText("当前设备状态未知，五步节律尚未确认。")
         repolish(self._b2_phase_pill)
 
-        # Board 3 (3-Drop Guard) sync
         if online and s:
             gap_sec = max(1, (p.gap if p else 10) * 60)
             self._b3_drops.set_values(online=True, attempts=s.attempts, retry_max=retry_max, retry_lock=bool(s.retry_lock))
             self._b3_cooldown_bar.setRange(0, gap_sec)
             self._b3_cooldown_bar.setValue(min(gap_sec, max(0, s.cooldown)))
             if s.retry_lock:
-                self._b3_badge.setText("达上限 · 需长按S2确认")
+                self._b3_badge.setText("达上限 · 需按S2恢复")
                 self._b3_badge.setProperty("tone", "fault")
-                self._b3_summary.setText(f"已补水 {s.attempts}/{retry_max} 次，请检查水箱、水管与探头后长按 S2 键 2 秒。")
-            elif s.attempts >= retry_max and s.cooldown > 0:
-                self._b3_badge.setText(f"{s.attempts}/{retry_max} · 等待吸收")
-                self._b3_badge.setProperty("tone", "hot")
-                self._b3_summary.setText(f"第 {s.attempts}/{retry_max} 次补水后等待吸收（剩 {duration(s.cooldown)}），尚未触发上限。")
+                self._b3_summary.setText(f"已补水 {s.attempts}/{retry_max} 次，请检查装置后长按 S2 键 2 秒。")
             elif s.cooldown > 0:
                 self._b3_badge.setText(f"{s.attempts}/{retry_max} · 吸收等待中")
-                self._b3_badge.setProperty("tone", "cold" if state.paused else "aqua")
+                self._b3_badge.setProperty("tone", "aqua")
                 self._b3_summary.setText(f"本轮已补水 {s.attempts}/{retry_max} 次 · 吸收等待剩余 {duration(s.cooldown)}")
             else:
                 self._b3_badge.setText(f"本轮 {s.attempts}/{retry_max} 次")
@@ -1227,14 +1157,10 @@ class HorizonSpotlightHome(QWidget):
             self._b3_summary.setText("本轮补水次数：未知；吸收等待：未知")
         repolish(self._b3_badge)
 
-        # Exception-first carousel lock
+        # Exception-first focus lock: urgent state snaps to Board 0 panoramic overview
         urgent = (not online) or state.key in ("fault", "low", "retry", "setup", "offline")
         was_locked = self._locked_by_alert
         self._locked_by_alert = urgent
         if urgent and not was_locked:
             self.set_active_board(0, animate=False)
-        beam_allowed = self._online and not self._locked_by_alert and not self._reduce_motion
-        for i, card in enumerate(self._preview_cards):
-            card.set_border_beam(i == self._active_board and beam_allowed, "#46B383")
-        self._update_carousel_caption()
         self._sync_carousel_timer()

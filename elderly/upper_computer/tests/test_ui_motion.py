@@ -211,3 +211,82 @@ def test_elderly_v32_layered_glass_motion_and_micro_interactions_respect_reduce_
 
     w.close()
     qapp.processEvents()
+
+
+def test_elderly_v4_aurora_sidebar_dotmatrix_timeline_and_assets(qapp, tmp_path):
+    """CareBloom V4.0 regression: 10 new V4 PNGs, collapsible FloatingIslandSidebar, DotMatrixTemp, TimelineNodes, Aurora halt."""
+    from charts.series import Series
+    from ui.assets import raw_pixmap
+
+    v4_assets = [
+        "v4_plant_bloom", "v4_nav_home", "v4_nav_care", "v4_nav_reminders", "v4_act_bluetooth",
+        "v4_nav_help", "v4_stat_temp", "v4_stat_soil", "v4_act_motion", "v4_act_connect",
+    ]
+    for name in v4_assets:
+        assert not raw_pixmap(name).isNull(), f"Missing CareBloom V4 asset: {name}.png"
+
+    w = MainWindow(tmp_path, auto_start=False)
+    w.resize(1440, 900)
+    w.show()
+    qapp.processEvents()
+
+    # 1. Expanded FloatingIslandSidebar on HomePage hides redundant compact top bar
+    assert not w.sidebar.is_collapsed()
+    assert w.sidebar.width() == w.sidebar.EXPANDED_W
+    assert w._top_bar.isHidden()
+    assert w.home.timeline._nodes == []
+    assert w.home.dot_temp._curr_text == "—"
+
+    # 2. Collapsing sidebar shrinks cleanly to 74px icon rail & reveals V4-2 compact top header bar
+    w.sidebar.set_collapsed(True, animate=False)
+    qapp.processEvents()
+    assert w.sidebar.is_collapsed()
+    assert w.sidebar.width() == w.sidebar.COLLAPSED_W
+    assert not w._top_bar.isHidden()
+
+    # Expanding restores full sidebar & hides top bar on HomePage again
+    w.sidebar.set_collapsed(False, animate=False)
+    qapp.processEvents()
+    assert w.sidebar.width() == w.sidebar.EXPANDED_W
+    assert w._top_bar.isHidden()
+
+    # 3. Live snapshot updates DotMatrixTempWidget cleanly & real history populates TimelineNodesBar + CarePage trend_preview
+    v_ok = View(
+        Status(temp_raw=int(24.6 * 16), raw=146, soil=2, attempts=1, health=7),
+        Parameters(), None, Quality("live", "实时正常接收", True), time.monotonic(), time.time(), "s",
+    )
+    w.show_snapshot(v_ok)
+    ser = Series(
+        [1000.0, 1060.0, 1120.0, 1180.0],
+        [24.1, 24.4, 24.6, 24.5],
+        [142.0, 146.0, 149.0, 147.0],
+        [24.0, 24.3, 24.5, 24.4],
+        [24.2, 24.5, 24.7, 24.6],
+        [140.0, 144.0, 147.0, 145.0],
+        [144.0, 148.0, 151.0, 149.0],
+        4, 0, False, 60.0, "ok",
+    )
+    w.home.set_history_preview(ser, parameters=Parameters())
+    w.care_page.set_history_preview(ser, parameters=Parameters())
+    qapp.processEvents()
+    assert w.home.dot_temp._curr_text == "24.6°C"
+    assert len(w.home.timeline._nodes) >= 2
+    assert w.care_page.trend_preview._series is not None
+    assert len(w.care_page.trend_preview._series.x) == 4
+
+    # 4. Reduce motion halts Aurora mesh shell, DotMatrix stagger & Sidebar live pulse immediately
+    w.motion_button.setChecked(True)
+    qapp.processEvents()
+    from PySide6.QtCore import QAbstractAnimation
+    assert not w._shell.is_animating()
+    assert w.home.dot_temp._diff_anim.state() != QAbstractAnimation.State.Running
+    assert not w.sidebar.connect_button._timer.isActive()
+
+    # 5. Clearing source wipes timeline & CarePage trend preview completely
+    w._clear_source()
+    qapp.processEvents()
+    assert w.home.timeline._nodes == []
+    assert w.care_page.trend_preview._series is None
+
+    w.close()
+    qapp.processEvents()

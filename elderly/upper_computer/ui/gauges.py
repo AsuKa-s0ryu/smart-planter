@@ -1,42 +1,79 @@
-"""CareBloom V3.2 layered 5-step warm glass cards, step cards, tide progress bar, sunrise arc & crystal jade drops.
+"""CareBloom V4.0 Luminous Pastel Glass Bento Widgets — strict 汤圆十里 palettes & 西瓜同学🍉 interactive data craft.
 
-Incorporates:
-- 5-step layered glass depth (soft ambient shadow, translucent tinted veil, satin frost, top-left specular rim, bottom-right edge refraction).
-- Calm elder-friendly motion: OutQuart hover lift, pointer spotlight, slow gentle border beam (active step / focus only),
-  eased number counter, and P.p #30 tide progress shimmer — all strictly halted under reduce_motion, pause, or offline states.
-- Strictly data-honest: renders quiet empty states with ZERO fabricated curves or numbers when offline/empty.
+Includes:
+- WarmGlassCard: Multi-preset translucent pastel glass Bento container with OutQuart hover lift, pointer spotlight & calm border beam.
+- DotMatrixTempWidget: V4-1 5x7 luminous emerald dot-matrix numeric temperature display with Per-Dot Stagger Diff transitions & 15-dot comfort scale.
+- TimelineNodesBar: V4-1 interactive horizontal Timeline Stems & Nodes with smooth-gliding frosted callout bubble (100% data-truthful).
+- StepGlassCard: V4-2 glowing cyan-halo 5-stage rhythm step cards with slow Border Beam.
+- ThreeJadeDropsBar: V4-1 crystal-aqua translucent 3D teardrop medallions.
+- TideProgressBar: V4-1 vibrant emerald-to-sky-aqua glass tide progress bar.
+- WarmDualTrendPreview: V4-1/V4-2 luminous emerald & coral-peach dual curves with node markers, hover tooltip, honest gap band & zero fake data.
+- WarmSparklineWidget, MiniEqualizerBars, WarmTempArcGauge, WellnessStatusPill.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import math
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import (
-    QColor, QConicalGradient, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
+    QColor, QConicalGradient, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
 )
 from PySide6.QtWidgets import QFrame, QProgressBar, QWidget
 
 from ui.assets import asset_pixmap
 
 
+# 5x7 crisp dot-matrix glyph bitmaps for digits, decimal point, degree, C, minus/dash
+_DOT_GLYPHS: dict[str, tuple[str, ...]] = {
+    "0": ("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+    "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+    "2": ("01110", "10001", "00001", "00110", "01000", "10000", "11111"),
+    "3": ("01110", "10001", "00001", "00110", "00001", "10001", "01110"),
+    "4": ("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+    "5": ("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+    "6": ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+    "7": ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+    "8": ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+    "9": ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    ".": ("00", "00", "00", "00", "00", "11", "11"),
+    "°": ("010", "101", "010", "000", "000", "000", "000"),
+    "C": ("01110", "10001", "10000", "10000", "10000", "10001", "01110"),
+    "-": ("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+    "—": ("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+}
+
+
 class WarmGlassCard(QFrame):
-    """5-step layered porcelain-glass card with OutQuart hover lift, pointer spotlight & opt-in calm border beam."""
+    """V4.0 luminous translucent pastel-glass card with preset gradients, OutQuart hover lift, spotlight & border beam."""
 
     clicked = Signal()
 
-    def __init__(self, parent=None, *, clickable: bool = False, radius: int = 22, glass_level: str = "card"):
+    # Exact 汤圆十里 8-slide pastel gradient presets
+    PRESETS: dict[str, tuple[tuple[int, int, int, int], tuple[int, int, int, int], tuple[int, int, int]]] = {
+        "glass_white": ((255, 255, 255, 214), (247, 253, 253, 198), (110, 170, 175)),
+        "bento_mint": ((207, 255, 189, 224), (185, 223, 255, 220), (88, 198, 152)),
+        "bento_sunrise": ((255, 234, 225, 232), (182, 250, 255, 226), (235, 168, 138)),
+        "bento_aqua": ((172, 255, 241, 214), (255, 220, 220, 222), (82, 206, 196)),
+        "bento_connect": ((172, 255, 241, 218), (216, 239, 255, 226), (56, 202, 186)),
+        "bento_bt": ((255, 255, 208, 222), (210, 205, 255, 226), (138, 128, 220)),
+        "bento_drawer": ((255, 255, 255, 216), (242, 246, 255, 214), (120, 185, 210)),
+        "bento_coral": ((219, 221, 255, 215), (255, 208, 208, 225), (235, 132, 132)),
+    }
+
+    def __init__(self, parent=None, *, clickable: bool = False, radius: int = 24, glass_level: str = "card", tint: str = "glass_white"):
         super().__init__(parent)
         self._clickable = clickable
         self._radius = radius
-        self._glass_level = glass_level  # "hero" | "card" | "drawer" | "chip"
+        self._glass_level = glass_level
+        self._tint = tint if tint in self.PRESETS else "glass_white"
         self._hovered = False
         self._active = False
         self._tone = "normal"
         self._mouse_pos = QPointF(-999, -999)
         self._reduce_motion = False
-        self._accent = QColor("#2E7351")
+        self._accent = QColor("#10B070")
 
-        # Smooth OutQuart hover lift & tactile press (小刷AI全栈 Hover Lift)
         self._hover_t = 0.0
         self._hover_anim = QVariantAnimation(self)
         self._hover_anim.setDuration(190)
@@ -49,9 +86,8 @@ class WarmGlassCard(QFrame):
         self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._press_anim.valueChanged.connect(self._on_press_t)
 
-        # Opt-in calm slow Border Beam (strictly disabled under reduce_motion / hidden / minimized)
         self._beam_enabled = False
-        self._beam_color = QColor("#45B688")
+        self._beam_color = QColor("#2CD9B8")
         self._beam_angle = 0.0
         self._beam_timer = QTimer(self)
         self._beam_timer.setInterval(50)
@@ -61,6 +97,11 @@ class WarmGlassCard(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         if clickable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_tint(self, tint: str) -> None:
+        if tint in self.PRESETS and self._tint != tint:
+            self._tint = tint
+            self.update()
 
     def _on_hover_t(self, val) -> None:
         self._hover_t = float(val)
@@ -112,8 +153,7 @@ class WarmGlassCard(QFrame):
             self._beam_timer.stop()
 
     def _step_beam(self) -> None:
-        # Calm 4.8-second rotation (zero harsh strobe, ultra-gentle specular glint)
-        self._beam_angle = (self._beam_angle - 3.75) % 360.0
+        self._beam_angle = (self._beam_angle - 3.6) % 360.0
         self.update()
 
     def set_reduce_motion(self, enabled: bool) -> None:
@@ -135,13 +175,13 @@ class WarmGlassCard(QFrame):
         if self._tone != tone:
             self._tone = tone
             accent_map = {
-                "normal": "#2E7351",
-                "cold": "#3472A5",
-                "hot": "#DF8D38",
-                "fault": "#C4533B",
-                "offline": "#7B877F",
+                "normal": "#10B070",
+                "cold": "#2A84D6",
+                "hot": "#F08338",
+                "fault": "#E55A52",
+                "offline": "#748C85",
             }
-            self._accent = QColor(accent_map.get(tone, "#2E7351"))
+            self._accent = QColor(accent_map.get(tone, "#10B070"))
             self.update()
 
     def showEvent(self, event) -> None:
@@ -189,155 +229,645 @@ class WarmGlassCard(QFrame):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = float(self._radius)
 
-        # Hover lift strictly inside card's padded shadow envelope (layout never jitters!)
-        lift_px = (2.1 if self._clickable else 0.7) * self._hover_t - 1.3 * self._press_t
-        rect = QRectF(2.5, 2.5 - lift_px, self.width() - 5.0, self.height() - 7.0)
+        lift_px = (2.4 if self._clickable else 0.8) * self._hover_t - 1.4 * self._press_t
+        rect = QRectF(3.0, 2.8 - lift_px, self.width() - 6.0, self.height() - 7.6)
 
-        # Step ①: 3-pass diffused warm tea-umber elevation shadow (deepens subtly on Hover Lift)
+        c0_rgba, c1_rgba, refr_rgb = self.PRESETS.get(self._tint, self.PRESETS["glass_white"])
+
+        # Step ①: Soft pastel ambient shadow (deepens cleanly on hover lift)
         p.setPen(Qt.PenStyle.NoPen)
-        lift_boost = int(round(5 * self._hover_t))
-        base_a = (14 if self._active else 9) + lift_boost
-        shadow_layers = (
-            (5.2 + self._hover_t * 1.4, 1.0, max(5, base_a - 4)),
-            (3.4 + self._hover_t * 0.9, 0.4, base_a),
-            (1.9 + self._hover_t * 0.4, 0.0, base_a + 6),
-        )
-        for dy, expand, alpha in shadow_layers:
-            srect = rect.adjusted(-expand, dy, expand, dy)
-            p.setBrush(QColor(108, 82, 46, min(32, alpha)))
-            p.drawRoundedRect(srect, r, r)
+        boost = int(round(6 * self._hover_t))
+        base_a = (13 if self._active else 9) + boost
+        for dy, exp, alpha in (
+            (5.4 + self._hover_t * 1.4, 1.0, max(5, base_a - 4)),
+            (3.2 + self._hover_t * 0.8, 0.4, base_a),
+            (1.6 + self._hover_t * 0.3, 0.0, base_a + 5),
+        ):
+            p.setBrush(QColor(66, 118, 128, min(30, alpha)))
+            p.drawRoundedRect(rect.adjusted(-exp, dy, exp, dy), r, r)
 
-        # Step ② & ③: Layered translucent frosted glass (tinted saturation + white veil so ambient courtyard blooms breathe softly through!)
-        alpha_top, alpha_bot = {
-            "hero": (238, 228),
-            "drawer": (234, 222),
-            "chip": (236, 224),
-        }.get(self._glass_level, (238, 226))
-        if self._active:
-            alpha_top, alpha_bot = 246, 236
-
+        # Step ② & ③: Luminous translucent pastel glass fill (strict 汤圆十里 gradients + frosted white clarity)
         bg_grad = QLinearGradient(rect.left(), rect.top(), rect.right(), rect.bottom())
-        if self._active:
-            bg_grad.setColorAt(0.0, QColor(244, 252, 241, alpha_top))
-            bg_grad.setColorAt(0.55, QColor(239, 250, 237, alpha_top - 4))
-            bg_grad.setColorAt(1.0, QColor(232, 246, 231, alpha_bot))
-        elif self._tone == "cold":
-            bg_grad.setColorAt(0.0, QColor(245, 250, 255, alpha_top))
-            bg_grad.setColorAt(1.0, QColor(234, 244, 253, alpha_bot))
-        elif self._tone == "hot":
-            bg_grad.setColorAt(0.0, QColor(255, 252, 243, alpha_top))
-            bg_grad.setColorAt(1.0, QColor(253, 243, 223, alpha_bot))
-        elif self._tone == "fault":
-            bg_grad.setColorAt(0.0, QColor(255, 249, 246, alpha_top))
-            bg_grad.setColorAt(1.0, QColor(252, 236, 231, alpha_bot))
-        elif self._hover_t > 0.02 and self._clickable:
-            bg_grad.setColorAt(0.0, QColor(255, 254, 251, min(252, alpha_top + int(10 * self._hover_t))))
-            bg_grad.setColorAt(1.0, QColor(249, 247, 238, min(244, alpha_bot + int(10 * self._hover_t))))
+        if self._tint == "glass_white":
+            if self._active:
+                bg_grad.setColorAt(0.0, QColor(232, 255, 232, 236))
+                bg_grad.setColorAt(1.0, QColor(210, 252, 248, 228))
+            elif self._tone == "fault":
+                bg_grad.setColorAt(0.0, QColor(255, 240, 242, 232))
+                bg_grad.setColorAt(1.0, QColor(255, 222, 226, 222))
+            elif self._tone == "cold":
+                bg_grad.setColorAt(0.0, QColor(240, 250, 255, 230))
+                bg_grad.setColorAt(1.0, QColor(218, 238, 255, 220))
+            elif self._tone == "hot":
+                bg_grad.setColorAt(0.0, QColor(255, 252, 236, 230))
+                bg_grad.setColorAt(1.0, QColor(255, 234, 225, 222))
+            else:
+                add = int(16 * self._hover_t) if self._clickable else 0
+                bg_grad.setColorAt(0.0, QColor(c0_rgba[0], c0_rgba[1], c0_rgba[2], min(248, c0_rgba[3] + add)))
+                bg_grad.setColorAt(1.0, QColor(c1_rgba[0], c1_rgba[1], c1_rgba[2], min(242, c1_rgba[3] + add)))
         else:
-            bg_grad.setColorAt(0.0, QColor(255, 253, 249, alpha_top))
-            bg_grad.setColorAt(1.0, QColor(251, 246, 237, alpha_bot))
+            bg_grad.setColorAt(0.0, QColor(*c0_rgba))
+            bg_grad.setColorAt(1.0, QColor(*c1_rgba))
         p.setBrush(bg_grad)
 
+        # Crisp white specular glass border (西瓜同学🍉 + 费纸张 signature)
         if self._active:
-            border_pen = QPen(QColor("#2F7B56"), 2.15)
-        elif self._tone == "fault":
-            border_pen = QPen(QColor("#C4533B"), 2.0)
-        elif self._tone == "cold":
-            border_pen = QPen(QColor("#AAC8E3"), 1.3)
-        elif self._tone == "hot":
-            border_pen = QPen(QColor("#E5C287"), 1.3)
-        elif self._hover_t > 0.02 and self._clickable:
-            c_rest = QColor("#E9DFCE")
-            c_hov = QColor("#7FB38F")
-            t = self._hover_t
-            mix = QColor(
-                int(c_rest.red() + (c_hov.red() - c_rest.red()) * t),
-                int(c_rest.green() + (c_hov.green() - c_rest.green()) * t),
-                int(c_rest.blue() + (c_hov.blue() - c_rest.blue()) * t),
-            )
-            border_pen = QPen(mix, 1.15 + 0.45 * t)
+            border_pen = QPen(QColor("#18C084"), 2.1)
+        elif self._tone == "fault" and self._tint == "glass_white":
+            border_pen = QPen(QColor("#F0787C"), 1.8)
+        elif self._hover_t > 0.05 and self._clickable:
+            border_pen = QPen(QColor(255, 255, 255, 255), 1.8)
         else:
-            border_pen = QPen(QColor("#E9DFCE"), 1.15)
+            border_pen = QPen(QColor(255, 255, 255, 238), 1.5)
         p.setPen(border_pen)
         p.drawRoundedRect(rect, r, r)
 
-        # Diagonal frosted white glass veil (费纸张 step ③ 叠白质感)
+        # Soft diagonal white-satin frosting sheen inside card (费纸张 step ③ 叠白)
         clip = QPainterPath()
         clip.addRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(4.0, r - 0.8), max(4.0, r - 0.8))
         p.save()
         p.setClipPath(clip)
-        frost = QLinearGradient(rect.left(), rect.top(), rect.left() + rect.width() * 0.45, rect.top() + rect.height() * 0.55)
-        frost.setColorAt(0.0, QColor(255, 255, 255, 86))
-        frost.setColorAt(0.45, QColor(255, 255, 255, 24))
+        frost = QLinearGradient(rect.left(), rect.top(), rect.left() + rect.width() * 0.55, rect.top() + rect.height() * 0.65)
+        frost.setColorAt(0.0, QColor(255, 255, 255, 96))
+        frost.setColorAt(0.5, QColor(255, 255, 255, 26))
         frost.setColorAt(1.0, QColor(255, 255, 255, 0))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(frost)
         p.drawRect(rect)
+
+        # Extra luminous pastel core bloom on sunrise/aqua hero cards (matches V4-1!)
+        if self._tint == "bento_sunrise":
+            sun_bloom = QRadialGradient(rect.center().x(), rect.top() + rect.height() * 0.25, rect.width() * 0.58)
+            sun_bloom.setColorAt(0.0, QColor(255, 255, 214, 150))
+            sun_bloom.setColorAt(0.65, QColor(255, 234, 225, 55))
+            sun_bloom.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setBrush(sun_bloom)
+            p.drawRect(rect)
+        elif self._tint == "bento_aqua":
+            aq_bloom = QRadialGradient(rect.left() + rect.width() * 0.3, rect.top() + rect.height() * 0.3, rect.width() * 0.62)
+            aq_bloom.setColorAt(0.0, QColor(172, 255, 241, 130))
+            aq_bloom.setColorAt(1.0, QColor(255, 220, 220, 0))
+            p.setBrush(aq_bloom)
+            p.drawRect(rect)
         p.restore()
 
-        # Step ④: Crisp Top-Left Inset Specular Bright Rim (费纸张 `box-shadow: inset 1px 1px #fff8`)
-        inset = rect.adjusted(1.1, 1.1, -1.1, -1.1)
-        ri = max(4.0, r - 1.1)
-        tl_grad = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.72, inset.bottom() * 0.65)
-        tl_grad.setColorAt(0.0, QColor(255, 255, 255, 242))
-        tl_grad.setColorAt(0.52, QColor(255, 255, 255, 115))
+        # Step ④: Top-left 1.5px pure-white optical bright rim (`inset 1px 1px #fff`)
+        inset = rect.adjusted(1.2, 1.2, -1.2, -1.2)
+        ri = max(4.0, r - 1.2)
+        tl_grad = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.75, inset.bottom() * 0.65)
+        tl_grad.setColorAt(0.0, QColor(255, 255, 255, 248))
+        tl_grad.setColorAt(0.55, QColor(255, 255, 255, 115))
         tl_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(tl_grad, 1.5))
         p.drawRoundedRect(inset, ri, ri)
 
-        # Step ⑤: Subtle Bottom-Right Edge Refraction Rim (费纸张 折射层次)
-        refract_rgb = {
-            "cold": (118, 174, 224),
-            "hot": (228, 166, 86),
-            "fault": (212, 112, 92),
-        }.get(self._tone, (108, 176, 138) if self._active else (196, 178, 146))
+        # Step ⑤: Delicate bottom-right pastel chromatic refraction rim
         br_grad = QLinearGradient(inset.left() + inset.width() * 0.35, inset.top() + inset.height() * 0.4, inset.right(), inset.bottom())
-        br_grad.setColorAt(0.0, QColor(*refract_rgb, 0))
-        br_grad.setColorAt(0.68, QColor(*refract_rgb, 26))
-        br_grad.setColorAt(1.0, QColor(*refract_rgb, 68 if self._active else 46))
+        br_grad.setColorAt(0.0, QColor(*refr_rgb, 0))
+        br_grad.setColorAt(0.68, QColor(*refr_rgb, 34))
+        br_grad.setColorAt(1.0, QColor(*refr_rgb, 78 if self._active else 52))
         p.setPen(QPen(br_grad, 1.35))
         p.drawRoundedRect(inset, ri, ri)
 
-        # Calm slow Border Beam (小刷AI全栈 边框流光 — strictly gentle, never harsh/strobing)
+        # Calm slow Border Beam (小刷AI全栈 — zero harsh flicker, halted on reduce_motion)
         if self._beam_enabled and not self._reduce_motion:
             beam = QConicalGradient(rect.center(), self._beam_angle)
             bc = QColor(self._beam_color)
-            beam.setColorAt(0.00, QColor(bc.red(), bc.green(), bc.blue(), 138))
-            beam.setColorAt(0.11, QColor(255, 255, 255, 165))
-            beam.setColorAt(0.24, QColor(bc.red(), bc.green(), bc.blue(), 42))
-            beam.setColorAt(0.45, QColor(bc.red(), bc.green(), bc.blue(), 0))
-            beam.setColorAt(1.00, QColor(bc.red(), bc.green(), bc.blue(), 138))
-            p.setPen(QPen(beam, 2.2))
+            beam.setColorAt(0.00, QColor(bc.red(), bc.green(), bc.blue(), 175))
+            beam.setColorAt(0.12, QColor(255, 255, 255, 215))
+            beam.setColorAt(0.26, QColor(bc.red(), bc.green(), bc.blue(), 48))
+            beam.setColorAt(0.50, QColor(bc.red(), bc.green(), bc.blue(), 0))
+            beam.setColorAt(1.00, QColor(bc.red(), bc.green(), bc.blue(), 175))
+            p.setPen(QPen(beam, 2.3))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(rect, r, r)
 
-        # Pointer-tracking Spotlight rim & warm mist glow (小刷AI全栈 Spotlight)
+        # Pointer-tracking Spotlight rim glow
         if self._hover_t > 0.02 and not self._reduce_motion and self._mouse_pos.x() >= 0:
-            spot = QRadialGradient(self._mouse_pos, max(125.0, min(230.0, self.width() * 0.48)))
+            spot = QRadialGradient(self._mouse_pos, max(125.0, min(220.0, self.width() * 0.48)))
             c0 = QColor(self._accent)
-            c0.setAlpha(int((148 if self._clickable else 72) * self._hover_t))
-            c1 = QColor(self._accent)
-            c1.setAlpha(0)
+            c0.setAlpha(int((155 if self._clickable else 78) * self._hover_t))
             spot.setColorAt(0.0, c0)
-            spot.setColorAt(1.0, c1)
+            spot.setColorAt(1.0, QColor(c0.red(), c0.green(), c0.blue(), 0))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(spot, 1.9))
+            p.setPen(QPen(spot, 2.0))
             p.drawRoundedRect(rect, r, r)
+        p.end()
 
-            mist = QRadialGradient(self._mouse_pos, 160.0)
-            m0 = QColor(self._accent)
-            m0.setAlpha(int((17 if self._clickable else 9) * self._hover_t))
-            mist.setColorAt(0.0, m0)
-            mist.setColorAt(1.0, QColor(255, 255, 255, 0))
+
+class DotMatrixTempWidget(QWidget):
+    """V4-1 Center Hero 5x7 Luminous Dot-Matrix Temperature Display with Per-Dot Stagger Diff (西瓜同学🍉) & 15-dot comfort scale.
+
+    Strictly truthful: shows quiet `—` and neutral scale dots when offline or temperature is invalid.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(250, 218)
+        self._temp: float | None = None
+        self._low_limit: float = 15.0
+        self._high_limit: float = 32.0
+        self._tone: str = "offline"
+        self._subtitle: str = "等待设备温度读数"
+        self._reduce_motion: bool = False
+
+        self._prev_text: str = "—"
+        self._curr_text: str = "—"
+        self._diff_t: float = 1.0
+        self._diff_anim = QVariantAnimation(self)
+        self._diff_anim.setDuration(360)
+        self._diff_anim.setStartValue(0.0)
+        self._diff_anim.setEndValue(1.0)
+        self._diff_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._diff_anim.valueChanged.connect(self._on_diff)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion and self._diff_anim.state() == QVariantAnimation.State.Running:
+            self._diff_anim.stop()
+            self._diff_t = 1.0
+            self.update()
+
+    def set_reading(
+        self,
+        temp_c: float | None,
+        *,
+        low_limit: float = 15.0,
+        high_limit: float = 32.0,
+        tone: str = "normal",
+        pill_text: str = "温度舒爽",
+    ) -> None:
+        self._low_limit = float(low_limit)
+        self._high_limit = float(high_limit)
+        self._tone = tone
+        self._temp = float(temp_c) if temp_c is not None else None
+        new_text = f"{self._temp:.1f}°C" if self._temp is not None else "—"
+        if self._temp is not None:
+            self._subtitle = f"{pill_text} · {int(round(self._low_limit))}°~{int(round(self._high_limit))}° 安全区"
+        else:
+            self._subtitle = f"{pill_text} · 安全区 {int(round(self._low_limit))}°~{int(round(self._high_limit))}°"
+
+        if new_text != self._curr_text:
+            self._prev_text = self._curr_text
+            self._curr_text = new_text
+            if self._reduce_motion or not self.isVisible():
+                self._diff_anim.stop()
+                self._diff_t = 1.0
+            else:
+                self._diff_t = 0.0
+                self._diff_anim.stop()
+                self._diff_anim.start()
+        self.update()
+
+    def _on_diff(self, val) -> None:
+        self._diff_t = float(val)
+        self.update()
+
+    def hideEvent(self, event) -> None:
+        self._diff_anim.stop()
+        self._diff_t = 1.0
+        super().hideEvent(event)
+
+    @staticmethod
+    def _build_grid(text: str) -> list[list[int]]:
+        """Compose a full 7-row dot bitmap for a formatted reading like '24.6°C'."""
+        rows = [[] for _ in range(7)]
+        for idx, ch in enumerate(text):
+            g = _DOT_GLYPHS.get(ch, _DOT_GLYPHS["—"])
+            for r in range(7):
+                rows[r].extend(1 if bit == "1" else 0 for bit in g[r])
+            if idx < len(text) - 1:
+                # 1-column spacing (tighter around dot/degree)
+                for r in range(7):
+                    rows[r].append(0)
+        return rows
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+
+        # 1. Top glowing sun / frost / offline emblem (exact V4-1 sunrise horizon!)
+        cx = w * 0.5
+        sun_y = max(24.0, h * 0.16)
+        if self._tone == "cold":
+            sun_col = QColor("#3693E0")
+            glow = QRadialGradient(cx, sun_y, 28.0)
+            glow.setColorAt(0.0, QColor(120, 200, 255, 165))
+            glow.setColorAt(1.0, QColor(120, 200, 255, 0))
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(mist)
-            p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), max(4.0, r - 1), max(4.0, r - 1))
+            p.setBrush(glow)
+            p.drawEllipse(QPointF(cx, sun_y), 28.0, 28.0)
+            p.setPen(QPen(sun_col, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            for ang in range(0, 180, 60):
+                rad = math.radians(ang)
+                p.drawLine(QPointF(cx - 10 * math.cos(rad), sun_y - 10 * math.sin(rad)),
+                           QPointF(cx + 10 * math.cos(rad), sun_y + 10 * math.sin(rad)))
+        else:
+            sun_c = QColor("#F59E2D") if self._temp is not None else QColor("#9BB0A9")
+            glow = QRadialGradient(cx, sun_y + 4.0, 32.0)
+            glow.setColorAt(0.0, QColor(255, 212, 92, 165 if self._temp is not None else 55))
+            glow.setColorAt(1.0, QColor(255, 212, 92, 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(QPointF(cx, sun_y + 4.0), 32.0, 24.0)
+            # Crisp sunrise half-orb + radiating rays (matches V4-1!)
+            sgrad = QLinearGradient(cx, sun_y - 11.0, cx, sun_y + 7.0)
+            sgrad.setColorAt(0.0, QColor("#FFD65C") if self._temp is not None else QColor("#B7C8C2"))
+            sgrad.setColorAt(1.0, sun_c)
+            p.setBrush(sgrad)
+            p.drawChord(QRectF(cx - 15.0, sun_y - 11.0, 30.0, 28.0), 0, 180 * 16)
+            p.setPen(QPen(sun_c, 2.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            for deg in (20, 55, 90, 125, 160):
+                rad = math.radians(deg)
+                p.drawLine(
+                    QPointF(cx + 19.0 * math.cos(rad), sun_y + 3.0 - 18.0 * math.sin(rad)),
+                    QPointF(cx + 25.0 * math.cos(rad), sun_y + 3.0 - 24.0 * math.sin(rad)),
+                )
+
+        # 2. 5x7 Luminous Dot-Matrix Numeric Display with Per-Dot Stagger Diff!
+        curr_g = self._build_grid(self._curr_text)
+        prev_g = self._build_grid(self._prev_text) if self._diff_t < 1.0 else curr_g
+        ncols = max(len(curr_g[0]), len(prev_g[0]))
+        max_grid_w = w - 34.0
+        max_grid_h = h * 0.42
+        pitch = min(max_grid_w / max(1, ncols), max_grid_h / 7.0, 12.2)
+        pitch = max(4.5, pitch)
+        dot_r = pitch * 0.37
+
+        gw = len(curr_g[0]) * pitch
+        gh = 7.0 * pitch
+        ox = (w - gw) * 0.5 + pitch * 0.5
+        oy = sun_y + 20.0 + max(0.0, (h * 0.44 - gh) * 0.38)
+
+        dot_col = {
+            "normal": QColor("#119E59"),
+            "cold": QColor("#1D72BD"),
+            "hot": QColor("#E36D31"),
+            "fault": QColor("#D84A4C"),
+        }.get(self._tone, QColor("#7C978F"))
+        dot_hi = dot_col.lighter(132)
+
+        p.setPen(Qt.PenStyle.NoPen)
+        curr_w_cols = len(curr_g[0])
+        prev_w_cols = len(prev_g[0])
+        for r in range(7):
+            for c in range(max(curr_w_cols, prev_w_cols)):
+                in_curr = (c < curr_w_cols) and bool(curr_g[r][c])
+                in_prev = (c < prev_w_cols) and bool(prev_g[r][c])
+                if not in_curr and not in_prev:
+                    continue
+                px = ox + c * pitch
+                py = oy + r * pitch
+                # Deterministic per-dot stagger seed (西瓜同学🍉 State Diff Mechanism!)
+                delay = ((r * 7 + c * 3) % 10) * 0.045
+                local_t = max(0.0, min(1.0, (self._diff_t - delay) / max(0.2, 1.0 - delay)))
+                if in_curr and in_prev:
+                    scale, alpha = 1.0, 255
+                elif in_curr:
+                    scale, alpha = 0.25 + 0.75 * local_t, int(255 * local_t)
+                else:
+                    scale, alpha = 1.0 - 0.65 * local_t, int(255 * (1.0 - local_t))
+                if alpha < 8:
+                    continue
+                rad = dot_r * scale
+                # Soft emerald dot halo
+                c_dot = QColor(dot_col)
+                c_dot.setAlpha(alpha)
+                g_dot = QRadialGradient(px - rad * 0.25, py - rad * 0.25, rad * 1.4)
+                c_top = QColor(dot_hi)
+                c_top.setAlpha(alpha)
+                g_dot.setColorAt(0.0, c_top)
+                g_dot.setColorAt(1.0, c_dot)
+                p.setBrush(g_dot)
+                p.drawEllipse(QPointF(px, py), rad, rad)
+
+        # 3. Crisp Subtitle: "温度舒爽 · 15°~32° 安全区"
+        sub_y = oy + gh + 10.0
+        sub_font = QFont("Microsoft YaHei UI", 11)
+        sub_font.setWeight(QFont.Weight.Bold)
+        p.setFont(sub_font)
+        p.setPen(QColor("#15352B"))
+        p.drawText(QRectF(10.0, sub_y, w - 20.0, 24.0), Qt.AlignmentFlag.AlignCenter, self._subtitle)
+
+        # 4. Bottom 15-Dot Horizontal Comfort Scale (exact V4-1!)
+        n_dots = 15
+        scale_y = min(h - 18.0, sub_y + 38.0)
+        pad_x = max(24.0, w * 0.10)
+        span_x = max(80.0, w - pad_x * 2.0)
+        active_idx = -1
+        if self._temp is not None:
+            lo_b = self._low_limit - 5.0
+            hi_b = self._high_limit + 5.0
+            frac = max(0.0, min(1.0, (self._temp - lo_b) / max(1.0, hi_b - lo_b)))
+            active_idx = int(round(frac * (n_dots - 1)))
+
+        for i in range(n_dots):
+            dx = pad_x + span_x * (i / max(1, n_dots - 1))
+            if active_idx < 0:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor("#CBDCD7"))
+                p.drawEllipse(QPointF(dx, scale_y), 4.2, 4.2)
+            elif i == active_idx:
+                # Glowing double-ring indicator dot (exact V4-1!)
+                p.setPen(Qt.PenStyle.NoPen)
+                h_col = QColor(dot_col)
+                h_col.setAlpha(68)
+                p.setBrush(h_col)
+                p.drawEllipse(QPointF(dx, scale_y), 11.5, 11.5)
+                p.setPen(QPen(QColor("#FFFFFF"), 2.4))
+                p.setBrush(dot_col)
+                p.drawEllipse(QPointF(dx, scale_y), 6.5, 6.5)
+            elif i < active_idx:
+                p.setPen(Qt.PenStyle.NoPen)
+                t_col = QColor("#1FD167") if self._tone == "normal" else dot_col
+                p.setBrush(t_col)
+                p.drawEllipse(QPointF(dx, scale_y), 4.6, 4.6)
+            else:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor("#D1E2DE"))
+                p.drawEllipse(QPointF(dx, scale_y), 4.2, 4.2)
+        p.end()
+
+
+class TimelineNodesBar(QWidget):
+    """V4-1 Top Interactive Timeline Stems & Nodes with gliding frosted callout bubble (100% data-honest)."""
+
+    node_selected = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(86)
+        self.setMaximumHeight(96)
+        self.setMouseTracking(True)
+        self._nodes: list[dict] = []  # [{"time": "09:15", "label": "09:15 自动补水 4.5s", "tone": "normal"}]
+        self._selected = -1
+        self._reduce_motion = False
+        self._node_xs: list[float] = []
+
+        self._bubble_x = 180.0
+        self._bubble_anim = QVariantAnimation(self)
+        self._bubble_anim.setDuration(230)
+        self._bubble_anim.setEasingCurve(QEasingCurve.Type.OutQuart)
+        self._bubble_anim.valueChanged.connect(self._on_bubble_x)
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self._reduce_motion = bool(enabled)
+        if self._reduce_motion:
+            self._bubble_anim.stop()
+            self._snap_bubble()
+
+    def set_nodes(self, nodes: list[dict]) -> None:
+        """Populate strictly from real recorded events/samples; empty list renders serene honest waiting track."""
+        self._nodes = list(nodes[-7:])
+        if not self._nodes:
+            self._selected = -1
+        else:
+            # Prefer highlighting the latest real event node (e.g., watering) or newest point
+            pref = next((i for i in range(len(self._nodes) - 1, -1, -1) if self._nodes[i].get("featured")), len(self._nodes) - 1)
+            self._selected = pref
+        self._recalc_xs()
+        self._snap_bubble()
+        self.update()
+
+    def clear(self) -> None:
+        self.set_nodes([])
+
+    def _recalc_xs(self) -> None:
+        w = float(self.width())
+        n = len(self._nodes)
+        if n <= 0 or w <= 40.0:
+            self._node_xs = []
+            return
+        pad = max(48.0, w * 0.08)
+        span = max(40.0, w - pad * 2.0)
+        if n == 1:
+            self._node_xs = [w * 0.5]
+        else:
+            self._node_xs = [pad + span * (i / float(n - 1)) for i in range(n)]
+
+    def _snap_bubble(self) -> None:
+        self._recalc_xs()
+        if 0 <= self._selected < len(self._node_xs):
+            self._bubble_x = self._node_xs[self._selected]
+        else:
+            self._bubble_x = float(self.width()) * 0.5
+
+    def _move_bubble_to(self, idx: int) -> None:
+        if not (0 <= idx < len(self._node_xs)):
+            return
+        self._selected = idx
+        target = self._node_xs[idx]
+        if self._reduce_motion or not self.isVisible():
+            self._bubble_anim.stop()
+            self._bubble_x = target
+            self.update()
+        else:
+            self._bubble_anim.stop()
+            self._bubble_anim.setStartValue(self._bubble_x)
+            self._bubble_anim.setEndValue(target)
+            self._bubble_anim.start()
+        self.node_selected.emit(idx)
+
+    def _on_bubble_x(self, val) -> None:
+        self._bubble_x = float(val)
+        self.update()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._snap_bubble()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._node_xs:
+            mx = event.position().x()
+            best = min(range(len(self._node_xs)), key=lambda i: abs(self._node_xs[i] - mx))
+            if abs(self._node_xs[best] - mx) < 38.0:
+                self.setCursor(Qt.CursorShape.PointingHandCursor)
+                if best != self._selected:
+                    self._move_bubble_to(best)
+            else:
+                self.setCursor(Qt.CursorShape.ArrowCursor)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._node_xs and event.button() == Qt.MouseButton.LeftButton:
+            mx = event.position().x()
+            best = min(range(len(self._node_xs)), key=lambda i: abs(self._node_xs[i] - mx))
+            if abs(self._node_xs[best] - mx) < 42.0:
+                self._move_bubble_to(best)
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        self._recalc_xs()
+
+        # Bottom frosted capsule track (exact V4-1!)
+        bar_top = 34.0
+        bar_rect = QRectF(2.0, bar_top, w - 4.0, h - bar_top - 4.0)
+        br = bar_rect.height() * 0.5
+
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(72, 128, 138, 14))
+        p.drawRoundedRect(bar_rect.translated(0.0, 2.5), br, br)
+
+        bgrad = QLinearGradient(bar_rect.left(), bar_rect.top(), bar_rect.right(), bar_rect.bottom())
+        bgrad.setColorAt(0.0, QColor(255, 255, 255, 212))
+        bgrad.setColorAt(1.0, QColor(246, 252, 253, 198))
+        p.setBrush(bgrad)
+        p.setPen(QPen(QColor(255, 255, 255, 242), 1.4))
+        p.drawRoundedRect(bar_rect, br, br)
+
+        rail_y = bar_rect.top() + 18.0
+        rail_l = bar_rect.left() + 26.0
+        rail_r = bar_rect.right() - 26.0
+
+        if not self._nodes:
+            # Honest empty state: clean subtle dotted track & awaiting caption (ZERO fake timestamps!)
+            p.setPen(QPen(QColor("#C6DDD7"), 1.8, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(rail_l, rail_y), QPointF(rail_r, rail_y))
+            f = QFont("Microsoft YaHei UI", 10)
+            f.setWeight(QFont.Weight.DemiBold)
+            p.setFont(f)
+            p.setPen(QColor("#5C7870"))
+            p.drawText(QRectF(bar_rect.left() + 16, rail_y + 4, bar_rect.width() - 32, 22), Qt.AlignmentFlag.AlignCenter, "今日养护时间轴 · 连接记录后自动标记真实事件")
+            p.end()
+            return
+
+        # Pastel aqua-mint rail connecting real timeline nodes
+        rgrad = QLinearGradient(rail_l, rail_y, rail_r, rail_y)
+        rgrad.setColorAt(0.0, QColor("#C6ECE0"))
+        rgrad.setColorAt(0.45, QColor("#44D99E"))
+        rgrad.setColorAt(0.85, QColor("#7CE4F0"))
+        rgrad.setColorAt(1.0, QColor("#C6E4F5"))
+        p.setPen(QPen(rgrad, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(rail_l, rail_y), QPointF(rail_r, rail_y))
+
+        tone_colors = {
+            "normal": "#25D366",
+            "aqua": "#34D0D8",
+            "hot": "#F58D6E",
+            "cold": "#4EA5E8",
+            "fault": "#EE5D59",
+        }
+        tf = QFont("Segoe UI", 9)
+        tf.setWeight(QFont.Weight.DemiBold)
+        for i, node in enumerate(self._nodes):
+            nx = self._node_xs[i]
+            col = QColor(tone_colors.get(node.get("tone", "normal"), "#25D366"))
+            sel = i == self._selected
+            if sel:
+                # Glowing selected node with double mint ring (exact V4-1!)
+                glow = QRadialGradient(nx, rail_y, 14.0)
+                glow.setColorAt(0.0, QColor(col.red(), col.green(), col.blue(), 130))
+                glow.setColorAt(1.0, QColor(col.red(), col.green(), col.blue(), 0))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(glow)
+                p.drawEllipse(QPointF(nx, rail_y), 14.0, 14.0)
+                p.setPen(QPen(QColor("#FFFFFF"), 2.5))
+                p.setBrush(col)
+                p.drawEllipse(QPointF(nx, rail_y), 7.2, 7.2)
+            else:
+                p.setPen(QPen(QColor("#FFFFFF"), 1.6))
+                p.setBrush(col)
+                p.drawEllipse(QPointF(nx, rail_y), 5.0, 5.0)
+
+            p.setFont(tf)
+            p.setPen(QColor("#0F2B23") if sel else QColor("#537068"))
+            p.drawText(QRectF(nx - 26.0, rail_y + 8.0, 52.0, 18.0), Qt.AlignmentFlag.AlignCenter, node.get("time", ""))
+
+        # Gliding Floating Callout Bubble above selected node (exact V4-1!)
+        if 0 <= self._selected < len(self._nodes):
+            txt = self._nodes[self._selected].get("label", "")
+            bf = QFont("Microsoft YaHei UI", 10)
+            bf.setWeight(QFont.Weight.Bold)
+            p.setFont(bf)
+            fm = QFontMetrics(bf)
+            bw = max(124.0, fm.horizontalAdvance(txt) + 38.0)
+            bh = 28.0
+            bx = max(6.0, min(w - bw - 6.0, self._bubble_x - bw * 0.5))
+            by = 1.5
+            brect = QRectF(bx, by, bw, bh)
+
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(60, 120, 128, 22))
+            p.drawRoundedRect(brect.translated(0.0, 2.0), bh * 0.5, bh * 0.5)
+            p.setBrush(QColor(255, 255, 255, 238))
+            p.setPen(QPen(QColor("#FFFFFF"), 1.4))
+            p.drawRoundedRect(brect, bh * 0.5, bh * 0.5)
+
+            # Tiny downward pointer connecting bubble to selected node
+            tip_x = max(bx + 14.0, min(bx + bw - 14.0, self._bubble_x))
+            tri = QPainterPath()
+            tri.moveTo(tip_x - 5.0, by + bh - 1.0)
+            tri.lineTo(tip_x, by + bh + 5.0)
+            tri.lineTo(tip_x + 5.0, by + bh - 1.0)
+            tri.closeSubpath()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 255, 255, 238))
+            p.drawPath(tri)
+
+            # Small colored drop dot inside callout
+            dc = QColor(tone_colors.get(self._nodes[self._selected].get("tone", "normal"), "#16C46A"))
+            p.setBrush(dc)
+            p.drawEllipse(QPointF(bx + 14.0, by + bh * 0.5), 4.2, 4.2)
+            p.setPen(QColor("#0F2B23"))
+            p.drawText(brect.adjusted(22.0, 0.0, -8.0, 0.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, txt)
+        p.end()
+
+
+class MiniEqualizerBars(QWidget):
+    """V4-1 Bottom-Left Tile 2 rising emerald-to-aqua equalizer bars reflecting real temp safety band."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(32)
+        self._ratio: float | None = None
+        self._tone: str = "offline"
+
+    def set_level(self, ratio: float | None, tone: str = "normal") -> None:
+        self._ratio = None if ratio is None else max(0.0, min(1.0, float(ratio)))
+        self._tone = tone
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        n = 8
+        gap = 5.0
+        bw = max(4.5, min(7.5, (w - 8.0 - gap * (n - 1)) / n))
+        tot = n * bw + (n - 1) * gap
+        sx = (w - tot) * 0.5
+        c_hi = {
+            "normal": QColor("#18C785"),
+            "cold": QColor("#3693E0"),
+            "hot": QColor("#F2864B"),
+            "fault": QColor("#E55A52"),
+        }.get(self._tone, QColor("#A6C2BC"))
+        p.setPen(Qt.PenStyle.NoPen)
+        active_n = 0 if self._ratio is None else max(1, int(round(self._ratio * n)))
+        for i in range(n):
+            bh = 8.0 + (h - 11.0) * ((i + 1) / float(n))
+            bx = sx + i * (bw + gap)
+            by = h - bh - 2.0
+            if self._ratio is None:
+                p.setBrush(QColor("#D2E2DE"))
+            elif i < active_n:
+                g = QLinearGradient(bx, by, bx, h)
+                g.setColorAt(0.0, QColor("#38E0C2") if self._tone == "normal" else c_hi.lighter(115))
+                g.setColorAt(1.0, c_hi)
+                p.setBrush(g)
+            else:
+                p.setBrush(QColor("#D6EAE4"))
+            p.drawRoundedRect(QRectF(bx, by, bw, bh), bw * 0.5, bw * 0.5)
         p.end()
 
 
 class StepGlassCard(QFrame):
-    """Layered-glass 5-Stage Auto-Care Rhythm card with soft aqua halo & calm Border Beam on active step (A3)."""
+    """V4-2 Luminous frosted-glass 5-Stage Rhythm step card with glowing cyan #ACFFF1 halo & calm Border Beam."""
 
     def __init__(self, parent=None, *, radius: int = 20):
         super().__init__(parent)
@@ -439,67 +969,65 @@ class StepGlassCard(QFrame):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = self._radius
-        lift = 1.6 * self._hover_t
-        rect = QRectF(5.0, 5.0 - lift, self.width() - 10.0, self.height() - 10.0)
+        lift = 1.8 * self._hover_t
+        rect = QRectF(6.0, 5.5 - lift, self.width() - 12.0, self.height() - 11.0)
 
-        # Multi-pass soft outer glow halo on active step (replaces QGraphicsDropShadowEffect without clipping!)
         p.setPen(Qt.PenStyle.NoPen)
         if self._current and not self._paused:
-            for exp, alpha in ((4.5, 22), (3.0, 34), (1.6, 52)):
-                p.setBrush(QColor(53, 197, 193, alpha))
-                p.drawRoundedRect(rect.adjusted(-exp, -exp + 1.0, exp, exp + 1.2), r + exp * 0.5, r + exp * 0.5)
+            # Signature V4-2 vivid #ACFFF1 cyan ambient halo!
+            for exp, alpha in ((5.5, 28), (3.5, 48), (1.8, 78)):
+                p.setBrush(QColor(72, 232, 224, alpha))
+                p.drawRoundedRect(rect.adjusted(-exp, -exp + 1.0, exp, exp + 1.5), r + exp * 0.5, r + exp * 0.5)
         else:
-            shadow_a = int(10 + 5 * self._hover_t)
-            p.setBrush(QColor(115, 88, 50, shadow_a))
+            p.setBrush(QColor(70, 122, 132, int(10 + 6 * self._hover_t)))
             p.drawRoundedRect(rect.adjusted(0.0, 2.5 + self._hover_t, 0.0, 2.5 + self._hover_t), r, r)
 
-        # Translucent 2-stop glass fill (inspired by 汤圆十里 Aqua-Spring pastel clarity)
-        fill = QLinearGradient(rect.left(), rect.top(), rect.left(), rect.bottom())
+        fill = QLinearGradient(rect.left(), rect.top(), rect.right(), rect.bottom())
         if self._paused:
-            fill.setColorAt(0.0, QColor(245, 243, 237, 230))
-            fill.setColorAt(1.0, QColor(238, 235, 228, 222))
-            border = QPen(QColor("#BBB6AA"), 1.3, Qt.PenStyle.DashLine)
+            fill.setColorAt(0.0, QColor(246, 249, 248, 210))
+            fill.setColorAt(1.0, QColor(238, 244, 242, 200))
+            border = QPen(QColor("#A8C0BA"), 1.3, Qt.PenStyle.DashLine)
         elif self._current:
-            fill.setColorAt(0.0, QColor(244, 254, 253, 246))
-            fill.setColorAt(1.0, QColor(225, 250, 247, 238))
-            border = QPen(QColor("#32C2BE"), 2.5)
+            fill.setColorAt(0.0, QColor(232, 255, 252, 248))
+            fill.setColorAt(1.0, QColor(178, 252, 244, 236))
+            border = QPen(QColor("#24D4CC"), 2.4)
         elif self._done:
-            fill.setColorAt(0.0, QColor(243, 250, 238, 240))
-            fill.setColorAt(1.0, QColor(232, 245, 225, 232))
-            border = QPen(QColor("#C6DFBE"), 1.3)
+            fill.setColorAt(0.0, QColor(236, 255, 232, 230))
+            fill.setColorAt(1.0, QColor(220, 252, 244, 218))
+            border = QPen(QColor(255, 255, 255, 242), 1.5)
         else:
-            fill.setColorAt(0.0, QColor(255, 253, 249, 238))
-            fill.setColorAt(1.0, QColor(250, 244, 233, 228))
-            border = QPen(QColor("#E7DEC9") if self._hover_t < 0.1 else QColor("#B9D3B8"), 1.25)
+            fill.setColorAt(0.0, QColor(255, 255, 255, 212))
+            fill.setColorAt(1.0, QColor(246, 251, 254, 198))
+            border = QPen(QColor(255, 255, 255, 240), 1.4)
 
         p.setBrush(fill)
         p.setPen(border)
         p.drawRoundedRect(rect, r, r)
 
-        # Top-left bright glass rim (费纸张 step ④)
+        # Bright top-left glass rim
         inset = rect.adjusted(1.3, 1.3, -1.3, -1.3)
-        rim = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.7, inset.bottom() * 0.6)
-        rim.setColorAt(0.0, QColor(255, 255, 255, 235))
+        rim = QLinearGradient(inset.left(), inset.top(), inset.right() * 0.7, inset.bottom() * 0.5)
+        rim.setColorAt(0.0, QColor(255, 255, 255, 245))
         rim.setColorAt(1.0, QColor(255, 255, 255, 0))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(rim, 1.4))
         p.drawRoundedRect(inset, max(4.0, r - 1.3), max(4.0, r - 1.3))
 
-        # Calm slow Border Beam around active step when live & not reduced-motion
+        # Calm slow Border Beam around active step when live
         if self._current and not self._paused and not self._reduce_motion:
             beam = QConicalGradient(rect.center(), self._beam_angle)
-            beam.setColorAt(0.00, QColor(145, 246, 240, 215))
-            beam.setColorAt(0.12, QColor(255, 255, 255, 230))
-            beam.setColorAt(0.25, QColor(50, 194, 190, 60))
-            beam.setColorAt(0.55, QColor(50, 194, 190, 0))
-            beam.setColorAt(1.00, QColor(145, 246, 240, 215))
+            beam.setColorAt(0.00, QColor(125, 252, 244, 230))
+            beam.setColorAt(0.12, QColor(255, 255, 255, 245))
+            beam.setColorAt(0.26, QColor(36, 212, 204, 65))
+            beam.setColorAt(0.55, QColor(36, 212, 204, 0))
+            beam.setColorAt(1.00, QColor(125, 252, 244, 230))
             p.setPen(QPen(beam, 2.7))
             p.drawRoundedRect(rect, r, r)
         p.end()
 
 
 class TideProgressBar(QProgressBar):
-    """P.p #30 Tide Progress bar — frosted porcelain trough, eased jade-aqua fill & gentle tide sheen."""
+    """V4-1 Vibrant emerald-to-aqua glass tide progress bar (P.p #30)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -572,7 +1100,7 @@ class TideProgressBar(QProgressBar):
             self._shimmer_timer.stop()
 
     def _step_shimmer(self) -> None:
-        self._shimmer_phase = (self._shimmer_phase + 0.016) % 1.0
+        self._shimmer_phase = (self._shimmer_phase + 0.018) % 1.0
         self.update()
 
     def showEvent(self, event) -> None:
@@ -591,12 +1119,9 @@ class TideProgressBar(QProgressBar):
         r = h * 0.5
         track = QRectF(0.5, 0.5, w - 1.0, h - 1.0)
 
-        # Warm recessed frosted porcelain trough
-        tgrad = QLinearGradient(0, 0, 0, h)
-        tgrad.setColorAt(0.0, QColor("#E9E0CE"))
-        tgrad.setColorAt(1.0, QColor("#F3ECE0"))
-        p.setPen(QPen(QColor("#E0D6C4"), 0.9))
-        p.setBrush(tgrad)
+        # Frosted pearl-glass trough (exact V4-1!)
+        p.setPen(QPen(QColor(255, 255, 255, 225), 1.0))
+        p.setBrush(QColor(225, 236, 238, 175))
         p.drawRoundedRect(track, r, r)
 
         if self._display_ratio > 0.004:
@@ -607,28 +1132,26 @@ class TideProgressBar(QProgressBar):
             p.save()
             p.setClipPath(clip)
 
-            # 3-stop bamboo-jade to celadon-aqua tide fill
+            # Luminous emerald-to-sky-aqua gradient (exact V4-1!)
             fgrad = QLinearGradient(0, 0, fw, 0)
-            fgrad.setColorAt(0.0, QColor("#2D7F58"))
-            fgrad.setColorAt(0.55, QColor("#45AA82"))
-            fgrad.setColorAt(1.0, QColor("#64C6B7"))
+            fgrad.setColorAt(0.0, QColor("#1BD96A"))
+            fgrad.setColorAt(0.55, QColor("#24D4BE"))
+            fgrad.setColorAt(1.0, QColor("#45C6F6"))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(fgrad)
             p.drawRect(frect)
 
-            # Top glass specular strip
             top_sheen = QLinearGradient(0, 0, 0, h * 0.55)
-            top_sheen.setColorAt(0.0, QColor(255, 255, 255, 118))
+            top_sheen.setColorAt(0.0, QColor(255, 255, 255, 130))
             top_sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
             p.setBrush(top_sheen)
-            p.drawRect(QRectF(frect.left(), frect.top(), frect.width(), h * 0.52))
+            p.drawRect(QRectF(frect.left(), frect.top(), frect.width(), h * 0.5))
 
-            # Gentle calm tide sheen gliding along the filled bar (halted under reduce_motion)
             if not self._reduce_motion and self._shimmer_timer.isActive():
                 sx = -fw * 0.25 + (fw * 1.50) * self._shimmer_phase
                 sgrad = QLinearGradient(sx - 38.0, 0, sx + 38.0, 0)
                 sgrad.setColorAt(0.0, QColor(255, 255, 255, 0))
-                sgrad.setColorAt(0.5, QColor(255, 255, 255, 86))
+                sgrad.setColorAt(0.5, QColor(255, 255, 255, 105))
                 sgrad.setColorAt(1.0, QColor(255, 255, 255, 0))
                 p.setBrush(sgrad)
                 p.drawRect(frect)
@@ -636,136 +1159,12 @@ class TideProgressBar(QProgressBar):
         p.end()
 
 
-class WellnessStatusPill(QWidget):
-    """Luminous top-bar online/connect capsule (single clean pill on far right, matching A1–A4)."""
-
-    clicked = Signal()
-
-    PALETTE = {
-        "normal": ("#2C7351", "#3D8E67", "#9BF2C2", "#FFFDF9"),
-        "cold": ("#275F8E", "#377BB2", "#A8DCFF", "#FFFDF9"),
-        "hot": ("#C87622", "#E2953D", "#FFE2A6", "#FFFDF9"),
-        "fault": ("#B4442E", "#CE5942", "#FFC4B7", "#FFFDF9"),
-        "demo": ("#2E7856", "#42966F", "#A9F4CA", "#FFFDF9"),
-        "offline": ("#2C7351", "#3C8862", "#D0E5D7", "#FFFDF9"),
-    }
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._tone = "offline"
-        self._text = "连接设备"
-        self._live = False
-        self._reduce_motion = False
-        self._phase = 0.0
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(42)
-        self.setMinimumWidth(116)
-        self._timer = QTimer(self)
-        self._timer.setInterval(80)
-        self._timer.timeout.connect(self._step)
-
-    def set_reduce_motion(self, enabled: bool) -> None:
-        self._reduce_motion = bool(enabled)
-        self._sync_timer()
-        self.update()
-
-    def set_status(self, tone: str, text: str, live: bool = False) -> None:
-        self._tone = tone if tone in self.PALETTE else "offline"
-        self._text = text
-        self._live = bool(live)
-        self._sync_timer()
-        self.updateGeometry()
-        self.update()
-
-    def text(self) -> str:
-        return self._text
-
-    def mouseReleaseEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
-            self.clicked.emit()
-        super().mouseReleaseEvent(event)
-
-    def _sync_timer(self) -> None:
-        should_run = self._live and not self._reduce_motion and self.isVisible() and not self.window().isMinimized()
-        if should_run and not self._timer.isActive():
-            self._timer.start()
-        elif not should_run and self._timer.isActive():
-            self._timer.stop()
-            self._phase = 0.0
-
-    def _step(self) -> None:
-        self._phase = (self._phase + 0.13) % (2 * math.pi)
-        self.update()
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self._sync_timer()
-
-    def hideEvent(self, event) -> None:
-        self._timer.stop()
-        super().hideEvent(event)
-
-    def sizeHint(self) -> QSize:
-        font = QFont("Microsoft YaHei UI", 10)
-        font.setWeight(QFont.Weight.Bold)
-        from PySide6.QtGui import QFontMetrics
-        fm = QFontMetrics(font)
-        return QSize(max(118, fm.horizontalAdvance(self._text) + 46), 42)
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        bg0, bg1, dot, fg = self.PALETTE.get(self._tone, self.PALETTE["offline"])
-        rect = QRectF(1.0, 1.0, self.width() - 2.0, self.height() - 3.0)
-        r = rect.height() / 2.0
-
-        # Subtle drop shadow
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(32, 92, 62, 36))
-        p.drawRoundedRect(rect.translated(0, 1.8), r, r)
-
-        grad = QLinearGradient(0, 0, self.width(), 0)
-        grad.setColorAt(0.0, QColor(bg0))
-        grad.setColorAt(1.0, QColor(bg1))
-        p.setPen(QPen(QColor(bg0).darker(112), 1.0))
-        p.setBrush(grad)
-        p.drawRoundedRect(rect, r, r)
-
-        cx, cy = 19.0, rect.center().y()
-        if self._live and not self._reduce_motion:
-            pulse = (math.sin(self._phase) + 1.0) * 0.5
-            ring = QColor(dot)
-            ring.setAlpha(int(130 * (1.0 - pulse * 0.65)))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(ring)
-            rad = 4.6 + pulse * 4.5
-            p.drawEllipse(QRectF(cx - rad, cy - rad, rad * 2, rad * 2))
-
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(dot))
-        p.drawEllipse(QRectF(cx - 4.2, cy - 4.2, 8.4, 8.4))
-
-        p.setPen(QColor(fg))
-        font = QFont("Microsoft YaHei UI", 10)
-        font.setWeight(QFont.Weight.Bold)
-        p.setFont(font)
-        p.drawText(
-            QRectF(31, rect.top(), self.width() - 38, rect.height()),
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            self._text,
-        )
-        p.end()
-
-
 class WarmTempArcGauge(QWidget):
-    """Plush sunrise-to-jade semi-circular temperature comfort arc matching A2 1:1.
-
-    Strictly truthful: when offline/invalid (`temp_c is None`), shows quiet neutral track & `—`.
-    """
+    """Focused Spotlight semi-circular temperature comfort arc (Board 1 detail view)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(290, 238)
+        self.setMinimumSize(280, 224)
         self._temp: float | None = None
         self._display_temp: float | None = None
         self._low_limit: float = 15.0
@@ -806,13 +1205,8 @@ class WarmTempArcGauge(QWidget):
             self.update()
             return
         target = float(temp_c)
-        if self._display_temp is None or self._reduce_motion or not self.isVisible():
+        if self._display_temp is None or self._reduce_motion or not self.isVisible() or abs(target - self._display_temp) < 0.05:
             self._anim.stop()
-            self._temp = target
-            self._display_temp = target
-            self.update()
-            return
-        if abs(target - self._display_temp) < 0.05:
             self._temp = target
             self._display_temp = target
             self.update()
@@ -834,153 +1228,86 @@ class WarmTempArcGauge(QWidget):
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         w, h = float(self.width()), float(self.height())
-        radius = min(w * 0.35, h * 0.64, 122.0)
+        radius = min(w * 0.35, h * 0.62, 118.0)
         cx = w * 0.50
-        cy = min(h * 0.80, radius + 54.0)
+        cy = min(h * 0.80, radius + 52.0)
         arc_rect = QRectF(cx - radius, cy - radius, radius * 2, radius * 2)
 
-        # Lush warm backlit glow inside the semi-circle (matches A2)
-        if self._display_temp is not None:
-            halo = QRadialGradient(cx, cy - radius * 0.25, radius * 1.08)
-            if self._tone == "cold":
-                halo.setColorAt(0.0, QColor(178, 214, 242, 105))
-            elif self._tone == "hot":
-                halo.setColorAt(0.0, QColor(250, 208, 134, 115))
-            elif self._tone == "fault":
-                halo.setColorAt(0.0, QColor(238, 178, 165, 105))
-            else:
-                halo.setColorAt(0.0, QColor(202, 236, 188, 110))
-            halo.setColorAt(1.0, QColor(255, 253, 249, 0))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(halo)
-            p.drawEllipse(QPointF(cx, cy - radius * 0.18), radius * 1.04, radius * 0.92)
-
-        # Thick plush semi-circular ribbon arc (18px thick like A2!)
         start_deg = 185.0
         span_deg = 190.0
-        track_pen = QPen(QColor("#EDE5D6"), 17.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        p.setPen(track_pen)
+        p.setPen(QPen(QColor(220, 236, 236, 200), 16.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawArc(arc_rect, int(start_deg * 16), -int(span_deg * 16))
 
         if self._display_temp is not None:
             grad = QLinearGradient(arc_rect.left(), cy, arc_rect.right(), cy)
-            grad.setColorAt(0.0, QColor("#E9AD49"))
-            grad.setColorAt(0.24, QColor("#9EC96B"))
-            grad.setColorAt(0.50, QColor("#6BB66B"))
-            grad.setColorAt(0.76, QColor("#D8AC4D"))
-            grad.setColorAt(1.0, QColor("#E88837"))
             if self._tone == "cold":
-                grad = QLinearGradient(arc_rect.left(), cy, arc_rect.right(), cy)
-                grad.setColorAt(0.0, QColor("#3F86C2"))
-                grad.setColorAt(0.6, QColor("#6BAED6"))
-                grad.setColorAt(1.0, QColor("#A6CEE8"))
-            p.setPen(QPen(grad, 17.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                grad.setColorAt(0.0, QColor("#3693E0"))
+                grad.setColorAt(1.0, QColor("#7CE4F5"))
+            else:
+                grad.setColorAt(0.0, QColor("#7CE2F0"))
+                grad.setColorAt(0.45, QColor("#1ED47E"))
+                grad.setColorAt(1.0, QColor("#F58B65"))
+            p.setPen(QPen(grad, 16.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             p.drawArc(arc_rect, int(start_deg * 16), -int(span_deg * 16))
 
-            lo_bound = self._low_limit - 7.0
-            hi_bound = self._high_limit + 7.0
-            frac = max(0.0, min(1.0, (self._display_temp - lo_bound) / max(1.0, hi_bound - lo_bound)))
+            lo_b = self._low_limit - 7.0
+            hi_b = self._high_limit + 7.0
+            frac = max(0.0, min(1.0, (self._display_temp - lo_b) / max(1.0, hi_b - lo_b)))
             ang = math.radians(start_deg - frac * span_deg)
             tx = cx + radius * math.cos(ang)
             ty = cy - radius * math.sin(ang)
 
-            # Soft outer halo + crisp porcelain knob thumb (matches A2)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(46, 115, 81, 45))
-            p.drawEllipse(QPointF(tx, ty), 14.5, 14.5)
-            p.setPen(QPen(QColor("#FFFDF9"), 3.6))
-            p.setBrush(QColor("#5BA866") if self._tone == "normal" else QColor("#3472A5" if self._tone == "cold" else "#DF8D38"))
-            p.drawEllipse(QPointF(tx, ty), 9.5, 9.5)
+            p.setBrush(QColor(24, 196, 132, 65))
+            p.drawEllipse(QPointF(tx, ty), 14.0, 14.0)
+            p.setPen(QPen(QColor("#FFFFFF"), 3.4))
+            p.setBrush(QColor("#14B876") if self._tone == "normal" else QColor("#3693E0" if self._tone == "cold" else "#F27B4B"))
+            p.drawEllipse(QPointF(tx, ty), 9.0, 9.0)
 
-        # Zone headers: "舒爽区", "低温 15°" + dot, "高温 32°" + dot (exact A2!)
-        lbl_font = QFont("Microsoft YaHei UI", 12)
-        lbl_font.setWeight(QFont.Weight.Bold)
+        lbl_font = QFont("Microsoft YaHei UI", 11, QFont.Weight.Bold)
         p.setFont(lbl_font)
-        p.setPen(QColor("#2F4639"))
-        p.drawText(QRectF(cx - 64, cy - radius - 38, 128, 24), Qt.AlignmentFlag.AlignCenter, "舒爽区")
+        p.setPen(QColor("#173B32"))
+        p.drawText(QRectF(cx - 60, cy - radius - 34, 120, 22), Qt.AlignmentFlag.AlignCenter, "舒爽安全区")
+        small = QFont("Microsoft YaHei UI", 10, QFont.Weight.DemiBold)
+        p.setFont(small)
+        p.setPen(QColor("#3E5E55"))
+        p.drawText(QRectF(max(2.0, cx - radius - 60), cy - radius * 0.65, 56, 36), Qt.AlignmentFlag.AlignCenter, f"低温\n{int(round(self._low_limit))}°")
+        p.drawText(QRectF(min(w - 58.0, cx + radius + 4), cy - radius * 0.65, 56, 36), Qt.AlignmentFlag.AlignCenter, f"高温\n{int(round(self._high_limit))}°")
 
-        small_font = QFont("Microsoft YaHei UI", 10)
-        small_font.setWeight(QFont.Weight.DemiBold)
-        p.setFont(small_font)
-        p.setPen(QColor("#43574B"))
-        lx = max(2.0, cx - radius - 64.0)
-        rx = min(w - 64.0, cx + radius + 4.0)
-        ly = cy - radius * 0.68
-        p.drawText(QRectF(lx, ly, 60, 38), Qt.AlignmentFlag.AlignCenter, f"低温\n{int(round(self._low_limit))}°")
-        p.drawText(QRectF(rx, ly, 60, 38), Qt.AlignmentFlag.AlignCenter, f"高温\n{int(round(self._high_limit))}°")
+        vf = QFont("Segoe UI", 32, QFont.Weight.Bold)
+        p.setFont(vf)
+        p.setPen(QColor("#0F2B23") if self._display_temp is not None else QColor("#7C948D"))
+        val_txt = f"{self._display_temp:.1f}°C" if self._display_temp is not None else "—"
+        p.drawText(QRectF(cx - radius * 0.85, cy - radius * 0.56, radius * 1.7, 54), Qt.AlignmentFlag.AlignCenter, val_txt)
 
-        # Small colored accent dots under 低温/高温 (matching A2!)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#82B366"))
-        p.drawEllipse(QPointF(lx + 30, ly + 44), 3.6, 3.6)
-        p.setBrush(QColor("#E3923C"))
-        p.drawEllipse(QPointF(rx + 30, ly + 44), 3.6, 3.6)
-
-        # Center HUGE crisp temperature value (46px like A2!)
-        val_font = QFont("Segoe UI", 34)
-        val_font.setWeight(QFont.Weight.Bold)
-        p.setFont(val_font)
-        p.setPen(QColor("#1A3326") if self._display_temp is not None else QColor("#828E85"))
-        val_text = f"{self._display_temp:.1f}" if self._display_temp is not None else "—"
-        if self._display_temp is not None:
-            fm_big = p.fontMetrics()
-            unit_font = QFont("Segoe UI", 18)
-            unit_font.setWeight(QFont.Weight.Bold)
-            from PySide6.QtGui import QFontMetrics
-            fm_u = QFontMetrics(unit_font)
-            tw_v = fm_big.horizontalAdvance(val_text)
-            tw_u = fm_u.horizontalAdvance(" °C")
-            tot_w = tw_v + tw_u
-            sx = cx - tot_w * 0.5
-            base_y = cy - radius * 0.14
-            p.drawText(QPointF(sx, base_y), val_text)
-            p.setFont(unit_font)
-            p.drawText(QPointF(sx + tw_v + 2, base_y - 4), "°C")
-        else:
-            p.drawText(QRectF(cx - radius * 0.7, cy - radius * 0.52, radius * 1.4, 52), Qt.AlignmentFlag.AlignCenter, "—")
-
-        # Bottom calm pill badge inside the semi-circle with tiny leaf icon (matches A2!)
-        pill_bg, pill_fg, pill_bd = {
-            "normal": ("#E3F1DD", "#20553A", "#C4DCB9"),
-            "cold": ("#E2EFF9", "#215380", "#B5CFE7"),
-            "hot": ("#FCEFD6", "#8F4F0E", "#E6C58D"),
-            "fault": ("#FBE8E2", "#AA3B26", "#E2A99C"),
-        }.get(self._tone, ("#EFECE5", "#516156", "#D6D1C6"))
-        p_font = QFont("Microsoft YaHei UI", 11)
-        p_font.setWeight(QFont.Weight.Bold)
-        p.setFont(p_font)
-        tw = p.fontMetrics().horizontalAdvance(self._pill_text)
-        pw = max(124.0, tw + 50.0)
-        prect = QRectF(cx - pw / 2.0, cy - 6.0, pw, 34.0)
-        p.setPen(QPen(QColor(pill_bd), 1.1))
-        p.setBrush(QColor(pill_bg))
-        p.drawRoundedRect(prect, 17.0, 17.0)
-        ico_pm = asset_pixmap("step_detect" if self._tone == "normal" else ("stat_cold" if self._tone == "cold" else "stat_hot"), 18)
-        if not ico_pm.isNull():
-            p.drawPixmap(int(prect.left() + 14), int(prect.center().y() - 9), ico_pm)
-        p.setPen(QColor(pill_fg))
-        p.drawText(prect.adjusted(22, 0, -8, 0), Qt.AlignmentFlag.AlignCenter, self._pill_text)
+        pf = QFont("Microsoft YaHei UI", 10, QFont.Weight.Bold)
+        p.setFont(pf)
+        pw = max(116.0, p.fontMetrics().horizontalAdvance(self._pill_text) + 34.0)
+        prect = QRectF(cx - pw * 0.5, cy - 4.0, pw, 32.0)
+        p.setPen(QPen(QColor("#FFFFFF"), 1.3))
+        p.setBrush(QColor("#CFFFBD") if self._tone == "normal" else QColor("#D8EFFF" if self._tone == "cold" else "#FFEAE1"))
+        p.drawRoundedRect(prect, 16.0, 16.0)
+        p.setPen(QColor("#0F3F2E"))
+        p.drawText(prect, Qt.AlignmentFlag.AlignCenter, self._pill_text)
         p.end()
 
 
 class WarmSparklineWidget(QWidget):
-    """Bottom-bar mini trend sparkline (A1 exact golden-jade wave + glowing orb).
+    """V4-1 Bottom-Left Tile crisp vivid emerald sparkline with translucent wash & peak nodes.
 
-    STRICT TRUTHFULNESS: When no recorded finite temperature samples exist, draws only a quiet
-    dotted horizontal baseline — NEVER fabricates decorative curves!
+    STRICT TRUTHFULNESS: Draws ONLY a quiet dotted baseline when no recorded finite samples exist.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, height: int = 34):
         super().__init__(parent)
-        self.setFixedSize(166, 36)
+        self.setFixedHeight(height)
         self._values: list[float] = []
 
     def set_values(self, values: list[float]) -> None:
         cleaned = [float(v) for v in values if v is not None and math.isfinite(v)]
-        self._values = cleaned[-36:]
+        self._values = cleaned[-24:]
         self.update()
 
     def clear(self) -> None:
@@ -992,16 +1319,15 @@ class WarmSparklineWidget(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = float(self.width()), float(self.height())
         if len(self._values) < 2:
-            pen = QPen(QColor("#CFC8B8"), 1.6, Qt.PenStyle.DotLine)
-            p.setPen(pen)
-            p.drawLine(QPointF(8, h * 0.55), QPointF(w - 8, h * 0.55))
+            p.setPen(QPen(QColor("#C3DBD4"), 1.6, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(6.0, h * 0.58), QPointF(w - 6.0, h * 0.58))
             p.end()
             return
 
         lo = min(self._values)
         hi = max(self._values)
-        span = max(0.6, hi - lo)
-        pad_x, pad_y = 8.0, 7.0
+        span = max(0.5, hi - lo)
+        pad_x, pad_y = 6.0, 6.0
         pts = []
         n = len(self._values)
         for i, v in enumerate(self._values):
@@ -1015,48 +1341,61 @@ class WarmSparklineWidget(QWidget):
             path.quadTo(pts[i - 1], mid)
         path.lineTo(pts[-1])
 
-        grad = QLinearGradient(0, 0, w, 0)
-        grad.setColorAt(0.0, QColor("#36895E"))
-        grad.setColorAt(0.55, QColor("#73A854"))
-        grad.setColorAt(1.0, QColor("#EAA33F"))
-        p.setPen(QPen(grad, 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        area = QPainterPath(path)
+        area.lineTo(pts[-1].x(), h - 2.0)
+        area.lineTo(pts[0].x(), h - 2.0)
+        area.closeSubpath()
+        agrad = QLinearGradient(0, 0, 0, h)
+        agrad.setColorAt(0.0, QColor(24, 206, 114, 72))
+        agrad.setColorAt(1.0, QColor(24, 206, 114, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(agrad)
+        p.drawPath(area)
+
+        lgrad = QLinearGradient(0, 0, w, 0)
+        lgrad.setColorAt(0.0, QColor("#18C76A"))
+        lgrad.setColorAt(1.0, QColor("#1DD3B0"))
+        p.setPen(QPen(lgrad, 2.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(path)
 
-        # Warm glowing sun orb at the peak/end matching A1!
-        last = pts[-1]
-        glow = QRadialGradient(last, 10.0)
-        glow.setColorAt(0.0, QColor(246, 186, 72, 160))
-        glow.setColorAt(1.0, QColor(246, 186, 72, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(glow)
-        p.drawEllipse(last, 10.0, 10.0)
-        p.setBrush(QColor("#F3AF43"))
-        p.drawEllipse(last, 3.2, 3.2)
+        # Crisp milestone nodes along real curve (matches V4-1!)
+        step = max(1, len(pts) // 4)
+        for idx in range(0, len(pts), step):
+            pt = pts[idx]
+            p.setPen(QPen(QColor("#FFFFFF"), 1.2))
+            p.setBrush(QColor("#18C76A"))
+            p.drawEllipse(pt, 2.8, 2.8)
+        p.setPen(QPen(QColor("#FFFFFF"), 1.3))
+        p.setBrush(QColor("#14C892"))
+        p.drawEllipse(pts[-1], 3.1, 3.1)
         p.end()
 
 
 class WarmDualTrendPreview(QWidget):
-    """Serene A2-exact unified dual-curve trend canvas for the HomePage collapsible drawer.
+    """V4-1 / V4-2 Luminous Emerald & Coral-Peach Dual-Curve Chart with honest gap band & interactive node callout.
 
     STRICT TRUTHFULNESS:
-    - When no recorded series exists (`series is None` or < 2 finite points), displays only quiet
-      reference lines and an honest awaiting-data caption — NEVER fabricates curves!
-    - When recorded data arrives, renders smooth Bamboo Pine Jade (Temperature °C) & Warm Amber
-      (Soil ADC normalized gently onto the same visual band) with translucent soft fills,
-      honest offline gap breaks, and dotted '偏干参考' / '偏湿参考' lines matching A2 1:1!
+    - Labels are strictly '温度 (°C)' and '土壤原始 ADC' (NEVER fake '湿度 %'!).
+    - Zero fabricated curves when series is None or < 2 finite samples.
+    - Explicitly highlights genuine offline gaps as '数据中断' without bridging across them.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, tall: bool = False):
         super().__init__(parent)
-        self.setMinimumHeight(138)
-        self.setMaximumHeight(164)
+        self._tall = bool(tall)
+        self.setMinimumHeight(232 if tall else 192)
+        self.setMouseTracking(True)
         self._series = None
         self._parameters = None
+        self._hover_idx: int | None = None
+        self._hit_pts: list[tuple[float, float, float, float | None, float | None]] = []
 
     def clear(self) -> None:
         self._series = None
         self._parameters = None
+        self._hover_idx = None
+        self._hit_pts = []
         self.update()
 
     def show_series(self, series, *, parameters=None, events=()) -> None:
@@ -1078,75 +1417,115 @@ class WarmDualTrendPreview(QWidget):
             segs.append(cur)
         return segs
 
+    def _find_gaps(self, xs: list[float], ys: list[float]) -> list[tuple[float, float]]:
+        gaps: list[tuple[float, float]] = []
+        last_valid_x: float | None = None
+        in_gap = False
+        for x, y in zip(xs, ys):
+            valid = x is not None and y is not None and math.isfinite(x) and math.isfinite(y)
+            if valid:
+                if in_gap and last_valid_x is not None:
+                    gaps.append((last_valid_x, float(x)))
+                    in_gap = False
+                last_valid_x = float(x)
+            else:
+                if last_valid_x is not None:
+                    in_gap = True
+        return gaps
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._hit_pts:
+            mx = event.position().x()
+            best = min(range(len(self._hit_pts)), key=lambda i: abs(self._hit_pts[i][0] - mx))
+            if abs(self._hit_pts[best][0] - mx) < 36.0:
+                if self._hover_idx != best:
+                    self._hover_idx = best
+                    self.update()
+            elif self._hover_idx is not None:
+                self._hover_idx = None
+                self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        if self._hover_idx is not None:
+            self._hover_idx = None
+            self.update()
+        super().leaveEvent(event)
+
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = float(self.width()), float(self.height())
 
-        # Left legend area (~114px) + right smooth chart canvas (exact A2 composition!)
-        leg_w = 114.0
-        axis_w = 34.0
-        x0 = leg_w + axis_w
-        x1 = w - 12.0
-        y0 = 12.0
-        y1 = h - 12.0
+        axis_w = 42.0
+        x0 = axis_w
+        x1 = w - 14.0
+        y0 = 14.0
+        y1 = h - 42.0
         cw = max(80.0, x1 - x0)
         ch = max(56.0, y1 - y0)
 
-        # Left legend column (matching A2!)
-        f_leg = QFont("Microsoft YaHei UI", 10)
-        f_leg.setWeight(QFont.Weight.DemiBold)
-        p.setFont(f_leg)
-        for idx, (col, text) in enumerate((("#368959", "温度 (°C)"), ("#DF862B", "土壤原始 ADC"))):
-            ly = y0 + ch * 0.34 + idx * 28.0
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(col))
-            p.drawRoundedRect(QRectF(8.0, ly - 3.5, 16.0, 6.0), 3.0, 3.0)
-            p.setPen(QColor("#2E4337"))
-            p.drawText(QRectF(30.0, ly - 10, leg_w - 30, 22), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
-
-        # Y-axis ticks (16, 20, 24, 28, 32 °C) & delicate horizontal gridlines (matching A2!)
+        # Y-axis ticks (16°C .. 32°C) + delicate pastel gridlines (exact V4-1 / V4-2!)
         y_min, y_max = 16.0, 32.0
-        f_tick = QFont("Segoe UI", 10)
+        f_tick = QFont("Segoe UI", 9)
         p.setFont(f_tick)
         for tv in (32, 28, 24, 20, 16):
             yy = y1 - ((tv - y_min) / (y_max - y_min)) * ch
-            p.setPen(QColor("#6E7D72"))
-            p.drawText(QRectF(leg_w, yy - 9, axis_w - 6, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, str(tv))
-            p.setPen(QPen(QColor("#EDE5D7"), 1.0))
+            p.setPen(QColor("#5C7870"))
+            p.drawText(QRectF(2.0, yy - 8.0, axis_w - 8.0, 16.0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{tv}°C")
+            p.setPen(QPen(QColor(186, 214, 214, 115), 1.0, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(x0, yy), QPointF(x1, yy))
 
-        # Dotted dry/wet reference lines & subtle right labels (matching A2!)
-        dry_ref_y = y0 + ch * 0.14
+        # Dotted dry / wet reference lines (matching V4-2!)
+        dry_ref_y = y0 + ch * 0.22
         wet_ref_y = y1 - ch * 0.14
-        dash_pen = QPen(QColor("#C8BFB0"), 1.2, Qt.PenStyle.DashLine)
-        p.setPen(dash_pen)
+        p.setPen(QPen(QColor("#62C894"), 1.2, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(x0, dry_ref_y), QPointF(x1, dry_ref_y))
+        p.setPen(QPen(QColor("#EC9B7A"), 1.2, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(x0, wet_ref_y), QPointF(x1, wet_ref_y))
-        f_ref = QFont("Microsoft YaHei UI", 9)
+
+        f_ref = QFont("Microsoft YaHei UI", 9, QFont.Weight.DemiBold)
         p.setFont(f_ref)
-        p.setPen(QColor("#808A81"))
-        p.drawText(QRectF(x1 - 80, dry_ref_y - 18, 78, 16), Qt.AlignmentFlag.AlignRight, "偏干参考")
-        p.drawText(QRectF(x1 - 80, wet_ref_y - 18, 78, 16), Qt.AlignmentFlag.AlignRight, "偏湿参考")
+        dry_val = self._parameters.dry_limit if self._parameters else 180
+        wet_val = self._parameters.wet_limit if self._parameters else 130
+        p.setPen(QColor("#1A8E5B"))
+        p.drawText(QRectF(x1 - 120.0, dry_ref_y - 16.0, 118.0, 15.0), Qt.AlignmentFlag.AlignRight, f"偏干参考 (ADC {dry_val})")
+        p.setPen(QColor("#D06B47"))
+        p.drawText(QRectF(x1 - 120.0, wet_ref_y - 16.0, 118.0, 15.0), Qt.AlignmentFlag.AlignRight, f"偏湿参考 (ADC {wet_val})")
 
         # Bottom crisp baseline
-        p.setPen(QPen(QColor("#DFD6C7"), 1.2))
+        p.setPen(QPen(QColor("#C2DADA"), 1.2))
         p.drawLine(QPointF(x0, y1), QPointF(x1, y1))
 
-        # STRICT TRUTHFULNESS: if no recorded data, stop here with honest empty note!
+        # Bottom centered legend (STRICTLY '温度 (°C)' + '土壤原始 ADC' — NEVER fake humidity %!)
+        f_leg = QFont("Microsoft YaHei UI", 9, QFont.Weight.Bold)
+        p.setFont(f_leg)
+        leg_y = h - 13.0
+        lx1 = w * 0.5 - 108.0
+        lx2 = w * 0.5 + 8.0
+        for lx, col, txt in ((lx1, "#18C76A", "温度 (°C)"), (lx2, "#EE845D", "土壤原始 ADC")):
+            p.setPen(QPen(QColor(col), 2.2))
+            p.drawLine(QPointF(lx, leg_y), QPointF(lx + 18.0, leg_y))
+            p.setBrush(QColor("#FFFFFF"))
+            p.drawEllipse(QPointF(lx + 9.0, leg_y), 3.3, 3.3)
+            p.setPen(QColor("#1B3B31"))
+            p.drawText(QRectF(lx + 24.0, leg_y - 9.0, 96.0, 18.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, txt)
+
+        # STRICT TRUTHFULNESS: no recorded series -> stop with honest quiet caption
+        self._hit_pts = []
         if self._series is None or not getattr(self._series, "x", None):
-            p.setFont(QFont("Microsoft YaHei UI", 10))
-            p.setPen(QColor("#7C8A80"))
-            p.drawText(QRectF(x0, y0, cw, ch), Qt.AlignmentFlag.AlignCenter, "尚无已记录的历史趋势数据（连接设备采集后自动绘制）")
+            p.setFont(QFont("Microsoft YaHei UI", 10, QFont.Weight.DemiBold))
+            p.setPen(QColor("#5C7870"))
+            p.drawText(QRectF(x0, y0, cw, ch), Qt.AlignmentFlag.AlignCenter, "尚无已记录历史趋势（连接设备采集后自动绘制，绝不虚构）")
             p.end()
             return
 
         xs = list(self._series.x)
         finite_xs = [x for x in xs if x is not None and math.isfinite(x)]
         if len(finite_xs) < 2:
-            p.setFont(QFont("Microsoft YaHei UI", 10))
-            p.setPen(QColor("#7C8A80"))
-            p.drawText(QRectF(x0, y0, cw, ch), Qt.AlignmentFlag.AlignCenter, "采样点尚少，持续记录后将呈现平滑曲线")
+            p.setFont(QFont("Microsoft YaHei UI", 10, QFont.Weight.DemiBold))
+            p.setPen(QColor("#5C7870"))
+            p.drawText(QRectF(x0, y0, cw, ch), Qt.AlignmentFlag.AlignCenter, "采样点尚少，持续记录后呈现平滑曲线")
             p.end()
             return
 
@@ -1156,20 +1535,40 @@ class WarmDualTrendPreview(QWidget):
         def map_x(t: float) -> float:
             return x0 + ((t - t_start) / t_span) * cw
 
-        def draw_smooth_segments(
-            segs: list[list[tuple[float, float]]],
-            y_lo: float,
-            y_hi: float,
-            stroke_hex: str,
-            fill_top_rgba: tuple[int, int, int, int],
-        ) -> None:
+        # Time axis ticks along bottom (6 evenly spaced real timestamps)
+        p.setFont(f_tick)
+        p.setPen(QColor("#5C7870"))
+        for k in range(6):
+            frac = k / 5.0
+            ts = t_start + t_span * frac
+            tx = x0 + cw * frac
+            t_str = datetime.fromtimestamp(ts, timezone.utc).astimezone().strftime("%H:%M")
+            p.drawText(QRectF(tx - 24.0, y1 + 3.0, 48.0, 16.0), Qt.AlignmentFlag.AlignCenter, t_str)
+
+        # Honest shaded '数据中断' gap band (exact V4-2!)
+        gaps = self._find_gaps(xs, list(self._series.temperature))
+        for gx0, gx1 in gaps:
+            px0, px1 = map_x(gx0), map_x(gx1)
+            if px1 - px0 > 18.0:
+                grect = QRectF(px0, y0, px1 - px0, ch)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(220, 232, 238, 95))
+                p.drawRect(grect)
+                p.setPen(QPen(QColor("#B6C8D0"), 1.0, Qt.PenStyle.DashLine))
+                p.drawLine(QPointF(px0, y0), QPointF(px0, y1))
+                p.drawLine(QPointF(px1, y0), QPointF(px1, y1))
+                p.setFont(QFont("Microsoft YaHei UI", 8, QFont.Weight.Bold))
+                p.setPen(QColor("#627B82"))
+                p.drawText(grect, Qt.AlignmentFlag.AlignCenter, "数据中断")
+
+        def draw_curve(segs, y_lo, y_hi, stroke_hex, fill_top_rgba, draw_nodes=True):
             for seg in segs:
                 if len(seg) < 2:
                     continue
                 pts = [
                     QPointF(
                         map_x(tx),
-                        max(y0 + 3, min(y1 - 3, y1 - ((ty - y_lo) / max(1.0, y_hi - y_lo)) * ch)),
+                        max(y0 + 4.0, min(y1 - 4.0, y1 - ((ty - y_lo) / max(1.0, y_hi - y_lo)) * ch)),
                     )
                     for tx, ty in seg
                 ]
@@ -1179,55 +1578,75 @@ class WarmDualTrendPreview(QWidget):
                     path.quadTo(pts[i - 1], mid)
                 path.lineTo(pts[-1])
 
-                # Soft translucent wash underneath curve (matching A2!)
                 area = QPainterPath(path)
                 area.lineTo(pts[-1].x(), y1)
                 area.lineTo(pts[0].x(), y1)
                 area.closeSubpath()
-                fgrad = QLinearGradient(0, y0, 0, y1)
-                fgrad.setColorAt(0.0, QColor(*fill_top_rgba))
-                fgrad.setColorAt(1.0, QColor(fill_top_rgba[0], fill_top_rgba[1], fill_top_rgba[2], 0))
+                fg = QLinearGradient(0, y0, 0, y1)
+                fg.setColorAt(0.0, QColor(*fill_top_rgba))
+                fg.setColorAt(1.0, QColor(fill_top_rgba[0], fill_top_rgba[1], fill_top_rgba[2], 0))
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(fgrad)
+                p.setBrush(fg)
                 p.drawPath(area)
 
                 p.setPen(QPen(QColor(stroke_hex), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawPath(path)
 
-        # Draw Soil ADC (0..255 projected into band) underneath, then Temperature (°C) cleanly on top
-        adc_segs = self._split_segments(xs, list(self._series.adc))
-        draw_smooth_segments(adc_segs, 0.0, 255.0, "#DF862B", (223, 134, 43, 46))
+                if draw_nodes:
+                    step = max(1, len(pts) // 6)
+                    for i in range(0, len(pts), step):
+                        p.setPen(QPen(QColor(stroke_hex), 1.8))
+                        p.setBrush(QColor("#FFFFFF"))
+                        p.drawEllipse(pts[i], 3.3, 3.3)
+                    p.setPen(QPen(QColor(stroke_hex), 1.8))
+                    p.setBrush(QColor("#FFFFFF"))
+                    p.drawEllipse(pts[-1], 3.3, 3.3)
 
-        temp_segs = self._split_segments(xs, list(self._series.temperature))
-        draw_smooth_segments(temp_segs, y_min, y_max, "#358B5B", (53, 139, 91, 48))
+        adc_vals = list(self._series.adc)
+        temp_vals = list(self._series.temperature)
+        draw_curve(self._split_segments(xs, adc_vals), 0.0, 255.0, "#EE845D", (242, 134, 94, 58))
+        draw_curve(self._split_segments(xs, temp_vals), y_min, y_max, "#18C76A", (24, 199, 106, 62))
 
-        # Luminous endpoint beacon on latest finite temperature sample (strictly real recorded point!)
-        if temp_segs and temp_segs[-1]:
-            lx, ly = temp_segs[-1][-1]
-            lp = QPointF(
-                map_x(lx),
-                max(y0 + 3, min(y1 - 3, y1 - ((ly - y_min) / max(1.0, y_max - y_min)) * ch)),
-            )
-            beacon = QRadialGradient(lp, 9.0)
-            beacon.setColorAt(0.0, QColor(53, 139, 91, 135))
-            beacon.setColorAt(1.0, QColor(53, 139, 91, 0))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(beacon)
-            p.drawEllipse(lp, 9.0, 9.0)
-            p.setPen(QPen(QColor("#FFFDF9"), 1.6))
-            p.setBrush(QColor("#2F8558"))
-            p.drawEllipse(lp, 3.6, 3.6)
+        # Build interactive hit table for hover callout tooltip (exact V4-2!)
+        for tx, tv, av in zip(xs, temp_vals, adc_vals):
+            if tx is not None and tv is not None and math.isfinite(tx) and math.isfinite(tv):
+                px = map_x(float(tx))
+                py = max(y0 + 4.0, min(y1 - 4.0, y1 - ((float(tv) - y_min) / max(1.0, y_max - y_min)) * ch))
+                a_clean = float(av) if (av is not None and math.isfinite(av)) else None
+                self._hit_pts.append((px, py, float(tx), float(tv), a_clean))
+
+        # Render floating white glass callout on hovered point (or featured point in tall V4-2 chart when hovered!)
+        if self._hover_idx is not None and 0 <= self._hover_idx < len(self._hit_pts):
+            hx, hy, hts, htv, hav = self._hit_pts[self._hover_idx]
+            p.setPen(QPen(QColor("#18C76A"), 2.2))
+            p.setBrush(QColor("#18C76A"))
+            p.drawEllipse(QPointF(hx, hy), 5.0, 5.0)
+            t_lbl = datetime.fromtimestamp(hts, timezone.utc).astimezone().strftime("%H:%M")
+            cw_box, ch_box = 128.0, 62.0
+            bx = max(x0 + 4.0, min(x1 - cw_box - 4.0, hx - cw_box * 0.5))
+            by = max(4.0, hy - ch_box - 12.0)
+            brect = QRectF(bx, by, cw_box, ch_box)
+            p.setPen(QPen(QColor("#92EAD6"), 1.3))
+            p.setBrush(QColor(255, 255, 255, 242))
+            p.drawRoundedRect(brect, 12.0, 12.0)
+            p.setFont(QFont("Microsoft YaHei UI", 9, QFont.Weight.Bold))
+            p.setPen(QColor("#0F2B23"))
+            p.drawText(QRectF(bx + 10, by + 5, cw_box - 20, 16), Qt.AlignmentFlag.AlignLeft, t_lbl)
+            p.setPen(QColor("#119E59"))
+            p.drawText(QRectF(bx + 10, by + 23, cw_box - 20, 16), Qt.AlignmentFlag.AlignLeft, f"● 温度 {htv:.1f}°C")
+            p.setPen(QColor("#DC6E46"))
+            p.drawText(QRectF(bx + 10, by + 40, cw_box - 20, 16), Qt.AlignmentFlag.AlignLeft, f"● ADC {int(round(hav)) if hav is not None else '—'}")
         p.end()
 
 
 class ThreeJadeDropsBar(QWidget):
-    """Lush sculptural 3D jade-aqua waterdrop medallions matching A3's '本轮补水与吸收守护' 1:1."""
+    """V4-1 Crystal-Aqua translucent 3D teardrop medallions ('第1次', '第2次', '第3次') with glossy specular reflection."""
 
     def __init__(self, parent=None, *, compact: bool = False):
         super().__init__(parent)
         self._compact = compact
-        self.setFixedHeight(92 if compact else 118)
+        self.setFixedHeight(96 if compact else 112)
         self._online = False
         self._attempts = 0
         self._retry_max = 3
@@ -1245,100 +1664,75 @@ class ThreeJadeDropsBar(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = float(self.width()), float(self.height())
         n = self._retry_max
-        pad = max(62.0, w * 0.16)
-        span = max(100.0, w - pad * 2)
-        cy = h * 0.50
-        rx = 26.0 if self._compact else 33.0
-        ry = 34.0 if self._compact else 43.0
-        centers = [pad + (span * i / max(1, n - 1)) if n > 1 else w / 2.0 for i in range(n)]
+        pad = max(44.0, w * 0.16)
+        span = max(80.0, w - pad * 2.0)
+        cy = h * 0.52
+        rx = 26.0 if self._compact else 31.0
+        ry = 34.0 if self._compact else 40.0
+        centers = [pad + (span * i / max(1, n - 1)) if n > 1 else w * 0.5 for i in range(n)]
 
-        # Silky curved aqua-jade connecting wave ribbon (matching A3!)
-        for i in range(n - 1):
-            filled = self._online and (i + 1 < self._attempts)
-            x0, x1 = centers[i] + rx * 0.80, centers[i + 1] - rx * 0.80
-            if x1 > x0:
-                wave = QPainterPath(QPointF(x0, cy + 8))
-                mx = (x0 + x1) * 0.5
-                wave.cubicTo(
-                    QPointF(x0 + (mx - x0) * 0.6, cy - 10),
-                    QPointF(mx + (x1 - mx) * 0.4, cy + 16),
-                    QPointF(x1, cy + 8),
-                )
-                col = QColor("#C4533B") if (self._retry_lock and filled) else (QColor("#62B896") if filled else QColor("#D8E3D5"))
-                p.setPen(QPen(col, 3.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawPath(wave)
-
-        font = QFont("Microsoft YaHei UI", 11 if self._compact else 13)
-        font.setWeight(QFont.Weight.Bold)
+        font = QFont("Microsoft YaHei UI", 11 if self._compact else 12, QFont.Weight.Bold)
         for i, cx in enumerate(centers):
             active = self._online and (i < self._attempts)
 
-            # Soft luminous water puddle & double ripple rings underneath each drop (exact A3!)
-            puddle_col = QColor(78, 178, 140, 58) if active else QColor(186, 206, 198, 42)
+            # Soft crystal cyan puddle shadow beneath each droplet
+            puddle = QColor(88, 224, 232, 62) if active else QColor(152, 204, 212, 36)
             if active and self._retry_lock:
-                puddle_col = QColor(196, 83, 59, 58)
+                puddle = QColor(235, 112, 112, 65)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(puddle_col)
-            p.drawEllipse(QRectF(cx - rx * 1.18, cy + ry * 0.54, rx * 2.36, 15.0))
-            p.setPen(QPen(puddle_col.darker(115), 1.4))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(QRectF(cx - rx * 1.38, cy + ry * 0.50, rx * 2.76, 19.0))
+            p.setBrush(puddle)
+            p.drawEllipse(QRectF(cx - rx * 1.0, cy + ry * 0.62, rx * 2.0, 12.0))
 
-            # Plump glass-jade teardrop silhouette
+            # Plump teardrop silhouette (exact V4-1!)
             drop = QPainterPath()
             top_y = cy - ry
             bot_y = cy + ry * 0.68
             drop.moveTo(cx, top_y)
-            drop.cubicTo(cx + rx * 0.32, top_y + ry * 0.50, cx + rx, cy - ry * 0.04, cx + rx, cy + ry * 0.22)
+            drop.cubicTo(cx + rx * 0.32, top_y + ry * 0.48, cx + rx, cy - ry * 0.04, cx + rx, cy + ry * 0.22)
             drop.cubicTo(cx + rx, bot_y, cx + rx * 0.52, bot_y + ry * 0.16, cx, bot_y + ry * 0.16)
             drop.cubicTo(cx - rx * 0.52, bot_y + ry * 0.16, cx - rx, bot_y, cx - rx, cy + ry * 0.22)
-            drop.cubicTo(cx - rx, cy - ry * 0.04, cx - rx * 0.32, top_y + ry * 0.50, cx, top_y)
+            drop.cubicTo(cx - rx, cy - ry * 0.04, cx - rx * 0.32, top_y + ry * 0.48, cx, top_y)
             drop.closeSubpath()
 
-            grad = QRadialGradient(cx - rx * 0.28, cy - ry * 0.12, ry * 1.32)
+            grad = QRadialGradient(cx - rx * 0.24, cy - ry * 0.12, ry * 1.35)
             if not self._online:
-                grad.setColorAt(0.0, QColor("#F8F7F3"))
-                grad.setColorAt(1.0, QColor("#E2DED6"))
-                bd, fg = QColor("#C9C5BB"), QColor("#67736A")
+                grad.setColorAt(0.0, QColor(255, 255, 255, 230))
+                grad.setColorAt(1.0, QColor(220, 234, 236, 195))
+                bd, fg = QColor("#BBD2D6"), QColor("#5D7670")
             elif active and self._retry_lock:
-                grad.setColorAt(0.0, QColor("#F8B1A0"))
-                grad.setColorAt(0.60, QColor("#D16149"))
-                grad.setColorAt(1.0, QColor("#A53D29"))
-                bd, fg = QColor("#9C3824"), QColor("#FFFDF9")
-            elif active and self._attempts >= n:
-                grad.setColorAt(0.0, QColor("#F8D796"))
-                grad.setColorAt(0.60, QColor("#E1993F"))
-                grad.setColorAt(1.0, QColor("#BF741F"))
-                bd, fg = QColor("#B06719"), QColor("#FFFDF9")
+                grad.setColorAt(0.0, QColor("#FFF0F0"))
+                grad.setColorAt(0.55, QColor("#FFA8AE"))
+                grad.setColorAt(1.0, QColor("#EE6B74"))
+                bd, fg = QColor("#E45B65"), QColor("#741A22")
             elif active:
-                grad.setColorAt(0.0, QColor("#ADEAC8"))
-                grad.setColorAt(0.50, QColor("#43A37C"))
-                grad.setColorAt(1.0, QColor("#256F52"))
-                bd, fg = QColor("#2B795A"), QColor("#FFFDF9")
-            else:
+                # V4-1 luminous crystal aqua-cyan glass orb!
                 grad.setColorAt(0.0, QColor("#FFFFFF"))
-                grad.setColorAt(0.72, QColor("#EDF7F5"))
-                grad.setColorAt(1.0, QColor("#D6EAE6"))
-                bd, fg = QColor("#BDD8D2"), QColor("#537065")
+                grad.setColorAt(0.45, QColor("#ACFFF1"))
+                grad.setColorAt(0.85, QColor("#5CE5EE"))
+                grad.setColorAt(1.0, QColor("#2EC7E0"))
+                bd, fg = QColor("#4ADAE6"), QColor("#0C352E")
+            else:
+                # Un-filled crystal translucent glass drop (matches V4-1!)
+                grad.setColorAt(0.0, QColor(255, 255, 255, 245))
+                grad.setColorAt(0.65, QColor(210, 252, 250, 205))
+                grad.setColorAt(1.0, QColor(148, 236, 244, 175))
+                bd, fg = QColor("#8EE6EC"), QColor("#2B5952")
 
             p.setPen(QPen(bd, 1.5))
             p.setBrush(grad)
             p.drawPath(drop)
 
-            # Glossy translucent specular highlight droplet inside top-left + bottom caustic refraction (费纸张 step ⑤)
+            # Glossy glass reflection highlight + bottom caustic refraction
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(255, 255, 255, 152 if active else 196))
-            p.drawEllipse(QRectF(cx - rx * 0.44, cy - ry * 0.28, rx * 0.30, ry * 0.38))
-            if active:
-                caustic = QRadialGradient(cx + rx * 0.14, cy + ry * 0.44, rx * 0.72)
-                caustic.setColorAt(0.0, QColor(220, 255, 240, 92 if not self._retry_lock else 62))
-                caustic.setColorAt(1.0, QColor(255, 255, 255, 0))
-                p.setBrush(caustic)
-                p.drawEllipse(QRectF(cx - rx * 0.42, cy + ry * 0.26, rx * 0.88, ry * 0.36))
+            p.setBrush(QColor(255, 255, 255, 195))
+            p.drawEllipse(QRectF(cx - rx * 0.46, cy - ry * 0.30, rx * 0.28, ry * 0.40))
+            caustic = QRadialGradient(cx + rx * 0.14, cy + ry * 0.44, rx * 0.72)
+            caustic.setColorAt(0.0, QColor(255, 255, 255, 130 if active else 90))
+            caustic.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setBrush(caustic)
+            p.drawEllipse(QRectF(cx - rx * 0.42, cy + ry * 0.26, rx * 0.86, ry * 0.34))
 
-            # Crisp label inside teardrop
             p.setFont(font)
             p.setPen(fg)
-            p.drawText(QRectF(cx - rx, cy - 6, rx * 2, 30), Qt.AlignmentFlag.AlignCenter, f"第{i + 1}次")
+            p.drawText(QRectF(cx - rx, cy - 6.0, rx * 2.0, 28.0), Qt.AlignmentFlag.AlignCenter, f"第{i + 1}次")
         p.end()

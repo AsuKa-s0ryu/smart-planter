@@ -1,4 +1,4 @@
-"""Reproducible Windows one-file build for CareBloom V3.0; bundles 28 PNG UI assets, no local databases or secrets."""
+"""Reproducible Windows one-file build for CareBloom V4.0; bundles all PNG UI assets, no local databases or secrets."""
 import argparse
 import hashlib
 import json
@@ -11,29 +11,32 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _generate_carebloom_icon(path: Path) -> bool:
-    """Generate a crisp 256x256 warm Morning Tea Courtyard celadon icon for CareBloom.exe."""
+    """Generate a crisp 256x256 CareBloom V4.0 luminous pastel glass icon for CareBloom.exe."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import Qt, QRectF
     from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
     from PySide6.QtWidgets import QApplication
 
     _app = QApplication.instance() or QApplication([])
-    asset = ROOT / "ui" / "assets" / "plant_calm.png"
+    asset = ROOT / "ui" / "assets" / "v4_plant_bloom.png"
+    if not asset.is_file():
+        asset = ROOT / "ui" / "assets" / "plant_calm.png"
     pm = QPixmap(256, 256)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.SmoothPixmapTransform)
     bg = QPainterPath()
-    bg.addRoundedRect(QRectF(10, 10, 236, 236), 54, 54)
+    bg.addRoundedRect(QRectF(10, 10, 236, 236), 56, 56)
     grad = QLinearGradient(0, 0, 256, 256)
-    grad.setColorAt(0.0, QColor("#FBF7EF"))
-    grad.setColorAt(1.0, QColor("#E9DEC9"))
+    grad.setColorAt(0.0, QColor("#CFFFBD"))
+    grad.setColorAt(0.55, QColor("#ACFFF1"))
+    grad.setColorAt(1.0, QColor("#B9DFFF"))
     p.fillPath(bg, grad)
-    p.setPen(QPen(QColor("#C8BCA5"), 5))
+    p.setPen(QPen(QColor("#FFFFFF"), 6))
     p.drawPath(bg)
     if asset.is_file():
-        icon_pm = QPixmap(str(asset)).scaled(206, 206, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        icon_pm = QPixmap(str(asset)).scaled(214, 214, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         p.drawPixmap((256 - icon_pm.width()) // 2, (256 - icon_pm.height()) // 2, icon_pm)
     else:
         from ui.components import icon_pixmap
@@ -75,7 +78,7 @@ def main():
     exe = output / "CareBloom.exe"
     report = {
         "exe": str(exe), "bytes": exe.stat().st_size, "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
-        "python": sys.version, "command": command, "product": 2, "version": "3.0.0",
+        "python": sys.version, "command": command, "product": 2, "version": "4.0.0",
         "database_bundled": False, "demo_data_bundled": False, "hardware_verified": False,
     }
     report["source_sha256"] = {
