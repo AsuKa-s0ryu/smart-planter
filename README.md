@@ -5,7 +5,7 @@
 | 项目 | 办公桌版 office | 老年人版 elderly（安心养护｜CareBloom） |
 |---|---|---|
 | 原始稳定固件（零修改保留） | V0.2.4 (`office/firmware/`) | V1.0.2 (`elderly/firmware/`，源码文件名沿用 v10) |
-| 推荐蓝牙遥测固件 | **V0.2.6**（协议 `0x11`，`office/firmware/telemetry/release/v026/`） | **V1.0.5 蓝牙按键版**（协议 `0x21` + `C7/D7`，`elderly/firmware/remote/release/v105/`） |
+| 推荐蓝牙遥测固件 | **V0.2.6**（协议 `0x11`，`office/firmware/telemetry/release/v026/`） | **V1.0.6 三秒蓝牙按键版**（协议 `0x21` + `C7/D7`，`elderly/firmware/remote_3s/release/v106/`） |
 | 桌面上位机 | **Office 智能花盆监测台 V2.0** (`office/upper_computer/`) | **安心养护｜CareBloom V2.1** (`elderly/upper_computer/`) |
 | 主要定位 | 办公桌面精密植物监测、时钟、本地闹钟与历史趋势 | 居家适老化大字陪伴、默认自动养护、一键手动浇水与温度提醒 |
 | 独立时钟 | DS1302 | 原理图中已删除，使用单片机软件计时 |
@@ -18,7 +18,7 @@
 - `office/firmware/`：办公版原版 V0.2.4 与 `telemetry/` 遥测固件（推荐 V0.2.6，保留 V0.2.5）。
 - `office/upper_computer/`：Office 智能花盆监测台 V2.0（PySide6 独立 Windows 上位机）。
 - `elderly/hardware/`：老年人版 FINAL 硬件工程（受保护只读）。
-- `elderly/firmware/`：老年人版原版 V1.0.2 与 `telemetry/` 遥测固件（推荐 V1.0.4，保留 V1.0.3）。
+- `elderly/firmware/`：保留老年人版原版与历史遥测固件；推荐 `remote_3s/` V1.0.6（默认/上限3秒）。
 - `elderly/upper_computer/`：安心养护｜CareBloom V2.0（PySide6 适老化独立 Windows 上位机）。
 - `docs/`：硬件状态、文件来源校验与 `docs/phase3/` 完整技术整改、视觉复审、固件资源及现场验收文档。
 
@@ -44,7 +44,7 @@ stcgal -p /dev/ttyUSB0 -b 9600 -o cpu_6t_enabled=false office/firmware/office_v2
 
 ## 老年人版默认功能
 
-- 默认自动浇水，默认5档，即单次最多5秒；每次停泵后等待10分钟。
+- V1.0.6 默认自动浇水，单次默认3秒、最多3秒，设置范围1–3秒；每次停泵后等待10分钟。湿度达标或保护触发时提前停泵。
 - S1手动浇水／停止；自动与手动共用温度、限时与等待保护。
 - 低温≤12°C持续30秒后保护并停泵；≥14°C持续30秒后解除。
 - 高温≥32°C持续30秒后提醒；≤30°C持续30秒后解除。高温本身不额外触发浇水。
@@ -79,4 +79,4 @@ cd elderly/firmware
 
 ## Elderly 蓝牙按键（2026-12-09）
 
-新增独立 [V1.0.5 HEX 与固件源码](elderly/firmware/remote/README.md)，保留旧版。CareBloom「今日养护 → 蓝牙按键与设备设置」支持 S1 浇水/停止、S2 详情及长按检查恢复、S3 静音、S4 长按设置和菜单四键。默认关闭，设备能力回执通过后使用；按键继续遵守原有保护。沿用用户已经调好的 Office 蓝牙模块参数。详见 [使用与验证说明](elderly/upper_computer/docs/REMOTE_CONTROL.md)。
+推荐独立 [V1.0.6 三秒 HEX 与固件源码](elderly/firmware/remote_3s/README.md)，保留旧版。自动和手动单次默认3秒且不能设置超过3秒；需用户烧录后生效。CareBloom 支持 S1 浇水/停止、S2 详情及长按检查恢复、S3 静音、S4 长按设置和菜单四键。默认关闭，设备能力回执通过后使用；按键继续遵守原有保护。沿用用户已经调好的 Office 蓝牙模块参数。详见 [使用与验证说明](elderly/upper_computer/docs/REMOTE_CONTROL.md)。

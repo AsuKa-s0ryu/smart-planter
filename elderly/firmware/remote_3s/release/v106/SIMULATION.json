@@ -1,0 +1,103 @@
+{
+  "passed": true,
+  "source_hashes": {
+    "generate.py": "cab5a43a1dec7e3568a5023e58776ebc5a0d32157605fcef285a02d21b2b7118",
+    "remote.h": "9c7b5dfdcb1a025fa704a2254b2cc35374fee9b42d5791f106a954be20eec28f",
+    "telemetry.h": "2de62fe27254588eba5055ad3ef96b48c9c5aababc7b41409b71b2f39868b392",
+    "planter_elderly_v106_3s.c": "8c81caf2758e9218754d3d39d84a080a0b222b0f840f790859752e00fe081f86",
+    "elderly_control_v106_3s.h": "8a50ccb0ea77150b9a0a91a010096cd358f3b0d111ef4748914f19898ccf13ca",
+    "runtime.s": "d9e689e1edcc8389fb01ec73bca3d221974c1f418cee380d754c788c54c670e6"
+  },
+  "builds": [
+    {
+      "tag": "11M0592",
+      "commands_acked": 15,
+      "frames": 35,
+      "status_ticks": [
+        8,
+        108,
+        208,
+        308,
+        408,
+        508,
+        608,
+        708,
+        808,
+        908,
+        1008,
+        1110,
+        1210,
+        1310
+      ],
+      "ack_hex": [
+        "d7010000002599",
+        "d70205100025d3",
+        "d70303580c25ee",
+        "d70402580b25ba",
+        "d7050b580b257e",
+        "d7060310002528",
+        "d7070b100025fa",
+        "d70619100025d3",
+        "d70804000025ba",
+        "d70902080025fd",
+        "d70a030a00259b",
+        "d70b060a0025b7",
+        "d70c010a0025fc",
+        "d70e000a00252e",
+        "d70f130a002511"
+      ],
+      "native_decimal_values": 256,
+      "native_crc_xor_values": 256,
+      "native_word_copy_cases": 40,
+      "timer2_cutoff": true,
+      "stack_max": "0xe3",
+      "stack_sentinel_intact": true,
+      "image_sha256": "635ac20a7f6bbe949311d5ff688012779de60831785aad66e2587d2ffedc5411"
+    },
+    {
+      "tag": "12MHz",
+      "commands_acked": 15,
+      "frames": 32,
+      "status_ticks": [
+        8,
+        108,
+        208,
+        308,
+        408,
+        508,
+        608,
+        708,
+        808,
+        908,
+        1008,
+        1110,
+        1210
+      ],
+      "ack_hex": [
+        "d7010000002599",
+        "d70205100025d3",
+        "d70303580c25ee",
+        "d70402580b25ba",
+        "d7050b580b257e",
+        "d7060310002528",
+        "d7070b100025fa",
+        "d70619100025d3",
+        "d70804000025ba",
+        "d70902080025fd",
+        "d70a030a00259b",
+        "d70b060a0025b7",
+        "d70c010a0025fc",
+        "d70e000a00252e",
+        "d70f130a002511"
+      ],
+      "native_decimal_values": 256,
+      "native_crc_xor_values": 256,
+      "native_word_copy_cases": 40,
+      "timer2_cutoff": true,
+      "stack_max": "0xe3",
+      "stack_sentinel_intact": true,
+      "image_sha256": "c0668773667234d2bf965f42bde7f1291b667f0c3f76b1bf295391f738751bbb"
+    }
+  ],
+  "scope": "Linked C52 machine-code execution; sensor electrical behavior and actual Bluetooth hardware untested."
+}

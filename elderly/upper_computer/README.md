@@ -1,8 +1,8 @@
 # 安心养护｜CareBloom — Elderly Plant Care（V2.1 蓝牙按键版）
 
-独立的 Elderly Windows 10/11 适老化桌面上位机：日光暖米色界面、大号高对比字体、温暖植物实况看板与实体按键图解，先看养护结论与下一步行动，再看温度、土壤状态、自动养护流程、提醒时间线与使用帮助。严格保留原 Elderly V1.0.2 控制与保护规则，配套推荐 **V1.0.5 Remote** 蓝牙按键与遥测固件（协议 `0x21`，内置 2 槽事件 FIFO 与原子快照屏障），绝不使用办公版的 DS1302、闹钟或 24C02 EEPROM 模型。
+独立的 Elderly Windows 10/11 适老化桌面上位机。配套推荐 **V1.0.6 三秒 Remote** 蓝牙按键与遥测固件（协议 `0x21`，内置 2 槽事件 FIFO 与原子快照屏障），自动和手动单次默认3秒、最多3秒，保留温度、传感器、湿度和等待等保护；不使用办公版的 DS1302、闹钟或 24C02 EEPROM 模型。界面沿用当前 CareBloom V4.0。
 
-> **2026-12-09 更新**：按用户要求沿用 Office 已调好的同一 HC-05 模块与串口参数。新增「今日养护 → 蓝牙按键与设备设置」，覆盖 S1/S2/S3/S4 和两种长按动作。需要先烧录 V1.0.5；本次交付 HEX，不自动烧录。固件编译、主机对照、机器码及上位机验证不等于上板带载验收。完整说明见 [蓝牙按键与烧录](docs/REMOTE_CONTROL.md)。
+> **2026-12-09 三秒更新**：需要用户手动烧录 V1.0.6 HEX，默认3秒、菜单范围1–3秒；上位机按实际参数显示。沿用 Office 已调好的同一 HC-05 模块与串口参数。旧版仍可监测和显示原有时限；只更新上位机不会改变旧固件时限。完整说明见 [蓝牙按键与烧录](docs/REMOTE_CONTROL.md)。固件编译与仿真不等于上板带载验收。
 
 ## 运行
 
@@ -110,6 +110,6 @@ python tools/gui_check.py --output D:\CareBloom验证\screenshots
 
 生成的独立文件名为 `CareBloom.exe`，有原创叶片几何图标。只打包应用代码与已核对演示轨迹，不包含个人数据库、虚拟环境、系统字体、缓存或密钥。
 
-V1.0.5 固件构建与回归见 [remote/README.md](../firmware/remote/README.md)；保留旧 [telemetry/README.md](../firmware/telemetry/README.md) 供历史版本复现。新发布档为11.0592MHz/2400、12MHz/2400，两者低于8KB但未达预留512B目标；栈测试观察不是全路径证明。原V1.0.2源／HEX与PCB、全部Office文件保持不变。
+V1.0.6 固件构建与回归见 [remote_3s/README.md](../firmware/remote_3s/README.md)；保留旧 [remote/README.md](../firmware/remote/README.md) 和 [telemetry/README.md](../firmware/telemetry/README.md) 供历史版本复现。新发布档为11.0592MHz/2400、12MHz/2400，两者低于8KB但余量很小；栈测试观察不是全路径证明。原V1.0.2源／HEX与PCB、全部Office文件保持不变。
 
 最终证据与限制见 [TEST_REPORT.md](docs/TEST_REPORT.md)、[DEVELOPMENT_REPORT.md](docs/DEVELOPMENT_REPORT.md)、[Office只读复核](docs/OFFICE_REVIEW.md)。main提交与远端核对以交付记录为准，不把本地构建当成已push或实物通过。

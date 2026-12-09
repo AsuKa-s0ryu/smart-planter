@@ -256,7 +256,7 @@ def _validate_status(r: Status) -> None:
 
 
 def _validate_parameters(r: Parameters) -> None:
-    if r.capabilities != 0 or r.uart_profile not in (0, 1, 2) or (r.uart_profile == 2 and r.version_patch != 5):
+    if r.capabilities != 0 or r.uart_profile not in (0, 1, 2) or (r.uart_profile == 2 and r.version_patch not in (5, 6)):
         raise ValueError("能力或构建档保留值不支持")
     if not (5 <= r.low <= 20 and 25 <= r.high <= 45 and 1 <= r.seconds <= 5 and 1 <= r.gap <= 120):
         raise ValueError("设备参数越界")
@@ -264,9 +264,10 @@ def _validate_parameters(r: Parameters) -> None:
         raise ValueError("土壤参数越界")
     if not r.fresh_ticks or not r.confirm_ticks or not r.dry_confirm_ticks:
         raise ValueError("设备确认时限不能为零")
-    if r.retry_max != 3 or r.seconds_max != 5 or r.seconds > r.seconds_max or r.hysteresis_raw != 32:
+    expected_max = 3 if r.version_patch == 6 else 5
+    if r.retry_max != 3 or r.seconds_max != expected_max or r.seconds > r.seconds_max or r.hysteresis_raw != 32:
         raise ValueError("设备安全保护常量字段越界")
-    if r.version_major != 1 or r.version_minor != 0 or r.version_patch not in (3, 4, 5):
+    if r.version_major != 1 or r.version_minor != 0 or r.version_patch not in (3, 4, 5, 6):
         raise ValueError("不支持的Elderly固件版本号")
 
 
